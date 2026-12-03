@@ -95,6 +95,22 @@ final class AddressTests: XCTestCase {
         XCTAssertNil(Address.url(from: "[::1]:65536"))
         XCTAssertNil(Address.url(from: "[::1]extra"))
     }
+
+    func testADomainWithAnOddPortIsNotSearchedFor() {
+        XCTAssertNil(Address.url(from: "example.com:abc"), "Foundation refuses it, as before")
+        XCTAssertEqual(Address.url(from: "example.com:99999")?.absoluteString, "https://example.com:99999")
+        XCTAssertNil(Address.url(from: "192.168.50.10:99999"))
+    }
+
+    func testOnlyPublicIPsTryHTTPSFirst() {
+        for host in ["8.8.8.8", "203.0.113.1", "[2001:4860::8888]", "[::ffff:8.8.8.8]"] {
+            XCTAssertFalse(HTTPSFirst.local(URL(string: "http://\(host)/")!), host)
+        }
+        for host in ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.50.10", "169.254.1.1", "100.64.0.1",
+                     "0.0.0.0", "[::1]", "[fd00::1]", "[fe80::1]", "[::ffff:192.168.1.1]", "localhost", "lab-02"] {
+            XCTAssertTrue(HTTPSFirst.local(URL(string: "http://\(host)/")!), host)
+        }
+    }
 }
 
 @MainActor

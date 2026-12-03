@@ -68,11 +68,8 @@ enum Address {
             ?? head.firstIndex(of: ":") ?? head.endIndex
         let host = head[..<hostEnd].lowercased()
         let port = head[hostEnd...]
-        if !port.isEmpty {
-            let digits = port.dropFirst()
-            guard port.first == ":", digits.allSatisfy({ $0.isASCII && $0.isNumber }),
-                  UInt16(digits) != nil else { return nil }
-        }
+        let goodPort = port.isEmpty || (port.first == ":" && port.dropFirst().allSatisfy { $0.isASCII && $0.isNumber }
+                                         && UInt16(port.dropFirst()) != nil)
 
         let octets = host.split(separator: ".", omittingEmptySubsequences: false)
         let ipv4 = octets.count == 4 && octets.allSatisfy {
@@ -82,9 +79,13 @@ enum Address {
             && IPv6Address(String(host.dropFirst().dropLast())) != nil
         // A port makes a short hostname unambiguous. Require a letter so
         // inputs such as "12:30" still go to search.
-        let shortHostWithPort = !port.isEmpty && host.contains(where: \.isLetter) && hostLabel(host[...])
+        let shortHostWithPort = !port.isEmpty && goodPort && host.contains(where: \.isLetter) && hostLabel(host[...])
         let directHTTP = ipv4 || ipv6 || shortHostWithPort || host == "localhost"
         guard directHTTP || looksLikeDomain(host) else { return nil }
+        // A domain with an odd port is still the domain, as it was before
+        // ports were checked here: Foundation says whether it is an address,
+        // so example.com:… isn't handed to search on our word alone.
+        guard goodPort else { return directHTTP ? nil : URL(string: "https://" + text) }
 
         // Local servers and IP literals commonly serve HTTP. A supplied
         // scheme is handled above, so HTTPS can always be requested explicitly.

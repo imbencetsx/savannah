@@ -1,3 +1,4 @@
+import Network
 import WebKit
 
 // Two of WebKit's own privacy features that Safari turns on and a
@@ -150,8 +151,31 @@ enum HTTPSFirst {
         if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".test") || Address.lanName(host) {
             return true
         }
-        // An IP address, v4 or v6: no certificate would name it.
-        if host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." }) { return true }
+        // An IP address on this Mac or the local network: no certificate
+        // would name it. One out on the internet tries HTTPS first like any
+        // site, since a bare one typed in is asked for over http
+        // (Address.url), and falls back to it.
+        if host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." }) { return !publicIP(host) }
         return !host.contains(".")
+    }
+
+    /// An address reachable across the internet: not loopback, private,
+    /// link-local, shared (CGNAT) or unspecified. Anything it can't read is
+    /// taken as local, as every IP address was before.
+    static func publicIP(_ host: String) -> Bool {
+        let bare = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        if let v4 = IPv4Address(bare) { return publicIPv4([UInt8](v4.rawValue)) }
+        if let v6 = IPv6Address(bare) {
+            if let mapped = v6.asIPv4 { return publicIPv4([UInt8](mapped.rawValue)) }
+            let o = [UInt8](v6.rawValue)
+            return !(v6.isLoopback || v6.isAny || v6.isLinkLocal || (o[0] & 0xFE) == 0xFC)
+        }
+        return false
+    }
+
+    private static func publicIPv4(_ o: [UInt8]) -> Bool {
+        !(o[0] == 0 || o[0] == 10 || o[0] == 127 || (o[0] == 169 && o[1] == 254)
+          || (o[0] == 172 && (16...31).contains(o[1])) || (o[0] == 192 && o[1] == 168)
+          || (o[0] == 100 && (64...127).contains(o[1])))
     }
 }
