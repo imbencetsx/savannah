@@ -15,7 +15,8 @@ final class SettingsIndexTests: XCTestCase {
                            "pins.home", "pins.peek", "links.peek", "links.peekClick", "pages.120", "pages.120.mode",
                            "swipe.history", "tabs.address", "links.show", "float.flicks", "spaces", "pins.list",
                            "newtab.floating", "search.shift", "search.shiftCustom", "tabs.swipeBackCloses",
-                           "tabs.memory", "fold.loadingLine"]
+                           "tabs.memory", "fold.loadingLine", "pins.colours", "pins.sameTab",
+                           "passwords.apple", "passwords.apple.keep"]
 
     private func fresh(_ body: () -> Void) {
         let saved = touched.map { ($0, Store.settings.object(forKey: $0)) }
@@ -90,6 +91,58 @@ final class SettingsIndexTests: XCTestCase {
         }
     }
 
+    func testSameTabAcrossSpacesIsOffByDefaultAndFindable() {
+        fresh {
+            let prefs = Preferences()
+            let key = "pins.sameTab"
+            XCTAssertFalse(prefs.pinsSameTab)
+            XCTAssertNil(Store.settings.object(forKey: key))
+            let row = SettingsIndex.item(key)
+            XCTAssertEqual(row?.keys, [key])
+            // A line of More for spaces, under Advanced, beside the other
+            // switches that only apply with Spaces on.
+            XCTAssertEqual(row?.within, "spaces.extras")
+            XCTAssertEqual(row?.advanced, true)
+            XCTAssertEqual(row?.group, "spaces")
+            XCTAssertEqual(row?.page, .spaces)
+            XCTAssertTrue(SettingsIndex.find("shared pins video").contains { $0.id == key })
+            if let row {
+                prefs.usesSpaces = false
+                XCTAssertFalse(SettingsIndex.applies(row, prefs))
+                prefs.usesSpaces = true
+                XCTAssertTrue(SettingsIndex.applies(row, prefs))
+            }
+            XCTAssertTrue(SettingsIndex.apply(key, true, to: prefs))
+            XCTAssertTrue(Preferences().pinsSameTab)
+        }
+    }
+
+    /// Stay connected after Search quits (#1515): No unless chosen, with
+    /// nothing written for it, so an idle Search starts no second process;
+    /// a row under Apple Passwords' switch, there while it is on.
+    func testStayConnectedAfterQuitIsOffUnlessChosen() {
+        fresh {
+            let key = "passwords.apple.keep"
+            XCTAssertFalse(Preferences().appleStaysConnected)
+            XCTAssertNil(Store.settings.object(forKey: key), "nothing written for the default")
+            let prefs = Preferences()
+            prefs.appleStaysConnected = true
+            XCTAssertTrue(Preferences().appleStaysConnected, "turned on, it stands")
+
+            let row = SettingsIndex.item(key)
+            XCTAssertEqual(row?.keys, [key])
+            XCTAssertEqual(row?.within, "passwords.apple", "a line under Apple Passwords' switch")
+            XCTAssertEqual(row?.page, .passwords)
+            if let row {
+                prefs.applePasswords = false
+                XCTAssertFalse(SettingsIndex.applies(row, prefs))
+                prefs.applePasswords = true
+                XCTAssertTrue(SettingsIndex.applies(row, prefs))
+            }
+            XCTAssertTrue(SettingsIndex.find("apple passwords code").contains { $0.id == key })
+        }
+    }
+
     /// A tab's memory on hover (idea 441): off, and nothing written until
     /// the switch is turned on; then it stays on.
     func testTabMemoryOffUnlessTurnedOn() {
@@ -103,6 +156,20 @@ final class SettingsIndexTests: XCTestCase {
             // Found by the words a person would type.
             for word in ["tab memory", "memory on hover", "ram"] {
                 XCTAssertTrue(SettingsIndex.find(word).contains { $0.id == "tabs.memory" }, word)
+            }
+        }
+    }
+
+    /// Pinned squares in colour: off by default with nothing written until
+    /// turned on, and found by the words a person would type.
+    func testPinColoursOffUnlessTurnedOn() {
+        fresh {
+            XCTAssertFalse(Preferences().pinColours)
+            XCTAssertNil(Store.settings.object(forKey: "pins.colours"), "nothing written for the default")
+            Store.settings.set(true, forKey: "pins.colours")
+            XCTAssertTrue(Preferences().pinColours, "turned on by hand, it stays on")
+            for word in ["arc", "border", "ring", "dim"] {
+                XCTAssertTrue(SettingsIndex.find(word).contains { $0.id == "pins.colours" }, word)
             }
         }
     }
@@ -221,6 +288,29 @@ final class SettingsIndexTests: XCTestCase {
         }
     }
 
+    /// A line found with its row is drawn once, under that row; found
+    /// alone, it is a row of the results.
+    func testALineFoundWithItsRowIsDrawnOnce() {
+        let both = SettingsIndex.drawnOnce(SettingsIndex.find("new tab"), Shared.prefs)
+        XCTAssertTrue(both.contains { $0.id == "tabs.newPlace" })
+        XCTAssertFalse(both.contains { $0.within == "tabs.newPlace" }, both.map(\.id).description)
+        // "close" found Keep the window when its last tab closes, with Close
+        // the window with its last page under it, and that line again (#1942).
+        let closing = SettingsIndex.drawnOnce(SettingsIndex.find("close"), Shared.prefs)
+        XCTAssertTrue(closing.contains { $0.id == "tabs.keepWindow" })
+        XCTAssertFalse(closing.contains { $0.id == "tabs.closeWindowWithPage" }, closing.map(\.id).description)
+        let alone = SettingsIndex.drawnOnce(SettingsIndex.find("incognito"), Shared.prefs)
+        XCTAssertTrue(alone.contains { $0.id == "tabs.privateWindow" })
+        // A line its row leaves out, as things are set, is still found.
+        let prefs = Shared.prefs
+        let before = prefs.roomyTabs
+        defer { prefs.roomyTabs = before }
+        prefs.roomyTabs = false
+        let dimmed = SettingsIndex.drawnOnce(SettingsIndex.find("bigger pinned"), prefs)
+        XCTAssertTrue(dimmed.contains { $0.id == "sidebar.roomy" })
+        XCTAssertTrue(dimmed.contains { $0.id == "sidebar.roomy.squares" }, dimmed.map(\.id).description)
+    }
+
     /// A line of a row that holds several: its row is real, drawn, wide, on
     /// the same page and as advanced; and the find field still finds the line.
     func testLinesSitInARealRow() {
@@ -250,7 +340,7 @@ final class SettingsIndexTests: XCTestCase {
     /// still says they are always there, or finds them in their menu.
     func testRetiredSwitchesAreFoundAsAlwaysOn() {
         for id in ["sidebar.player", "tabs.undoReopens", "meet.pip", "video.keys", "pins.keep", "commandbar",
-                   "updates.notice", "newtab.recent", "sidebar.narrowIcons"] {
+                   "updates.notice", "newtab.recent"] {
             let item = SettingsIndex.item(id)
             XCTAssertEqual(item?.kind, .note, id)
             XCTAssertEqual(item?.findOnly, true, id)
@@ -311,5 +401,47 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.find("advanced").isEmpty == false)
         XCTAssertTrue(SettingsIndex.find("").isEmpty)
         XCTAssertTrue(SettingsIndex.find("zzzz nothing").isEmpty)
+    }
+
+    func testFloatingColumnInEdgeToEdgeModeIsOffByDefaultFindableAndDrivesColumnFloats() {
+        let keys = ["sidebar", "layout.cards", "sidebar.floating"]
+        let saved = keys.map { ($0, Store.settings.object(forKey: $0)) }
+        defer {
+            for (key, value) in saved { Store.settings.set(value, forKey: key) }
+        }
+        keys.forEach(Store.settings.removeObject(forKey:))
+
+        let prefs = Preferences()
+        XCTAssertFalse(prefs.floatingColumn)
+        XCTAssertNil(Store.settings.object(forKey: "sidebar.floating"))
+
+        let row = SettingsIndex.item("sidebar.floating")
+        XCTAssertEqual(row?.within, "window.column")
+        XCTAssertEqual(row?.advanced, true)
+        XCTAssertEqual(row?.page, .appearance)
+        XCTAssertTrue(SettingsIndex.find("floating island").contains { $0.id == "sidebar.floating" })
+
+        if let row {
+            prefs.sidebar = true
+            prefs.cards = true
+            XCTAssertFalse(SettingsIndex.applies(row, prefs), "Only applies in Edge to edge mode")
+            prefs.cards = false
+            XCTAssertTrue(SettingsIndex.applies(row, prefs))
+            prefs.sidebar = false
+            XCTAssertFalse(SettingsIndex.applies(row, prefs))
+            prefs.sidebar = true
+        }
+
+        let browser = Browser(record: WindowRecord())
+        defer { browser.closeAll() }
+        browser.prefs.sidebar = true
+        browser.prefs.cards = false
+        browser.folded = true
+        XCTAssertFalse(browser.columnFloats, "Off by default in Edge to edge mode")
+
+        XCTAssertTrue(SettingsIndex.apply("sidebar.floating", true, to: browser.prefs))
+        XCTAssertTrue(browser.prefs.floatingColumn)
+        XCTAssertTrue(Preferences().floatingColumn)
+        XCTAssertTrue(browser.columnFloats, "Folded sidebar floats as a rounded card in Edge to edge mode when enabled")
     }
 }

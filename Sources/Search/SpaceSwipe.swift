@@ -84,7 +84,7 @@ final class SpaceSwipe {
         self.browser = browser
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-            MainActor.assumeIsolated { SpaceSwipe.shared.takes(event) } ? nil : event
+            MainActor.assumeIsolated { SpaceSwipe.shared.turnsRun(event) || SpaceSwipe.shared.takes(event) } ? nil : event
         }
         buttons = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseDown, .swipe]) { event in
             MainActor.assumeIsolated { SpaceSwipe.shared.pressed(event) } ? nil : event
@@ -121,11 +121,33 @@ final class SpaceSwipe {
     /// that kind over the tabs is taken the same way, whoever sends it.
     private func pressed(_ event: NSEvent) -> Bool {
         switch event.type {
-        case .otherMouseDown where event.buttonNumber == 3: return go(-1, event)
-        case .otherMouseDown where event.buttonNumber == 4: return go(1, event)
-        case .swipe where event.deltaX != 0: return swiped(event.deltaX, event)
+        case .otherMouseDown where event.buttonNumber == 3:
+            return go(-1, event) || Self.ownPageStep(Browsers.browser(for: window(of: event)), back: true)
+        case .otherMouseDown where event.buttonNumber == 4:
+            return go(1, event) || Self.ownPageStep(Browsers.browser(for: window(of: event)), back: false)
+        case .swipe where event.deltaX != 0:
+            return swiped(event.deltaX, event) || Self.ownPageStep(Browsers.browser(for: window(of: event)), back: event.deltaX > 0)
         default: return false
         }
+    }
+
+    /// The mouse's back and forward buttons (or Logi Options+'s swipe for
+    /// them) away from the tabs, on one of Search's own pages, Settings,
+    /// History and the rest: Back and Forward between them, as the arrows
+    /// by reload go. Those pages have no PageView to take the buttons, so
+    /// they went nowhere. Not with the page in a pair or under a peek,
+    /// where the pointer may be over the other page. True when it stepped.
+    static func ownPageStep(_ browser: Browser?, back: Bool) -> Bool {
+        guard let browser, !browser.peekInFront, let tab = browser.active, tab.page != nil,
+              browser.split(for: tab) == nil else { return false }
+        if back {
+            guard tab.canGoBack else { return false }
+            browser.back()
+        } else {
+            guard tab.canGoForward else { return false }
+            browser.forward()
+        }
+        return true
     }
 
     /// A swipe between pages. The same stroke over the tabs, sent again as
@@ -204,11 +226,19 @@ final class SpaceSwipe {
             }
             guard let next = Browsers.front, next !== browser, next.spaceID == space else { return }
             self.browser = next
-            next.spaceStep = step
-            guard !Motion.reduced else { return }
-            next.spaceSwipe = CGFloat(step) * width
-            SwipeGlide.start(next, to: 0)
+            SpaceSwipe.arrive(next, step: step)
         }
+    }
+
+    /// Another profile's window just come in place of this one (leave, and
+    /// ⌃1–⌃9 or the menu through Browser.goToSpace): its rows glide in
+    /// from the side `step` says, as a space's of the same profile do.
+    /// With Reduce Motion they are simply there.
+    static func arrive(_ next: Browser, step: Int) {
+        next.spaceStep = step
+        guard !Motion.reduced else { return }
+        next.spaceSwipe = CGFloat(step) * page(next)
+        SwipeGlide.start(next, to: 0)
     }
 
     /// Space `id` brought in from the side `step` says: its page in front at
@@ -390,6 +420,49 @@ final class SpaceSwipe {
                 : point.x < browser.prefs.columnWidth
         }
         return point.y > window.frame.height - Metrics.strip
+    }
+
+    /// A mouse's wheel up or down over the run of tabs across the top, when
+    /// it holds more than it shows: given to the run's scroll view sideways
+    /// (WheelSteps.sideways, idea 1702). True when it was.
+    func turnsRun(_ event: NSEvent) -> Bool {
+        guard let window = window(of: event), let over = Browsers.browser(for: window) else { return false }
+        let point = point(of: event)
+        let run = over.topRun
+        // The run's frame is SwiftUI's, from the window's top left.
+        let flipped = CGPoint(x: point.x, y: window.frame.height - point.y)
+        guard WheelSteps.sideways(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
+                                  precise: event.hasPreciseScrollingDeltas, phase: event.phase,
+                                  momentum: event.momentumPhase, sidebar: over.prefs.sidebar,
+                                  overflowing: run.overflowing, overRun: run.frame.contains(flipped)),
+              let content = window.contentView,
+              let scroller = Self.scrollView(at: content.convert(point, from: nil), in: content) else { return false }
+        Self.shift(scroller, by: WheelSteps.runShift(dy: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas))
+        return true
+    }
+
+    /// Moves a scroll view's content sideways `by` points, within its ends.
+    static func shift(_ scroller: NSScrollView, by: CGFloat) {
+        guard let document = scroller.documentView else { return }
+        let clip = scroller.contentView
+        var origin = clip.bounds.origin
+        origin.x = WheelSteps.runOrigin(at: origin.x, by: by, content: document.frame.width, shown: clip.bounds.width)
+        guard origin.x != clip.bounds.origin.x else { return }
+        clip.scroll(to: origin)
+        scroller.reflectScrolledClipView(clip)
+    }
+
+    /// The scroll view that goes sideways under a point of `content`.
+    static func scrollView(at point: NSPoint, in content: NSView) -> NSScrollView? {
+        var view = content.hitTest(point)
+        while let at = view {
+            if let scroller = at as? NSScrollView,
+               let document = scroller.documentView, document.frame.width > scroller.contentView.bounds.width + 0.5 {
+                return scroller
+            }
+            view = at.superview
+        }
+        return nil
     }
 
     /// Over the field being typed in, the address in the column or a tab's
@@ -850,6 +923,7 @@ struct SwipeHides: ViewModifier {
 
     func body(content: Content) -> some View {
         content.opacity(side.value == 0 ? 1 : 0)
+            .environment(\.pageInSight, side.value == 0)
     }
 }
 
@@ -913,6 +987,7 @@ struct SwipeShift: ViewModifier {
             // tab loading — drew the window again at every frame, for as
             // long as the tab took (idea 847).
             .opacity(parked ? 0 : 1)
+            .environment(\.pageInSight, !parked)
     }
 
     private var parked: Bool {

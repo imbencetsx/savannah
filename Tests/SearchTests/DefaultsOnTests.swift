@@ -98,7 +98,7 @@ final class DefaultsOnTests: XCTestCase {
                             "pins.folders", "commandbar", "sidebar.player", "tabs.pinCounts",
                             "meet.pip", "pins.preview", "swipe.history", UpdateNotice.key, "pins.home", "pins.peek",
                             // Off until 27 Nov 2026, on for everyone since.
-                            "sidebar.narrowIcons", "newtab.recent"]
+                            "newtab.recent"]
     static let retiredOff = ["tabs.reading", "tabs.give", "reader.twins", "field.hidesPage", "tabs.clickAddressOnly", "pages.bounce",
                              "tabs.newAfterLast"]
 
@@ -124,7 +124,7 @@ final class DefaultsOnTests: XCTestCase {
             XCTAssertTrue(prefs.commandBar && prefs.showsPlayer && prefs.showsPinCounts, said)
             XCTAssertTrue(prefs.meetPiP && MeetPiP.on && prefs.pinPreviews && prefs.holdsHistory && PageView.holdsHistory, said)
             XCTAssertTrue(prefs.showsUpdateReady && prefs.pinsKeepSite && prefs.pinsGoHome && prefs.pinsPeek, said)
-            XCTAssertTrue(prefs.narrowsToIcons && prefs.recentInNewTab, said)
+            XCTAssertTrue(prefs.recentInNewTab, said)
             XCTAssertFalse(prefs.showsReading || prefs.tabsGive || prefs.readsTwins || prefs.fieldHidesPage
                            || prefs.tabClickAddressOnly || prefs.bounces || Swipe.bounces || prefs.newTabAfterLast, said)
             Motion.testLowPower = true
@@ -253,7 +253,7 @@ final class DefaultsOnTests: XCTestCase {
         XCTAssertFalse(prefs.commandBar || prefs.showsPlayer || prefs.showsPinCounts)
         XCTAssertTrue(prefs.newTabAfterLast)
         XCTAssertFalse(prefs.meetPiP || MeetPiP.on || prefs.pinPreviews || prefs.holdsHistory || PageView.holdsHistory)
-        XCTAssertFalse(prefs.showsUpdateReady || prefs.pinsKeepSite || prefs.narrowsToIcons || prefs.recentInNewTab)
+        XCTAssertFalse(prefs.showsUpdateReady || prefs.pinsKeepSite || prefs.recentInNewTab)
         XCTAssertTrue(prefs.showsReading && prefs.tabsGive && prefs.readsTwins && prefs.fieldHidesPage
                       && prefs.tabClickAddressOnly && prefs.bounces && Swipe.bounces)
         Motion.testLowPower = true
@@ -299,5 +299,54 @@ final class DefaultsOnTests: XCTestCase {
         SyncSettings.apply(["set:pins.home": "true"], to: chose)
         XCTAssertFalse(chose.pinsGoHome, "a choice made here stands")
         XCTAssertEqual(store.object(forKey: "pins.home") as? Bool, false)
+    }
+
+    func testWheelGlideSpringIsMonotonicConservesDistanceAndClampsFrameDrops() {
+        var spring = WheelGlide.Spring()
+        spring.add(CGVector(dx: 0, dy: -WheelGlide.line))
+        var deltas: [CGFloat] = []
+        var settled = false
+        for _ in 0..<120 {
+            let result = spring.step(dt: 1.0 / 120)
+            deltas.append(result.delta.dy)
+            if result.settled {
+                settled = true
+                break
+            }
+        }
+        XCTAssertTrue(settled, "Single notch settles cleanly")
+        XCTAssertEqual(deltas.reduce(0, +), -WheelGlide.line, "Exact pixel distance conserved")
+        XCTAssertTrue(deltas.allSatisfy { $0 <= 0 }, "No overshoot or reverse step")
+        // Smooth ramp-in: first 120 Hz frame does not spike higher than the peak frame.
+        let peak = deltas.map { abs($0) }.max() ?? 0
+        XCTAssertLessThan(abs(deltas.first ?? 0), peak, "Spring ramps in smoothly instead of spiking on frame 1")
+
+        // A heavy-page main-thread stall (e.g. 150 ms) is clamped to maxFrame so it cannot jump.
+        var stalled = WheelGlide.Spring()
+        stalled.add(CGVector(dx: 0, dy: -WheelGlide.line * 3))
+        let firstJump = stalled.step(dt: 0.15)
+        XCTAssertFalse(firstJump.settled)
+        XCTAssertLessThan(abs(firstJump.delta.dy), WheelGlide.line, "Frame-drop clamp prevents huge jumps on stalled frames")
+
+        // Chaining notches mid-glide conserves total distance; reversing direction drops leftover momentum.
+        var chained = WheelGlide.Spring()
+        chained.add(CGVector(dx: 0, dy: -WheelGlide.line))
+        for _ in 0..<6 { _ = chained.step(dt: 1.0 / 120) }
+        chained.add(CGVector(dx: 0, dy: -WheelGlide.line))
+        var total = chained.done.dy
+        for _ in 0..<160 {
+            let r = chained.step(dt: 1.0 / 120)
+            total += r.delta.dy
+            if r.settled { break }
+        }
+        XCTAssertEqual(total, -WheelGlide.line * 2, "Chained notches conserve full distance")
+
+        var reversed = WheelGlide.Spring()
+        reversed.add(CGVector(dx: 0, dy: -WheelGlide.line * 2))
+        for _ in 0..<4 { _ = reversed.step(dt: 1.0 / 120) }
+        let atTurn = reversed.moved.dy
+        reversed.add(CGVector(dx: 0, dy: WheelGlide.line))
+        XCTAssertEqual(reversed.velocity.dy, 0, "Reversing scroll direction resets momentum immediately")
+        XCTAssertEqual(reversed.target.dy, atTurn + WheelGlide.line, accuracy: 0.001)
     }
 }

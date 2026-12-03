@@ -47,6 +47,14 @@ enum MeetPiP {
         return Store.testing && host == Store.settings.string(forKey: testHostKey)
     }
 
+    /// navigator.permissions may say "granted" from a remembered "always
+    /// allow" (Browser's queryPermission): Meet's own origin, in a tab on
+    /// Meet's page. A frame of another site inside it is answered as
+    /// anywhere else (#1905, idea 1595).
+    @MainActor static func grants(page: URL?, asker: String) -> Bool {
+        applies(page) && applies(URL(string: asker))
+    }
+
     /// Smallest and largest the panel is made, in points.
     static let smallest = NSSize(width: 240, height: 180)
     static let largest = NSSize(width: 800, height: 800)
@@ -88,6 +96,58 @@ enum MeetPiP {
               var fromEffects = function () { try { return effects.test(String(new Error().stack || '')); } catch (e) { return false; } };
               Object.defineProperty(Navigator.prototype, 'userAgent', { get: function () { return fromEffects() ? ua : chrome; }, configurable: true, enumerable: true });
               Object.defineProperty(Navigator.prototype, 'appVersion', { get: function () { return fromEffects() ? av : version; }, configurable: true, enumerable: true });
+            }
+          } catch (e) {}
+
+          // Told it is Chrome, Meet reads navigator.permissions: a site you
+          // always allow hears "granted" (Browser's queryPermission), and
+          // Meet goes straight for the camera and microphone, as in Chrome,
+          // instead of waiting at every call for a click on each of its
+          // buttons (#1905, idea 1595). WebKit, though, names no device
+          // (enumerateDevices' label and deviceId) before the page has had
+          // one, and Meet took a blank list for none (idea 1440). So the
+          // first list that comes back blank, the devices said "granted"
+          // are taken and put straight down, which Search lets in without
+          // a question as they are always allowed, and the list is asked
+          // again, named. Nothing else is asked for, and nothing kept.
+          try {
+            // Taken before Meet's scripts run, so nothing on the page can
+            // stand in for them and keep the devices that are put down.
+            var enumerate = MediaDevices.prototype.enumerateDevices, take = MediaDevices.prototype.getUserMedia;
+            var then = Promise.prototype.then, tracks = MediaStream.prototype.getTracks, stop = MediaStreamTrack.prototype.stop;
+            var forEach = Array.prototype.forEach, some = Array.prototype.some;
+            var permissions = navigator.permissions, query = permissions && permissions.query;
+            // Meet's home page holds no call: there the list is left blank,
+            // and the devices are taken on a call's page only (where Meet
+            // turns the camera on for its preview anyway).
+            var home = function () { var p = location.pathname; return p === '/' || p === '/landing' || p.indexOf('/landing/') === 0; };
+            if (enumerate && take && query && then && tracks && stop) {
+              var naming = null;
+              var state = function (name) {
+                return query.call(permissions, { name: name }).then(function (s) { return s.state; }, function () { return 'prompt'; });
+              };
+              var name = function (devices) {
+                if (!naming) naming = Promise.all([state('camera'), state('microphone')]).then(function (s) {
+                  var want = { video: s[0] === 'granted', audio: s[1] === 'granted' };
+                  if (!want.video && !want.audio) return;
+                  var taken = then.call(take.call(devices, want), function (stream) {
+                    forEach.call(tracks.call(stream), function (track) { stop.call(track); });
+                  });
+                  // A tab behind may be kept waiting: Meet's list isn't.
+                  return Promise.race([taken, new Promise(function (done) { setTimeout(done, 3000); })]);
+                }).catch(function () {});
+                return naming;
+              };
+              Object.defineProperty(MediaDevices.prototype, 'enumerateDevices', {
+                value: function enumerateDevices() {
+                  var devices = this;
+                  return enumerate.call(devices).then(function (list) {
+                    var blank = some.call(list, function (d) { return d.kind !== 'audiooutput' && !d.label; });
+                    if (!blank || home()) return list;
+                    return name(devices).then(function () { return enumerate.call(devices); });
+                  });
+                }, writable: true, configurable: true, enumerable: true
+              });
             }
           } catch (e) {}
 

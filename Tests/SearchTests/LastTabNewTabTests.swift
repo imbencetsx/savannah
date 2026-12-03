@@ -157,9 +157,9 @@ final class LastTabNewTabTests: XCTestCase {
     func testTabSwitchingSelectsABackgroundTabFromAnEmptyWindow() throws {
         try withPinsAndOneTab(newTabAfterLast: false) { browser, _, tab in
             let prefs = browser.prefs
-            let saved = prefs.tabKeysLeaveOutPins
-            defer { prefs.tabKeysLeaveOutPins = saved }
-            prefs.tabKeysLeaveOutPins = false
+            let saved = prefs.tabKeyPins
+            defer { prefs.tabKeyPins = saved }
+            prefs.tabKeyPins = .all
             browser.close(tab, wakingPins: false)
             let address = try XCTUnwrap(URL(string: "about:blank#background"))
             let background = browser.open(address, foreground: false)

@@ -247,7 +247,7 @@ private struct SplitTabHalf: View {
     private var accessibilityValue: String {
         [focused ? "Focused page" : nil, unread.map { "\($0) unread" }].compactMap { $0 }.joined(separator: ", ")
     }
-    private var dim: Bool { (prefs.dimsSleepingTabs || tab.manuallyUnloaded) && tab.asleep && !focused && !hovering }
+    private var dim: Bool { (prefs.dimsSleepingTabs || tab.manuallyUnloaded) && tab.looksAsleep && !focused && !hovering }
 
     private var laidOut: some View {
         row
@@ -380,7 +380,7 @@ private struct SplitTabHalf: View {
             HStack(spacing: stacked ? 8 : 5) {
                 if prefs.glyph == .icons || !tab.isBlank || narrow {
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram,
-                         size: stacked ? 15 : 13, dim: tab.asleep, desaturated: tab.manuallyUnloaded)
+                         size: stacked ? 15 : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded)
                         .frame(width: stacked ? 15 : 13, height: stacked ? 15 : 13)
                 }
                 if tab.shy {
@@ -421,15 +421,22 @@ private struct SplitTabHalf: View {
         }
     }
 
+    /// A pinned pair's line wears the mark every pinned row does (RowCross):
+    /// the minus that puts the pair down, or with Settings › Spaces & Pins ›
+    /// A pinned row's cross deletes the pin, the cross that deletes it. It
+    /// had the cross, which only put the pair down, whatever the setting
+    /// said (idea 1559).
     private var closeButton: some View {
-        Image(systemName: "xmark")
+        let pinned = tab.pin != nil, deletes = pinned && prefs.pinCrossDeletes
+        let shows = hovering && RowCross.shows(pinned: pinned, asleep: tab.asleep, deletes: prefs.pinCrossDeletes)
+        return Image(systemName: RowCross.symbol(pinned: pinned, deletes: prefs.pinCrossDeletes))
             .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(Palette.muted)
             .frame(width: 15, height: 15)
-            .background(hovering ? Palette.ink.opacity(0.07) : .clear, in: Circle())
-            .opacity(hovering ? 1 : 0)
+            .background(shows ? Palette.ink.opacity(0.07) : .clear, in: Circle())
+            .opacity(shows ? 1 : 0)
             .overlay {
-                CloseClick(armed: hovering) { browser.close(tab) }
+                CloseClick(armed: shows) { deletes ? browser.deletePin(tab) : browser.close(tab) }
                     .frame(width: 26, height: height)
             }
     }

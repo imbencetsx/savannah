@@ -21,6 +21,76 @@ final class ShortcutTests: XCTestCase {
         Store.settings.removeObject(forKey: "links.peekClick")
     }
 
+    func testCommandSpaceCanBeAssignedToNewTabAndReloaded() throws {
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
+            characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        let combo = try XCTUnwrap(KeyCombo(event: event))
+        XCTAssertEqual(combo, KeyCombo("space"))
+        XCTAssertTrue(combo.isUsable)
+        XCTAssertFalse(KeyCombo.isReserved(combo))
+
+        let store = ShortcutStore()
+        XCTAssertEqual(store.key(for: "file.newTab"), KeyCombo("t"))
+        store.assign(combo, to: "file.newTab")
+        let reloaded = ShortcutStore()
+        XCTAssertEqual(reloaded.key(for: "file.newTab"), combo)
+        XCTAssertEqual(reloaded.customCommand(on: combo)?.id, "file.newTab")
+        XCTAssertTrue(reloaded.isFreed(KeyCombo("t")))
+        reloaded.reset("file.newTab")
+        XCTAssertEqual(ShortcutStore().key(for: "file.newTab"), KeyCombo("t"))
+        XCTAssertNil(reloaded.customCommand(on: combo))
+
+        XCTAssertTrue(KeyCombo.isReserved(KeyCombo("space", option: true)))
+        XCTAssertTrue(KeyCombo.isReserved(KeyCombo("space", command: false, control: true)))
+        XCTAssertTrue(KeyCombo.isReserved(KeyCombo("space", command: false, option: true, control: true)))
+        XCTAssertTrue(KeyCombo.isReserved(KeyCombo("q")))
+        XCTAssertTrue(KeyCombo.isReserved(KeyCombo("c")))
+    }
+
+    func testCommandSpaceRunsNewTabThroughTheKeyHandler() async throws {
+        _ = NSApplication.shared
+        ShortcutStore.shared.resetAll()
+        let prefs = Shared.prefs
+        let before = (prefs.floatingNewTab, prefs.newTabsArePrivate, prefs.newTabEveryTime)
+        prefs.floatingNewTab = false
+        prefs.newTabsArePrivate = false
+        prefs.newTabEveryTime = true
+        let browser = Browser(record: WindowRecord())
+        browser.welcoming = false
+        browser.newsShowing = false
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ContentView(browser: browser))
+        window.orderBack(nil)
+        defer {
+            ShortcutStore.shared.resetAll()
+            ContentView.forget(browser)
+            window.contentView = nil
+            window.close()
+            browser.closeAll()
+            (prefs.floatingNewTab, prefs.newTabsArePrivate, prefs.newTabEveryTime) = before
+        }
+        let id = ObjectIdentifier(browser)
+        for _ in 0..<50 where ContentView.keyHooks[id] == nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let take = try XCTUnwrap(ContentView.keyHooks[id])
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil,
+            characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        let count = browser.tabs.count
+        XCTAssertTrue(take(event) === event, "unassigned ⌘Space is left alone")
+        XCTAssertEqual(browser.tabs.count, count)
+
+        ShortcutStore.shared.assign(KeyCombo("space"), to: "file.newTab")
+        XCTAssertNil(take(event))
+        XCTAssertEqual(browser.tabs.count, count + 1)
+        XCTAssertEqual(browser.active?.isBlank, true)
+    }
+
     /// A button's tooltip says its command's key as it stands (shortcutHelp):
     /// the default, then the one you gave it, then none once it's cleared.
     func testTooltipsFollowTheKeys() {
@@ -35,6 +105,32 @@ final class ShortcutTests: XCTestCase {
         store.reset("history.downloads")
         XCTAssertEqual(store.display("history.downloads"), "⇧⌘J")
         XCTAssertEqual(store.tip("Bookmarks", nil), "Bookmarks")
+    }
+
+    /// An extension's manifest "Ctrl" is ⌘ on a Mac (Chrome, WebKit). When
+    /// Search has the ⌘ key — Raindrop.io's Ctrl+Shift+S is ⇧⌘S, Show Tabs
+    /// in Sidebar — the command gets ⌃ in its place rather than no key.
+    func testExtensionKeyFallsBackToControlWhenSearchHasCommand() {
+        let store = ShortcutStore()
+        let raindrop = KeyCombo("s", shift: true)
+        XCTAssertEqual(store.key(for: "view.sidebar"), raindrop)
+        XCTAssertEqual(store.extensionKey(asking: raindrop), KeyCombo("s", command: false, shift: true, control: true))
+        // A key nobody has stays as asked.
+        let free = KeyCombo("j", command: false, shift: true, option: true)
+        XCTAssertEqual(store.extensionKey(asking: free), free)
+        XCTAssertEqual(store.extensionKey(asking: KeyCombo(".")), KeyCombo("."))
+        // Both taken: ⌘Space is the browser's, ⌃Space the Mac's.
+        XCTAssertNil(store.extensionKey(asking: KeyCombo("space")))
+        // A ⌃ key already (MacCtrl) that the Mac has gets nothing else.
+        XCTAssertNil(store.extensionKey(asking: KeyCombo("space", command: false, control: true)))
+        // Moved off Show Tabs in Sidebar, ⇧⌘S is the extension's as asked.
+        store.assign(KeyCombo("s", shift: true, option: true), to: "view.sidebar")
+        XCTAssertEqual(store.extensionKey(asking: raindrop), raindrop)
+        store.reset("view.sidebar")
+        // A plain Ctrl+letter (⌘A is the Mac's) never falls back to ⌃A,
+        // the text fields' line start.
+        XCTAssertNil(store.extensionKey(asking: KeyCombo("a")))
+        XCTAssertNil(store.extensionKey(asking: KeyCombo("t")))
     }
 
     func testSpaceKeysCanMoveClearResetAndReload() {

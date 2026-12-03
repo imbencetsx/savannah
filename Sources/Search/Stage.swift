@@ -63,24 +63,32 @@ struct Page: View {
                 InternalPageView(browser: browser, tab: tab, page: page, corner: corner, squareTop: squareTop)
             }
 
-            if let cover = tab.cover {
-                // The page as it was left, while it is rebuilt underneath —
-                // anchored where the page itself starts, and never in the
-                // way of a click meant for the page. Up at once, since what
-                // it covers is not fit to be seen (a page waking up, or one
-                // landing from the floating window); off with a fade.
-                Image(nsImage: cover)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    // No smaller than nothing: a picture taken in a window of
-                    // another shape would otherwise ask for its own size, and
-                    // push the column aside until the page woke (#664).
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity,
-                           alignment: .topLeading)
-                    .clipped()
-                    .allowsHitTesting(false)
-                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            // In a stack of its own, so that going to another tab takes the
+            // picture off at once: the stage is one Page from tab to tab
+            // (App.swift), and the fade meant for a page coming in under its
+            // own picture played over the next tab, a ghost of the last
+            // one's page over a new tab (idea 1563).
+            ZStack {
+                if let cover = tab.cover {
+                    // The page as it was left, while it is rebuilt underneath —
+                    // anchored where the page itself starts, and never in the
+                    // way of a click meant for the page. Up at once, since what
+                    // it covers is not fit to be seen (a page waking up, or one
+                    // landing from the floating window); off with a fade.
+                    Image(nsImage: cover)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        // No smaller than nothing: a picture taken in a window of
+                        // another shape would otherwise ask for its own size, and
+                        // push the column aside until the page woke (#664).
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity,
+                               alignment: .topLeading)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
             }
+            .transaction(value: tab.id) { $0.animation = nil }
 
             if tab.reader, Shared.prefs.readerFollowsLook {
                 // One for each tab: the look it shows is the one the tab's
@@ -186,6 +194,18 @@ private struct Disc: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink.opacity(0.4 + 0.6 * grown))
         }
+        .overlay(alignment: .topTrailing) {
+            if pull.newTab, !pull.leaves {
+                Image(systemName: "plus")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(Palette.ground)
+                    .frame(width: 17, height: 17)
+                    .background(Palette.ink, in: Circle())
+                    .overlay(Circle().strokeBorder(Palette.ground, lineWidth: 1.5))
+                    .offset(x: 2, y: -2)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
         .frame(width: 52, height: 52)
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
         .scaleEffect(scale)
@@ -226,6 +246,11 @@ private struct HistoryList: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
+                    if pull.newTab, index == pull.picked {
+                        Image(systemName: "plus")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(Palette.ink.opacity(0.75))
+                    }
                 }
                 .padding(.horizontal, 9)
                 .frame(height: 28)
@@ -412,7 +437,9 @@ final class StageView: NSView {
                 hold(page)
                 return
             }
+            SecureInput.resign(page)
             page.removeFromSuperview()
+            SecureInput.scheduleRelease()
         }
         page.alphaValue = 1
     }
@@ -681,7 +708,9 @@ final class StageView: NSView {
             // Unseen, and still drawn: WebKit asks whether its view is in a
             // window and not hidden, not whether anything shows of it.
             if view === parting {
+                SecureInput.resign(view)
                 view.alphaValue = 0
+                SecureInput.scheduleRelease()
                 continue
             }
             if Self.shouldHold(view) {
@@ -696,7 +725,9 @@ final class StageView: NSView {
             }
             if view === landing { landed = true; landing = nil; landingSince = nil }
             if view === awayFromHere { awayFromHere = nil }
+            SecureInput.resign(view)
             view.removeFromSuperview()
+            SecureInput.scheduleRelease()
         }
         // WebKit gave the keys back to the page that came home; gone again,
         // they go to the page on show.
@@ -766,10 +797,8 @@ final class StageView: NSView {
     private func hold(_ view: NSView) {
         view.alphaValue = 0
         if !(inspecting && subviews.contains(where: Self.isInspector)) { view.frame = bounds }
-        if let window, let responder = window.firstResponder as? NSView,
-           responder === view || responder.isDescendant(of: view) {
-            window.makeFirstResponder(nil)
-        }
+        SecureInput.resign(view)
+        SecureInput.scheduleRelease()
         guard Self.onCall(view) else { return }
         let key = ObjectIdentifier(view)
         guard calls[key]?.web !== view, let web = view as? WKWebView else { return }
@@ -949,8 +978,10 @@ struct WindowSetup: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard let window else { return }
             // The window is still being put together at this point; anything
-            // set now gets overwritten a moment later.
-            DispatchQueue.main.async { self.ready(window) }
+            // set now gets overwritten a moment later. Only if the view is
+            // still in it then: a window traded away again in the meantime
+            // (Browsers.rehost) belongs to another browser's view by now.
+            DispatchQueue.main.async { if self.window === window { self.ready(window) } }
         }
     }
 }
@@ -1538,7 +1569,6 @@ final class RestingLights: NSView {
     private weak var reference: NSButton?
     private var active = false
     private var fullScreen = false
-    private var hoverRect = CGRect.null
     private var hovering = false {
         didSet {
             guard hovering != oldValue else { return }
@@ -1570,8 +1600,11 @@ final class RestingLights: NSView {
         if buttons != current || self.reference !== reference { invalidateImages() }
         buttons = current
         self.reference = reference
-        spots = current.map { $0.convert($0.bounds, to: self) }
-        hoverRect = spots.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -3, dy: -3)
+        let measured = current.map { $0.convert($0.bounds, to: self) }
+        if measured != spots {
+            spots = measured
+            updateTrackingAreas()
+        }
         needsDisplay = true
         refreshHover()
     }
@@ -1582,13 +1615,46 @@ final class RestingLights: NSView {
             active = isActive
             invalidateImages()
         }
-        guard let window, active else {
-            hovering = false
-            return
-        }
-        hovering = hoverRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        // In front or behind: macOS lights the buttons under the pointer
+        // either way (#1838).
+        let pointer = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
+        hovering = !Self.drawn(spots: spots, pointer: pointer)
     }
 
+    /// Whether the grey circles are drawn with the pointer at `pointer`:
+    /// not while it is over the buttons, the gaps between them included, as
+    /// macOS lights all three at once.
+    static func drawn(spots: [CGRect], pointer: NSPoint?) -> Bool {
+        guard let pointer, let group = group(spots) else { return true }
+        return !group.contains(pointer)
+    }
+
+    private static func group(_ spots: [CGRect]) -> CGRect? {
+        guard let first = spots.first else { return nil }
+        return spots.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -3, dy: -3)
+    }
+
+    private var tracking: NSTrackingArea?
+
+    /// With the app behind, no local event monitor hears the pointer: a
+    /// tracking area of its own over the buttons does.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        tracking = nil
+        guard let group = Self.group(spots) else { return }
+        let area = NSTrackingArea(rect: group, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { refreshHover() }
+    override func mouseExited(with event: NSEvent) { refreshHover() }
+
+    /// The pointer over the buttons: macOS lights them up, colours and
+    /// signs, even with the app in the background, and these drawn on top
+    /// left grey circles over them, half covering what macOS drew (#1838,
+    /// seen on Sequoia in every layout). They step aside while it is there.
     override func draw(_ dirty: NSRect) {
         guard !hovering else { return }
         if image == nil, let reference { image = grayImage(of: reference) }
