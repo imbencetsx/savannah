@@ -26,6 +26,7 @@ enum Glance {
 
     /// The unread count, as the pin's badge shows one: "3", "99+"; nil for none.
     static func unread(title: String, host: String?) -> String? {
+        guard Unread.presentation(for: host) != .hidden else { return nil }
         if let front = Unread.count(in: title) { return front }
         guard let host = host?.lowercased(), mailHosts.contains(host) else { return nil }
         // The mailbox's own part, before the account and the site's name.
@@ -215,7 +216,7 @@ struct PinPreviewCard: View {
                     .clipped()
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(tab.title.isEmpty ? tab.label : tab.title)
+                Text(tab.title.isEmpty ? tab.label : Unread.title(tab.title, host: tab.pageAddress?.host()))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(2)

@@ -9,6 +9,24 @@ import SwiftUI
 /// Only a count at the very front, in brackets: a number further along is
 /// as likely to be a year ("Dune (2021) - IMDb") as anything waiting.
 enum Unread {
+    enum Presentation {
+        case unchanged, hidden, badge
+    }
+
+    static func presentation(for host: String?) -> Presentation {
+        guard let host = host?.lowercased() else { return .unchanged }
+        if host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be" { return .hidden }
+        if host == "instagram.com" || host.hasSuffix(".instagram.com") { return .badge }
+        return .unchanged
+    }
+
+    static func title(_ title: String, host: String?) -> String {
+        guard presentation(for: host) != .unchanged, count(in: title) != nil,
+              let close = title.firstIndex(of: ")") else { return title }
+        let name = title[title.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? title : name
+    }
+
     /// The count as the badge shows it, nil for none: "3", "12+", "99+".
     static func count(in title: String) -> String? {
         let title = title.trimmingCharacters(in: .whitespaces)
@@ -37,25 +55,24 @@ struct UnreadBadge: View {
     let count: String
     /// The icon it hangs from, which it is drawn to.
     var icon: CGFloat = 16
-    /// The square's ground, for the ring; none, a soft shadow instead.
+    /// The square's ground, for the ring on a badge over an icon.
     var ring: Color? = nil
 
     var body: some View {
         Text(count)
-            .font(.system(size: max(7, icon * 0.45), weight: .bold).monospacedDigit())
+            .font(.system(size: max(9, icon * 0.5), weight: .semibold).monospacedDigit())
             .foregroundStyle(.white)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, icon * 0.14)
-            .frame(minWidth: icon * 0.7, minHeight: icon * 0.7)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 14, minHeight: 14)
             // Its own size, whatever it is offered: hung from a point, it
             // was offered none, and "97" spilled out of a one-digit circle.
             .fixedSize()
-            .background(Capsule().fill(Color(red: 0.93, green: 0.24, blue: 0.21)))
+            .background(Color(red: 0.74, green: 0.18, blue: 0.20), in: Capsule())
             .background {
                 if let ring { Capsule().fill(ring).padding(-1.5) }
             }
-            .shadow(color: .black.opacity(ring == nil ? 0.2 : 0), radius: 1, y: 0.5)
             .allowsHitTesting(false)
             .accessibilityLabel(Text("\(count) unread"))
     }
@@ -85,6 +102,11 @@ extension Tab {
     /// title, not the name the pin was given (Tab.label), and nothing while
     /// it sleeps, when the last count it heard could be long out of date.
     var unread: String? {
-        asleep ? nil : Unread.count(in: title)
+        guard !asleep, Unread.presentation(for: pageAddress?.host()) != .hidden else { return nil }
+        return Unread.count(in: title)
+    }
+
+    var unreadBesideTitle: String? {
+        Unread.presentation(for: pageAddress?.host()) == .badge ? unread : nil
     }
 }

@@ -240,6 +240,13 @@ private struct SplitTabHalf: View {
         return titleRoom - AtRestLine.besideName(said, size: 12) >= Metrics.tabTitleRoom ? said : nil
     }
     private var atRest: Bool { rest != nil }
+    /// The badge beside the title, as the badge counts it.
+    private var unread: String? { tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil }
+    /// The row is one element, so the badge inside it goes unread by
+    /// VoiceOver: its count is said here, with the focused page.
+    private var accessibilityValue: String {
+        [focused ? "Focused page" : nil, unread.map { "\($0) unread" }].compactMap { $0 }.joined(separator: ", ")
+    }
     private var dim: Bool { (prefs.dimsSleepingTabs || tab.manuallyUnloaded) && tab.asleep && !focused && !hovering }
 
     private var laidOut: some View {
@@ -296,7 +303,7 @@ private struct SplitTabHalf: View {
         handled
             .accessibilityElement(children: editing ? .contain : .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue(focused ? "Focused page" : "")
+            .accessibilityValue(accessibilityValue)
             .accessibilityHint(interactive ? "Click to focus this page; right-click for tab actions" : "")
             .accessibilityAction(named: "Focus page") { browser.focusPane(tab) }
             .accessibilityAction(named: "Close tab") { if interactive { browser.close(tab) } }
@@ -396,7 +403,8 @@ private struct SplitTabHalf: View {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
                                 colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : Palette.muted,
-                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory)
+                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory,
+                                unread: unread)
                 }
             }
         }

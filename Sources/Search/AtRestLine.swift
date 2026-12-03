@@ -98,6 +98,7 @@ struct TitleAtRest: View {
     /// pointer has rested on the tab. nil: no number to show.
     var memory: String? = nil
     var tidy: String? = nil
+    var unread: String? = nil
 
     private var on: Bool { shown && rest != nil }
     /// The number takes the line while it is shown, whatever the address
@@ -107,15 +108,18 @@ struct TitleAtRest: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(label)
-                .font(.system(size: size))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .foregroundStyle(colour)
-                .modifier(TidyGlint(tidy: tidy == label ? tidy : nil))
-                .modifier(RecordsTitle(key: record.map { "\($0.uuidString.prefix(8).lowercased())/title" },
-                                       title: .init(text: label, size: size, shown: !(on && !hovering))))
-                .opacity(titleHidden ? 0 : 1)
+            HStack(spacing: 5) {
+                Text(label)
+                    .font(.system(size: size))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(colour)
+                    .modifier(TidyGlint(tidy: tidy == label ? tidy : nil))
+                    .modifier(RecordsTitle(key: record.map { "\($0.uuidString.prefix(8).lowercased())/title" },
+                                           title: .init(text: label, size: size, shown: !(on && !hovering))))
+                if let unread { UnreadBadge(count: unread, icon: size) }
+            }
+            .opacity(titleHidden ? 0 : 1)
             if let rest, on {
                 AtRestLine(rest: rest, size: size, compact: !roomy, record: record)
                     .opacity(restHidden ? 0 : 1)
