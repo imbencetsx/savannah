@@ -140,9 +140,19 @@ enum HTTPSFirst {
     }
 
     /// For one top-level navigation, from Browser's policy decision.
-    static func apply(to preferences: WKWebpagePreferences, for url: URL) {
+    static func apply(to preferences: WKWebpagePreferences, for url: URL, allowHTTP: Bool = false) {
         guard #available(macOS 15.2, *) else { return }
-        preferences.preferredHTTPSNavigationPolicy = on && !local(url) ? .automaticFallbackToHTTP : .keepAsRequested
+        preferences.preferredHTTPSNavigationPolicy = on && !allowHTTP && !local(url) ? .automaticFallbackToHTTP : .keepAsRequested
+    }
+
+    static func insecureFallback(for url: URL?, code: Int, attempt: Tab.NavigationAttempt?) -> URL? {
+        guard code == NSURLErrorSecureConnectionFailed || code == NSURLErrorCannotConnectToHost,
+              let url, url.scheme == "https", attempt?.isGET == true, attempt?.url == url,
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.user == nil, parts.password == nil else { return nil }
+        parts.scheme = "http"
+        if parts.port == 443 { parts.port = nil }
+        return parts.url
     }
 
     static func local(_ url: URL) -> Bool {

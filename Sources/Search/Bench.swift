@@ -543,6 +543,21 @@ final class Bench {
             guard let tab = find(request, in: browser) else { answer(missing(request)); return }
             browser.unload(tab) { said in answer(["said": said, "asleep": tab.asleep, "unloaded": tab.manuallyUnloaded]) }
 
+        case "connectionfailure":
+            guard Store.testing else { answer(["error": "connectionfailure is for test runs"]); return }
+            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
+            let warning = tab.connectionWarning
+            let kind: String
+            switch warning {
+            case .certificate: kind = "certificate"
+            case .http: kind = "http"
+            case nil: kind = ""
+            }
+            if request["proceed"] as? Bool == true {
+                tab.proceedPastConnectionFailure(warning, at: tab.failedAt)
+            }
+            answer(["failure": tab.failure ?? "", "warning": kind])
+
         case "reload":
             // Every tab the bench opened, reloaded at once, as a run of ⌘R
             // over many tabs would. Test runs only.

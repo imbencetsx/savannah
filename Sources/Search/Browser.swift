@@ -9616,6 +9616,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
         decide(webView, action) { [weak self] policy in
+            var allowHTTP = false
             // Revoke before WebKit can run the old document's unload handlers.
             // A nil target is a new window, not this tab leaving its document,
             // and a jump to a #fragment of the same page keeps it: the click
@@ -9630,9 +9631,11 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             // Where the tab's own frame is going, and how: a site that
             // can't be found is tried again only for a plain GET (DNSRetry).
             if policy == .allow, action.targetFrame?.isMainFrame == true, let url = action.request.url,
-               let tab = self?.tab(for: webView) ?? self?.littleTab(for: webView) {
+               let tab = self?.certificateTab(for: webView) {
+                let form = [.formSubmitted, .formResubmitted].contains(action.navigationType)
+                allowHTTP = tab.beginNavigation(to: url, method: action.request.httpMethod, form: form)
                 tab.dnsRetry.going(to: url, method: action.request.httpMethod,
-                                   form: [.formSubmitted, .formResubmitted].contains(action.navigationType))
+                                   form: form)
                 if DNSRetry.failsForTest(url) {
                     decisionHandler(.cancel, preferences)
                     self?.failForTest(webView, url)
@@ -9644,7 +9647,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 Autoplay.apply(to: preferences, for: url, shy: shy,
                                made: webView.configuration.mediaTypesRequiringUserActionForPlayback)
                 PrivacySignal.apply(to: preferences, shy: shy)
-                HTTPSFirst.apply(to: preferences, for: url)
+                HTTPSFirst.apply(to: preferences, for: url, allowHTTP: allowHTTP)
             }
             // The identity Spoof Mode reports, on the requests of a main-frame
             // page going to a website it is on for (Spoof.swift).
@@ -10996,7 +10999,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
     }
 
     private func fail(_ webView: WKWebView, _ error: Error, provisional: Bool = false) {
-        let tab = tab(for: webView) ?? littleTab(for: webView)
+        let tab = certificateTab(for: webView)
         tab?.uncover()
         let nsError = error as NSError
         let code = nsError.code
@@ -11016,7 +11019,10 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         guard !(nsError.domain == "WebKitErrorDomain" && code == 204) else { return }
         // A page that never arrived: the tab says where it was going, as
         // WebKit's error has it (idea 1080), before the failure goes up.
-        if provisional { tab?.failed(at: nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL) }
+        let failing = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)
+            ?? tab?.navigationAttempt?.url
+        if case .certificate? = tab?.connectionWarning { return }
+        if provisional { tab?.failed(at: failing) }
         // A site that couldn't be found may be there a moment later: tried
         // again by itself, as Chrome does, and said honestly (DNSRetry).
         if let tab, DNSRetryPolicy.isLookupFailure(code),
@@ -11028,7 +11034,10 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             return
         }
         tab?.dnsRetry.stop()
-        tab?.failure = message(for: code)
+        let fallback = provisional && nsError.domain == NSURLErrorDomain
+            && nsError.userInfo[NSURLErrorFailingURLPeerTrustErrorKey] == nil
+            ? HTTPSFirst.insecureFallback(for: failing, code: code, attempt: tab?.navigationAttempt) : nil
+        tab?.showConnectionFailure(message(for: code), warning: fallback.map { .http($0) })
     }
 
     /// A load the test asked to fail on its lookup (DNSRetry.testFailures):
@@ -11052,7 +11061,9 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             return "The site took too long to answer."
         case NSURLErrorCannotConnectToHost:
             return "The site refused the connection."
-        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted,
+             NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateHasUnknownRoot,
+             NSURLErrorServerCertificateNotYetValid:
             return "The connection isn't secure."
         default:
             return "The page didn't load."

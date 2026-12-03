@@ -263,9 +263,8 @@ extension Browser {
     /// so the certificate is checked first and the system is left to it when
     /// it holds up. When it doesn't: this Mac itself — localhost and its
     /// loopback addresses, which nothing on the network can stand in for —
-    /// is taken on trust; anything else, a .local name or a private address
-    /// on the same Wi-Fi included, is asked about, once per site per launch,
-    /// and only for the page itself, never for something a page pulled in.
+    /// is taken on trust. Other failures are shown for the page itself,
+    /// with an exception available for the exact certificate shown.
     private func trust(
         _ webView: WKWebView,
         _ challenge: URLAuthenticationChallenge,
@@ -279,10 +278,12 @@ extension Browser {
         // (a missing intermediate, revocation) and wait on trustd, and a page
         // like Gmail or YouTube opens dozens of connections as it loads, each
         // one asking. On the main thread every wait was the window's.
-        Dialogs.evaluate(trust) { [weak self] trusted in
+        let tab = certificateTab(for: webView)
+        let attempt = tab?.navigationAttempt
+        Dialogs.evaluate(trust) { [weak self, weak tab] trusted in
             if trusted { return completionHandler(.performDefaultHandling, nil) }
             guard let self else { return completionHandler(.cancelAuthenticationChallenge, nil) }
-            self.untrusted(webView, challenge, trust, completionHandler)
+            self.untrusted(webView, challenge, trust, tab: tab, attempt: attempt, completionHandler)
         }
     }
 
@@ -291,25 +292,37 @@ extension Browser {
         _ webView: WKWebView,
         _ challenge: URLAuthenticationChallenge,
         _ trust: SecTrust,
+        tab: Tab?,
+        attempt: Tab.NavigationAttempt?,
         _ completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         let host = challenge.protectionSpace.host.lowercased()
         // The exact certificate that was shown, not the site: another bad one
         // on the same name asks again.
         let excuse = Dialogs.excuse(host, trust)
-        if Dialogs.isLoopback(host) || Dialogs.excused.contains(excuse) {
+        if Dialogs.isLoopback(host) || excuse.map(Dialogs.excused.contains) == true {
             completionHandler(.useCredential, URLCredential(trust: trust))
             return
         }
         // A picture, a script, a font from a site with a bad certificate is
         // simply not loaded. Only the page you asked for is worth a question.
-        guard let tab = tab(for: webView),
-              (tab.address?.host() ?? tab.pending?.host())?.lowercased() == host
+        guard let excuse, let tab, tab.built === webView, let attempt, tab.navigationAttempt == attempt,
+              attempt.url.scheme == "https", attempt.url.host()?.lowercased() == host,
+              (attempt.url.port ?? 443) == (challenge.protectionSpace.port == 0 ? 443 : challenge.protectionSpace.port)
         else {
             completionHandler(.performDefaultHandling, nil)
             return
         }
-        // Over its own tab only, as a page's own questions are (see ask).
+        if attempt.isGET {
+            tab.failed(at: attempt.url)
+            tab.dnsRetry.stop()
+            tab.uncover()
+            tab.showConnectionFailure("The connection isn't secure.", warning: .certificate(excuse))
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        // A form needs its original request. Keep the challenge open so
+        // continuing does not replay the form or turn it into a GET.
         ask(from: webView, show: {
             let alert = NSAlert()
             alert.messageText = "\(host) can't prove who it is"
@@ -318,7 +331,7 @@ extension Browser {
             alert.addButton(withTitle: "Go Back")
             alert.addButton(withTitle: "Continue Anyway")
             Dialogs.show(alert, over: webView) { answer in
-                guard answer == .alertSecondButtonReturn else {
+                guard answer == .alertSecondButtonReturn, tab.navigationAttempt == attempt else {
                     completionHandler(.cancelAuthenticationChallenge, nil)
                     return
                 }
@@ -489,9 +502,9 @@ enum Dialogs {
     }
 
     /// A site and the SHA-256 of the leaf certificate it showed.
-    static func excuse(_ host: String, _ trust: SecTrust) -> String {
-        let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
-        let der = leaf.map { SecCertificateCopyData($0) as Data } ?? Data()
+    static func excuse(_ host: String, _ trust: SecTrust) -> String? {
+        guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else { return nil }
+        let der = SecCertificateCopyData(leaf) as Data
         return host + "|" + SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
     }
 
