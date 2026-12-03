@@ -11,6 +11,11 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
+### Fixed
+
+- [savannah] Failed loads show a full-page error with retry and Back. Eligible insecure connections offer a certificate-specific exception or a one-time HTTP retry under Advanced.
+- [savannah] The folded sidebar keeps its Liquid Glass surface when it hovers over a page, follows the window's corner radius, and shades the page beneath the glass with a fade past its inner edge.
+
 ### Held back
 
 Not in this version, kept on main for a later one:
