@@ -1,4 +1,5 @@
 import AppKit
+import Network
 
 // What you type has to be a place. There is no search here, so this either
 // hands back a URL or hands back nothing — and nothing is worth saying out
@@ -58,21 +59,37 @@ enum Address {
         // in front of it. "hello world" is not a website, and neither is "todo".
         let head = text.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
         guard !head.contains("@") else { return nil }   // an email address
-        // This Mac by its IPv6 address, [::1]:3000, is a place too.
-        if head.hasPrefix("[::1]") { return URL(string: "http://" + text) }
-        let host = (head.split(separator: ":").first ?? head).lowercased()
-        guard looksLikeHost(host) else { return nil }
+        // An unbracketed IPv6 literal is the whole host. A port needs brackets.
+        if head.contains(":"), IPv6Address(String(head)) != nil {
+            return URL(string: "http://[\(head)]" + text.dropFirst(head.count))
+        }
 
-        // A local server almost never has a certificate, so https there is a
-        // connection failure rather than a page. The same goes for a device
-        // on the network by its name, printer.local or homeassistant.local.
-        let local = host == "localhost"
-            || host.hasSuffix(".localhost")
-            || lanName(host)
-            || host == "127.0.0.1"
-            || host == "0.0.0.0"
-            || privateRange(host)
-        return URL(string: (local ? "http://" : "https://") + text)
+        let hostEnd = head.firstIndex(of: "]").map { head.index(after: $0) }
+            ?? head.firstIndex(of: ":") ?? head.endIndex
+        let host = head[..<hostEnd].lowercased()
+        let port = head[hostEnd...]
+        if !port.isEmpty {
+            let digits = port.dropFirst()
+            guard port.first == ":", digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  UInt16(digits) != nil else { return nil }
+        }
+
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false)
+        let ipv4 = octets.count == 4 && octets.allSatisfy {
+            $0.allSatisfy { $0.isASCII && $0.isNumber } && UInt8($0) != nil
+        }
+        let ipv6 = host.hasPrefix("[") && host.hasSuffix("]")
+            && IPv6Address(String(host.dropFirst().dropLast())) != nil
+        // A port makes a short hostname unambiguous. Require a letter so
+        // inputs such as "12:30" still go to search.
+        let shortHostWithPort = !port.isEmpty && host.contains(where: \.isLetter) && hostLabel(host[...])
+        let directHTTP = ipv4 || ipv6 || shortHostWithPort || host == "localhost"
+        guard directHTTP || looksLikeDomain(host) else { return nil }
+
+        // Local servers and IP literals commonly serve HTTP. A supplied
+        // scheme is handled above, so HTTPS can always be requested explicitly.
+        let local = host.hasSuffix(".localhost") || lanName(host)
+        return URL(string: (directHTTP || local ? "http://" : "https://") + text)
     }
 
     /// A name that only means something on a home or office network: Bonjour
@@ -81,18 +98,6 @@ enum Address {
     /// https there is a failure, not a page.
     static func lanName(_ host: String) -> Bool {
         ["local", "lan", "home", "home.arpa", "localdomain", "internal"].contains { host == $0 || host.hasSuffix("." + $0) }
-    }
-
-    /// The private ranges, where Docker and many offices put their machines.
-    /// Four numbers and nothing more, as Dialogs.isLoopback has it: 10.io is
-    /// a website, not 10.0.0.0/8.
-    private static func privateRange(_ host: String) -> Bool {
-        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        let octets = parts.compactMap { UInt8($0) }
-        guard parts.count == 4, octets.count == 4 else { return false }
-        return octets[0] == 10
-            || (octets[0] == 192 && octets[1] == 168)
-            || (octets[0] == 172 && (16...31).contains(octets[1]))
     }
 
     /// Dev servers say they are listening on 0.0.0.0 — every address this
@@ -107,21 +112,14 @@ enum Address {
         return parts.url
     }
 
-    private static func looksLikeHost(_ host: String) -> Bool {
-        if host == "localhost" { return true }
+    private static func hostLabel(_ label: Substring) -> Bool {
+        !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
+            && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+    }
 
-        // Four numbers is an address on the local network as often as not.
-        let numbers = host.split(separator: ".", omittingEmptySubsequences: false)
-        if numbers.count == 4, numbers.allSatisfy({ UInt8($0) != nil }) { return true }
-
+    private static func looksLikeDomain(_ host: String) -> Bool {
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard labels.count >= 2 else { return false }
-        guard labels.allSatisfy({ label in
-            !label.isEmpty
-                && !label.hasPrefix("-")
-                && !label.hasSuffix("-")
-                && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
-        }) else { return false }
+        guard labels.count >= 2, labels.allSatisfy(hostLabel) else { return false }
 
         // The last label carries the weight: a dotted thing ending in letters is
         // a domain, a dotted thing ending in digits is a version number.

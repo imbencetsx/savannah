@@ -73,6 +73,28 @@ final class AddressTests: XCTestCase {
         XCTAssertEqual(Address.url(from: "https://LOCALHOST:3000")?.absoluteString, "https://LOCALHOST:3000")
         XCTAssertEqual(Address.url(from: "Example.COM/Status")?.absoluteString, "https://Example.COM/Status")
     }
+
+    func testShortHostnamesNeedAValidPort() {
+        XCTAssertEqual(Address.url(from: "lab-02:4141")?.absoluteString, "http://lab-02:4141")
+        XCTAssertEqual(Address.url(from: "LAB-02:4141/ui?q=1#top")?.absoluteString, "http://LAB-02:4141/ui?q=1#top")
+        XCTAssertEqual(Address.url(from: "https://lab-02:4141")?.absoluteString, "https://lab-02:4141")
+        XCTAssertEqual(Address.url(from: "example.com:4141")?.absoluteString, "https://example.com:4141")
+        for text in ["lab-02", "lab-02:", "lab-02:abc", "lab-02:+1", "lab-02:65536",
+                     "lab-02:4141:1", "-lab:4141", "12:30", "1.2.3", "192.168.50.256"] {
+            XCTAssertNil(Address.url(from: text), text)
+        }
+    }
+
+    func testIPLiteralsDefaultToHTTP() {
+        for address in ["192.168.50.10", "192.168.50.10:4141/ui", "203.0.113.1",
+                        "[::1]:4141", "[fd00::1]:4141/ui"] {
+            XCTAssertEqual(Address.url(from: address)?.absoluteString, "http://" + address)
+        }
+        XCTAssertEqual(Address.url(from: "fd00::1/ui")?.absoluteString, "http://[fd00::1]/ui")
+        XCTAssertEqual(Address.url(from: "https://192.168.50.10")?.absoluteString, "https://192.168.50.10")
+        XCTAssertNil(Address.url(from: "[::1]:65536"))
+        XCTAssertNil(Address.url(from: "[::1]extra"))
+    }
 }
 
 @MainActor
@@ -80,6 +102,14 @@ final class FileDestinationTests: XCTestCase {
     override class func setUp() {
         TestWorld.enter()
         super.setUp()
+    }
+
+    func testLocalAddressBarDestinations() {
+        let browser = Browser(record: WindowRecord())
+        defer { browser.closeAll() }
+        XCTAssertEqual(browser.destination(for: "lab-02:4141")?.absoluteString, "http://lab-02:4141")
+        XCTAssertEqual(browser.destination(for: "192.168.50.10")?.absoluteString, "http://192.168.50.10")
+        XCTAssertEqual(browser.destination(for: "lab-02"), browser.searchURL(for: "lab-02"))
     }
 
     func testOnlyCommittedDestinationsResolvePathsAndSiteSearchKeepsPrecedence() throws {
