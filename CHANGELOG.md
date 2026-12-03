@@ -49,6 +49,7 @@ in [ROADMAP.md](ROADMAP.md).
 ### Fixed
 
 - [savannah] The address bar opens short hosts with a port and IP addresses directly over HTTP. A bare short name such as `lab-02` still searches.
+- [savannah] YouTube's unread count stays out of the tab bar and sidebar. Instagram uses a compact badge beside its title.
 - The window buttons keep their native shape and shading in gray until the pointer reaches them.
 - Closing the last regular tab selects a pinned tab if one is available, or leaves the window empty when there are no tabs left. Putting away the last open pin leaves the pins available in the sidebar.
 

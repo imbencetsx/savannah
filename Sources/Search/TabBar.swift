@@ -1206,7 +1206,8 @@ private struct TabPill: View, Equatable {
                 // The page is translated (Translate.swift).
                 TranslateSign(tab: tab, colour: colour)
                 TitleAtRest(label: tab.label, rest: rest, shown: atRest, hovering: hovering,
-                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint)
+                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint,
+                            unread: tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil)
             }
 
             Spacer(minLength: Metrics.tabSpring)

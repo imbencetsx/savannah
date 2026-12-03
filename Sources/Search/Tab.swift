@@ -1161,12 +1161,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     var label: String {
         if let name, !name.isEmpty { return name }
         if let page { return page.title }
-        if atPinnedPage, let pinTitle, !pinTitle.isEmpty { return pinTitle }
+        let host = pageAddress?.host()
+        if atPinnedPage, let pinTitle, !pinTitle.isEmpty { return Unread.title(pinTitle, host: host) }
         if popup, let host = address?.host(), !host.isEmpty {
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         }
-        if let worn { return worn }
-        if !title.isEmpty { return title }
+        if let worn { return Unread.title(worn, host: host) }
+        if !title.isEmpty { return Unread.title(title, host: host) }
         if let address { return Address.pretty(address) }
         return "New Tab"
     }
