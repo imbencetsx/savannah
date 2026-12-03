@@ -634,7 +634,7 @@ struct Fold: View {
                         // clear of the window's edges, its corners round.
                         .padding(onRight ? .trailing : .leading, floating ? Metrics.cardGap : 0)
                         .padding(.vertical, floating ? Metrics.cardGap : 0)
-                        .background(alignment: onRight ? .leading : .trailing) {
+                        .background {
                             if browser.foldedColumnGlass { pageEdgeFade }
                         }
                         // Faded rather than slid under Reduce Motion with
@@ -760,20 +760,26 @@ struct Fold: View {
         floating && !browser.squareCorners ? windowRadius : 0
     }
 
-    /// Start at the sidebar's inner edge, on the page side of the seam.
-    /// Keeping this on the column makes the fade follow resizing and motion.
+    /// Shade the page beneath the glass, then fade past the sidebar's inner
+    /// edge. The background rides with the sidebar as it moves or resizes.
     private var pageEdgeFade: some View {
-        let width: CGFloat = 88
-        return LinearGradient(colors: [.black.opacity(0.30), .clear],
-                              startPoint: onRight ? .trailing : .leading,
-                              endPoint: onRight ? .leading : .trailing)
-            .frame(width: width)
-            .offset(x: onRight ? -width : width)
-            .opacity(browser.peeking ? 1 : 0)
-            .animation(Motion.fadesColumn ? .easeInOut(duration: Motion.fade) : Motion.folding(out: browser.peeking),
-                       value: browser.peeking)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let span = width + 88
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.56), location: 0),
+                .init(color: .black.opacity(0.30), location: width / span),
+                .init(color: .clear, location: 1)
+            ], startPoint: onRight ? .trailing : .leading,
+               endPoint: onRight ? .leading : .trailing)
+                .frame(width: span)
+                .frame(width: width, alignment: onRight ? .trailing : .leading)
+        }
+        .opacity(browser.peeking ? 1 : 0)
+        .animation(Motion.fadesColumn ? .easeInOut(duration: Motion.fade) : Motion.folding(out: browser.peeking),
+                   value: browser.peeking)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// The card stands a gap in from the window's edges. The lights ride in
