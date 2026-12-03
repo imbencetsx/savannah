@@ -468,6 +468,7 @@ struct Fold: View {
     /// The pointer is over the column.
     @State private var inside = false
     @State private var pointer = Pointer()
+    @State private var windowRadius = Metrics.cardRadius
     @Environment(\.displayScale) private var displayScale
 
     /// How near the edge the pointer has to be.
@@ -615,13 +616,10 @@ struct Fold: View {
                     // again from every row, icon and title on each frame of
                     // the slide, the column's full height over: in full
                     // screen, the whole screen's, and the slide lagged there.
-                    // The column's own ground is opaque, so it is the same
-                    // rectangle either way. It wears the window's ground, as
-                    // it does beside the page's card (see CardEdge), or its
-                    // own white where the page is no card.
+                    // The column wears a solid ground or a glass pane of its own.
                     // Away exactly when the lights are, which ride with it.
                     SideBar(browser: browser, prefs: prefs, onFrame: browser.asCards,
-                            corner: floating ? Metrics.cardRadius : 0, onDrag: { [pointer, onDrag] width in
+                            corner: sidebarCorner, onDrag: { [pointer, onDrag] width in
                         pointer.edgeHeld = width != nil
                         onDrag(width)
                     })
@@ -629,13 +627,16 @@ struct Fold: View {
                         .modifier(FoldShadow(x: onRight ? -4 : 4, behind: true,
                                              strength: browser.folded && browser.peeking ? 1 : 0,
                                              ground: browser.columnGround && !(browser.homeBehindChrome && !browser.folded),
-                                             corner: floating ? Metrics.cardRadius : 0))
+                                             corner: sidebarCorner))
                         // Folded away beside a page that is a card, the
                         // page has the whole window, and the column comes
                         // out over it as a card of its own, as Arc's does:
                         // clear of the window's edges, its corners round.
                         .padding(onRight ? .trailing : .leading, floating ? Metrics.cardGap : 0)
                         .padding(.vertical, floating ? Metrics.cardGap : 0)
+                        .background(alignment: onRight ? .leading : .trailing) {
+                            if browser.foldedColumnGlass { pageEdgeFade }
+                        }
                         // Faded rather than slid under Reduce Motion with
                         // Slide the column in and out on (Browser.moveColumn).
                         .animation(Motion.fadesColumn ? .easeInOut(duration: Motion.fade) : nil) { column in
@@ -670,6 +671,7 @@ struct Fold: View {
         // A column folded for good is folded before there is a window to
         // hide the lights of; they go once there is one.
         .background(WindowSetup { window in
+            windowRadius = WindowCorners.roundedRadius(of: window)
             window.standardWindowButton(.closeButton)?.superview?.isHidden = lightsOff && !window.styleMask.contains(.fullScreen)
             pointer.window = window
             watch()
@@ -752,6 +754,26 @@ struct Fold: View {
     /// The column out over the page as a floating card (see body).
     private var floating: Bool {
         browser.columnFloats
+    }
+
+    private var sidebarCorner: CGFloat {
+        floating && !browser.squareCorners ? windowRadius : 0
+    }
+
+    /// Start at the sidebar's inner edge, on the page side of the seam.
+    /// Keeping this on the column makes the fade follow resizing and motion.
+    private var pageEdgeFade: some View {
+        let width: CGFloat = 88
+        return LinearGradient(colors: [.black.opacity(0.30), .clear],
+                              startPoint: onRight ? .trailing : .leading,
+                              endPoint: onRight ? .leading : .trailing)
+            .frame(width: width)
+            .offset(x: onRight ? -width : width)
+            .opacity(browser.peeking ? 1 : 0)
+            .animation(Motion.fadesColumn ? .easeInOut(duration: Motion.fade) : Motion.folding(out: browser.peeking),
+                       value: browser.peeking)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// The card stands a gap in from the window's edges. The lights ride in
