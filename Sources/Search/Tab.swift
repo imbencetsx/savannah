@@ -463,6 +463,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     private(set) var documentGeneration: UInt64 = 0
 
     func didCommit() {
+        navigationAttempt = nil
         documentGeneration &+= 1
         lastHeard = nil
         built?.draftFrames.removeAll()
@@ -485,6 +486,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // one before it, and is offered nothing that belonged to it.
         if let built {
             if let url = built.url { committed = url }
+            spoof.refreshScheduling()
             DevToolsPackages.documentChanged(built)
         }
         // A link followed out of an article is a page, not an article: ⇧⌘R
@@ -537,11 +539,51 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     @Published var failure: String? {
         didSet {
             if failure == nil {
+                connectionWarning = nil
                 dead = false
                 if failedAt != nil { failedAt = nil }
                 // A page came, or the tab went elsewhere: no more tries.
                 if dnsRetryMade { dnsRetry.stop() }
             }
+        }
+    }
+    enum ConnectionWarning: Equatable {
+        case certificate(String)
+        case http(URL)
+    }
+
+    struct NavigationAttempt: Equatable {
+        let id = UUID()
+        let url: URL
+        let isGET: Bool
+    }
+
+    private(set) var connectionWarning: ConnectionWarning?
+    private(set) var navigationAttempt: NavigationAttempt?
+    private var allowHTTPOnce: URL?
+
+    func beginNavigation(to url: URL, method: String?, form: Bool) -> Bool {
+        let isGET = (method ?? "GET").uppercased() == "GET" && !form
+        navigationAttempt = NavigationAttempt(url: url, isGET: isGET)
+        connectionWarning = nil
+        let allowed = allowHTTPOnce
+        allowHTTPOnce = nil
+        return isGET && allowed == url
+    }
+
+    func showConnectionFailure(_ message: String, warning: ConnectionWarning? = nil) {
+        connectionWarning = warning
+        failure = message
+    }
+
+    func proceedPastConnectionFailure(_ warning: ConnectionWarning?, at url: URL?) {
+        guard let warning, warning == connectionWarning, let url, url == failedAt else { return }
+        switch warning {
+        case .certificate(let exception):
+            Dialogs.excused.insert(exception)
+            reload()
+        case .http(let fallback):
+            go(to: fallback, allowInsecure: true)
         }
     }
     /// Tries at a page that failed on its lookup (DNSRetry.swift).
@@ -1150,6 +1192,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// leaves is one Back comes back to — not for another section of the
     /// same page, which only moves the address.
     func show(_ next: InternalPage, stepping: Bool = true) {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         if let page, page != next, stepping, page.kind != next.kind {
             trail.append(page)
             ahead = []
@@ -2056,7 +2100,9 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         if fraction != reading { reading = fraction }
     }
 
-    func go(to url: URL) {
+    func go(to url: URL, allowInsecure: Bool = false) {
+        navigationAttempt = nil
+        allowHTTPOnce = allowInsecure && url.scheme == "http" ? url : nil
         // You going somewhere: a certificate cancelled on the page before
         // may be asked for again (ClientCertificates.swift). Not the page
         // going somewhere by itself, which could ask on and on.
@@ -2623,6 +2669,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// A view that has lost its document is given the address back instead:
     /// there is nothing else for it to reload.
     func reload(fromOrigin: Bool = false) {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         // Developer Mode's cache turned off for the site (DevMode.swift).
         let fromOrigin = fromOrigin || DevMode.shared.skipsCache(pageAddress)
         (delegate as? Browser)?.certificateDeclined.remove(id)
@@ -2663,12 +2711,16 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
     }
     func stop() {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         loadGeneration &+= 1
         web.stopLoading()
     }
     /// Straight through, every time. A page that has to be fetched again is
     /// fetched again — nothing is kept behind to make that look otherwise.
     func back() {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         if let page {
             guard let last = trail.popLast() else { return }
             ahead.append(page)
@@ -2694,6 +2746,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         web.goBack()
     }
     func forward() {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         if let page {
             guard let next = ahead.popLast() else { return }
             trail.append(page)
@@ -2961,6 +3015,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// `closing`: the tab is closed or put down for good, nothing of its
     /// page wanted any more, and the page is closed at once (see the end).
     private func discard(closing: Bool = false) {
+        navigationAttempt = nil
+        allowHTTPOnce = nil
         loadGeneration &+= 1
         seekingTwin = false
         sent = nil

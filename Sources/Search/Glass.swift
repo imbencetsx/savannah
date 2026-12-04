@@ -11,10 +11,8 @@ import WebKit
 // In either layout. The glass is laid once, under everything, as the
 // window's ground; the column and the bookmarks bar, which paint a ground
 // of their own, leave it out while there is glass, and the page stays as
-// opaque as it always is. Not in full screen, where there is nothing
-// behind the window to see, and not for a folded column (see glassUnder),
-// which is out over the page when it shows at all, where the desktop would
-// show through the page.
+// opaque as it always is. The folded column can wear its own Liquid Glass
+// pane over the page instead of borrowing the window's backdrop.
 //
 // The layers, bottom up: the Mac's own blur of what is behind the window,
 // the tint and the grain. The tint is the space's own colour or gradient:
@@ -45,8 +43,14 @@ extension Browser {
     /// way: Liquid Glass of its own would bend the page under it.
     var columnGlass: Bool { glassy && leavingOnGlass }
 
+    /// The folded sidebar samples the page beneath it. Keep its material
+    /// in place for the whole peek animation, including on the way back in.
+    var foldedColumnGlass: Bool {
+        glassy && prefs.sidebar && prefs.glassStyle.usesLiquidGlass && folded && !columnGlass
+    }
+
     /// Whether the column lays its own opaque ground and wash.
-    var columnGround: Bool { !glassUnder && !columnGlass }
+    var columnGround: Bool { !glassUnder && !columnGlass && !foldedColumnGlass }
 
     /// The column wearing the glass while it leaves, or back to what it
     /// wears at rest: at once, or `after` the slide.
@@ -101,6 +105,8 @@ struct GlassGround: View {
     let look: SpaceLook?
     /// The Mac's frosted blur whatever the style (see Browser.columnGlass).
     var frosted = false
+    /// The folded sidebar's glass samples the page through its own rounded pane.
+    var floatingCorner: CGFloat?
     @Environment(\.washStrength) private var strength
     @Environment(\.washRoom) private var room
     @Environment(\.colorScheme) private var scheme
@@ -125,7 +131,8 @@ struct GlassGround: View {
     /// Keep bright wallpaper from washing out the dark sidebar at full
     /// transparency. The backing changes independently of the space tint.
     private var backingOpacity: Double {
-        let minimum = scheme == .dark ? 0.50 : 0.08
+        let floating = floatingCorner != nil
+        let minimum = scheme == .dark ? (floating ? 0.30 : 0.50) : 0.08
         return minimum + (Self.solidTint - minimum) * (1 - prefs.glassClear)
     }
 
@@ -163,7 +170,8 @@ struct GlassGround: View {
 
     @ViewBuilder private var material: some View {
         if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *) {
-            LiquidGlass(tune: prefs.activeGlassTune)
+            LiquidGlass(tune: prefs.activeGlassTune, corner: floatingCorner ?? 0,
+                        tint: floatingCorner.map { _ in NSColor.black.withAlphaComponent(scheme == .dark ? 0.18 : 0.07) })
         } else {
             // The window's own ground leaves the page's card out of its blur
             // (GlassPanes); the column's, out over the page, doesn't.
@@ -389,19 +397,23 @@ enum GlassStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// Liquid Glass, macOS 26's: one pane of it under the whole window, square
-/// at its edges, which the window's own corners round.
+/// A pane of macOS 26 Liquid Glass for the window or floating column.
 @available(macOS 26, *)
 private struct LiquidGlass: NSViewRepresentable {
     var tune = GlassTune.standard
+    var corner: CGFloat = 0
+    var tint: NSColor?
 
     func makeNSView(context: Context) -> TunedGlassView {
         let view = TunedGlassView()
         view.style = .regular
-        view.cornerRadius = 0
-        view.tune = tune
+        updateNSView(view, context: context)
         return view
     }
 
-    func updateNSView(_ view: TunedGlassView, context: Context) { view.tune = tune }
+    func updateNSView(_ view: TunedGlassView, context: Context) {
+        if view.cornerRadius != corner { view.cornerRadius = corner }
+        if view.tintColor != tint { view.tintColor = tint }
+        view.tune = tune
+    }
 }
