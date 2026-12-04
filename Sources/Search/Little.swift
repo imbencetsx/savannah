@@ -5,10 +5,9 @@ import SwiftUI
 // site, Open in Search and nothing else — to read and close, or to keep.
 // Arc calls it Little Arc; the idea came to Search as #227.
 //
-// On for a new install, in Settings › General; an install from before it
-// was the default keeps it off, and a link from Mail opens in the browser's
-// window, as it always did, until it is turned on (see
-// Preferences.settleLittleLinks).
+// Off unless turned on, in Settings › General: until then a link from Mail
+// opens as a tab in the browser's window last used, in the space it shows
+// (see Preferences.settleLittleLinks).
 //
 // The page is a tab of its own, as a peek is (see Peek.swift), only in a
 // window of its own: Open in Search moves it into the browser's row, where
