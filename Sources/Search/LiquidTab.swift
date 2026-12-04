@@ -14,8 +14,9 @@ import SwiftUI
 // is gone by the time the glass has landed rather than lying over the
 // tab's own title. Both are held to the room the rows scroll in, so a tab
 // scrolled out of sight takes its glass with it. The sidebar's active pin
-// draws the same pane in its own tile. The column as icons only and two
-// pages split keep their usual selection style.
+// draws the same pane in its own tile, and the column as icons only has it
+// glide from tile to tile as it does from row to row. Two pages split keep
+// their usual selection style.
 //
 // Both panes are moved by one spring of their own (LensMotion) rather than
 // by an animation: what they have is a speed, and the speed shows. The

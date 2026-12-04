@@ -89,6 +89,8 @@ enum IconTiles {
 /// One tab as a tile of the column of icons.
 struct IconTile: View {
     @Environment(\.greys) private var greys
+    @Environment(\.liquidTabs) private var liquid
+    @Environment(\.inSpaceMap) private var inMap
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
@@ -280,9 +282,12 @@ struct IconTile: View {
     @ViewBuilder
     private var ground: some View {
         if live {
+            // With the Liquid Glass tab on, the glass the rows have, gliding
+            // from tile to tile, is its ground (LiquidTab.swift); in the map
+            // of the spaces beside the column, where no glass is laid, the grey.
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.pinLive)
-                .modifier(LiveMatch(id: LivePill.id(browser), in: pill))
+                .fill(liquid && !inMap ? Color.clear : greys.pinLive)
+                .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil))
         } else if browser.selectedTabIDs.contains(tab.id) {
             RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.wash)
         } else if hovering {

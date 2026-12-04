@@ -363,7 +363,7 @@ enum SettingsIndex {
               parent: "window.glass"),
         .init(id: "tabs.liquid", group: "tablook", icon: "drop.halffull",
               title: "Liquid Glass tab", detail: "The tab you're on sits under a pane of glass that slides to the next tab",
-              more: "It bends the tabs it passes over. Pinned tiles in the sidebar use the same glass. Split pages keep their usual highlight. Under Reduce Motion it goes straight to the tab you pick.",
+              more: "It bends the tabs it passes over. Pinned tiles in the sidebar, and the sidebar as icons only, use the same glass. Split pages keep their usual highlight. Under Reduce Motion it goes straight to the tab you pick.",
               keys: ["tabs.liquid"], words: ["liquid glass", "liquid", "glass", "active tab", "selected tab", "animation", "wobble"], advanced: true),
         .init(id: "sidebar.sizing", group: "tablook", icon: "slider.horizontal.3",
               title: "Sidebar sizing (Experimental)", detail: "Set the sidebar's own sizes in points. Not finished yet",
@@ -1207,7 +1207,7 @@ enum SettingsIndex {
         case "tabs.clickKeepsName": return prefs.addressLine && !prefs.iconColumn && !prefs.tabClickRenames
         // A click that edits nothing, or edits the name, has no card to leave out.
         case "tabs.clickRenames": return !prefs.iconColumn
-        case "tabs.liquid": return LiquidTab.available && !(prefs.sidebar && prefs.sideIcons)
+        case "tabs.liquid": return LiquidTab.available
         case "window.glass.style": return prefs.glass && GlassStyle.liquidAvailable
         // With spaces on they are in the space's Colour…, beside its colour.
         // In Settings with spaces on too, not only in a space's Colour…: it is
@@ -1254,7 +1254,7 @@ enum SettingsIndex {
         case "window.glass.tuning": return "Only with Glass on"
         case let id where id.hasPrefix(GlassTune.idPrefix): return "Only with Glass and Glass tuning on"
         case "extensions.atAddress": return "Only with the address in the column"
-        case "tabs.liquid": return LiquidTab.available ? "Only with titles in the column, or the tabs across the top" : "Liquid Glass needs macOS 26"
+        case "tabs.liquid": return "Liquid Glass needs macOS 26"
         case "window.glass.style": return GlassStyle.liquidAvailable ? "Only with Glass on" : "Liquid Glass needs macOS 26"
         case "window.glass.clear", "window.glass.grain": return "With spaces on, in the space's menu › Colour…"
         case "sidebar.foldIcons", "sidebar.foldStays": return "Only with the column down a side and not hidden until the edge"
