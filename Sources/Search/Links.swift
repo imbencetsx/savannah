@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 // Links from elsewhere. A click in Mail, in Slack, in a PDF — macOS hands the
 // address to whichever app owns http, and this is how that app takes it.
@@ -712,16 +713,20 @@ final class Links: NSObject, NSApplicationDelegate {
 
     private static let probe = URL(string: "https://example.com")!
 
-    /// True when this app is where links from other apps go.
+    /// True when this app is where links from other apps go. Any copy of
+    /// it counts: macOS names the default by its identifier, and with a
+    /// build lying elsewhere on the disk it may answer with that copy.
     static var isDefault: Bool {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return false }
-        return handler.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL
+        return DefaultApp.isOurs(handler)
     }
 
-    /// Asks macOS to send http and https here. The system puts up its own
-    /// confirmation; the answer arrives through `done`, on the main thread.
+    /// Asks macOS to send http and https here, and web pages opened from
+    /// Finder. The system puts up its own confirmation; the answer arrives
+    /// through `done`, on the main thread.
     static func becomeDefault(_ done: @escaping (Bool) -> Void) {
         let app = Bundle.main.bundleURL
+        DefaultApp.claim()
         let group = DispatchGroup()
         var worked = true
         for scheme in ["http", "https"] {
@@ -731,6 +736,29 @@ final class Links: NSObject, NSApplicationDelegate {
                 group.leave()
             }
         }
+        // As Safari and Chrome take them when made the default: a page
+        // double-clicked in Finder opens here too. Not asked about, and not
+        // part of the answer.
+        for type in [UTType.html, UTType(importedAs: "public.xhtml")] {
+            group.enter()
+            NSWorkspace.shared.setDefaultApplication(at: app, toOpen: type) { _ in group.leave() }
+        }
         group.notify(queue: .main) { done(worked) }
+    }
+}
+
+/// This copy of the app as the Mac's default for something.
+enum DefaultApp {
+    /// An app that is this one: this copy, or another with its identifier.
+    static func isOurs(_ app: URL) -> Bool {
+        app.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL
+            || (Bundle(url: app)?.bundleIdentifier).map { $0 == Bundle.main.bundleIdentifier } == true
+    }
+
+    /// Before asking to be the default: this copy registered afresh, so
+    /// that macOS, naming the default by its identifier, sends links to the
+    /// copy that asked rather than to a build lying elsewhere on the disk.
+    static func claim() {
+        LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
     }
 }
