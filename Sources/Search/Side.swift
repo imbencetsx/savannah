@@ -473,6 +473,8 @@ struct SideBar: View {
                 // On glass the window's ground shows through (Glass.swift).
                 if browser.columnGlass {
                     GlassGround(prefs: prefs, look: browser.wash, frosted: true)
+                } else if browser.foldedColumnGlass {
+                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner)
                 } else if overHome {
                     Palette.ground.opacity(HomeBackground.chromeTint)
                 } else if browser.columnGround {
