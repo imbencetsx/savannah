@@ -434,6 +434,15 @@ struct TabSwitcherOverlay: View {
         return 0.6 + 0.4 * CGFloat(min(1, max(0, log2(screens) / 4)))
     }
 
+    /// The room between two cards, and around them inside the panel.
+    private static let gap: CGFloat = 10
+    private static let inset: CGFloat = 14
+    /// A card's corners, and its picture's, inside the panel's: each one
+    /// its padding less than the one around it, as the Mac's own are.
+    private static let cardRadius: CGFloat = 14
+    private static let pictureRadius: CGFloat = 8
+    private static var panelRadius: CGFloat { cardRadius + inset }
+
     var body: some View {
         if switcher.visible, host == nil || switcher.home == host {
             GeometryReader { geometry in
@@ -441,18 +450,20 @@ struct TabSwitcherOverlay: View {
                 let moonColumns = switcher.moonColumns
                 // The moons' panel, its gap to the grid and its own padding,
                 // come out of the room the grid's cards had.
-                let moonRoom: CGFloat = moonColumns == 0 ? 0 : 14 + 16 + CGFloat(moonColumns - 1) * 6
-                let width = min(176, (geometry.size.width - 64 - CGFloat(columns - 1) * 8 - moonRoom)
+                let moonRoom: CGFloat = moonColumns == 0 ? 0 : 16 + 20 + CGFloat(moonColumns - 1) * 6
+                let width = min(176, (geometry.size.width - 40 - 2 * Self.inset - CGFloat(columns - 1) * Self.gap - moonRoom)
                     / (CGFloat(columns) + Self.moonScale * CGFloat(moonColumns)))
                 let previewHeight = (width - 16) * 0.62
                 let cardHeight = previewHeight + 39
                 ZStack {
-                    Color.black.opacity(0.12)
+                    // Hardly a shade: the glass stands out of the page by
+                    // its own edge and shadow, as ⌘Tab's does.
+                    Color.black.opacity(0.05)
                         .ignoresSafeArea()
                         .onTapGesture { switcher.cancel() }
 
-                    HStack(alignment: .center, spacing: 14) {
-                        grid(width: width, previewHeight: previewHeight, cardHeight: cardHeight)
+                    HStack(alignment: .center, spacing: 16) {
+                        grid(width: width, columns: columns, previewHeight: previewHeight, cardHeight: cardHeight)
                         if moonColumns > 0 { moons(width: width * Self.moonScale, columns: moonColumns) }
                     }
                     // The grid's cards and the moons' both.
@@ -476,24 +487,27 @@ struct TabSwitcherOverlay: View {
         }
     }
 
+    /// The card picked: a soft rounded ground under it, nothing louder.
+    private var pickedGround: Color { Color.primary.opacity(0.11) }
+
     /// The planet: the tabs, five to a row.
-    private func grid(width: CGFloat, previewHeight: CGFloat, cardHeight: CGFloat) -> some View {
+    private func grid(width: CGFloat, columns: Int, previewHeight: CGFloat, cardHeight: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             if let selected = switcher.selectedID,
                let index = switcher.candidates.firstIndex(of: selected) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Palette.faint)
+                RoundedRectangle(cornerRadius: Self.cardRadius, style: .continuous)
+                    .fill(pickedGround)
                     .frame(width: width, height: cardHeight)
                     .offset(
-                        x: CGFloat(index % 5) * (width + 8),
-                        y: CGFloat(index / 5) * (cardHeight + 8)
+                        x: CGFloat(index % 5) * (width + Self.gap),
+                        y: CGFloat(index / 5) * (cardHeight + Self.gap)
                     )
                     .animation(Motion.glide, value: switcher.selectedID)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Self.gap) {
                 ForEach(0..<((switcher.candidates.count + 4) / 5), id: \.self) { row in
-                    HStack(spacing: 8) {
+                    HStack(spacing: Self.gap) {
                         ForEach(Array(switcher.candidates.dropFirst(row * 5).prefix(5)), id: \.self) { id in
                             if let tab = tab(id) {
                                 card(tab, width: width, previewHeight: previewHeight, height: cardHeight)
@@ -501,12 +515,13 @@ struct TabSwitcherOverlay: View {
                         }
                     }
                 }
-                if prefs.switcherKeys { legend }
+                if prefs.switcherKeys {
+                    legend.frame(width: CGFloat(columns) * width + CGFloat(columns - 1) * Self.gap)
+                }
             }
         }
-        .padding(12)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline))
+        .padding(Self.inset)
+        .modifier(SwitcherPane(radius: Self.panelRadius))
         .background(GeometryReader { box in
             Color.clear.preference(key: PanelFrame.self, value: box.frame(in: .global))
         })
@@ -520,11 +535,16 @@ struct TabSwitcherOverlay: View {
     private var legend: some View {
         let moon = switcher.selectedID.map(switcher.moons.contains) == true
         let keys = [("W", "Close"), ("R", "Reload"), ("M", "Mute")] + (moon ? [("O", "Open in \(BrowserBrand.name)")] : [])
-        return HStack(spacing: 14) {
+        return HStack(spacing: 16) {
             ForEach(keys, id: \.0) { key, name in
-                HStack(spacing: 4) {
-                    Text("⌃" + key).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Palette.ink)
-                    Text(name).font(.system(size: 10.5)).foregroundStyle(Palette.muted)
+                HStack(spacing: 5) {
+                    Text("⌃" + key)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    Text(name).font(.system(size: 10.5)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -550,9 +570,8 @@ struct TabSwitcherOverlay: View {
                 .frame(width: width)
             }
         }
-        .padding(8)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline))
+        .padding(10)
+        .modifier(SwitcherPane(radius: 10 + 10))
         .background(GeometryReader { box in
             Color.clear.preference(key: MoonsFrame.self, value: box.frame(in: .global))
         })
@@ -593,19 +612,38 @@ struct TabSwitcherOverlay: View {
         }
     }
 
+    /// The switcher's panels: a pane of Liquid Glass from macOS 26, as the
+    /// Mac's own ⌘Tab is; before that, the Mac's frosted material under a
+    /// hairline and a soft shadow.
+    private struct SwitcherPane: ViewModifier {
+        let radius: CGFloat
+
+        func body(content: Content) -> some View {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            if #available(macOS 26, *) {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content
+                    .background(.regularMaterial, in: shape)
+                    .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.22), radius: 28, y: 10)
+            }
+        }
+    }
+
     /// The × on the card picked, at its picture's top-left corner as on
     /// Safari's tab overview. Drawn only: the click is taken before any view
     /// sees it (TabSwitcher.click), so it reports where it is.
     @ViewBuilder
-    private func closeMark(_ id: Tab.ID, size: CGFloat = 16) -> some View {
+    private func closeMark(_ id: Tab.ID, size: CGFloat = 18) -> some View {
         if id == switcher.selectedID {
             Image(systemName: "xmark")
-                .font(.system(size: size * 0.5, weight: .bold))
-                .foregroundStyle(Palette.ink)
+                .font(.system(size: size * 0.45, weight: .bold))
+                .foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .background(Palette.ground, in: Circle())
-                .overlay(Circle().strokeBorder(Palette.hairline))
-                .padding(3)
+                .background(.black.opacity(0.55), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                .padding(4)
                 .background(GeometryReader { box in
                     Color.clear.preference(key: CloseFrames.self, value: [id: box.frame(in: .global)])
                 })
@@ -616,7 +654,7 @@ struct TabSwitcherOverlay: View {
 
     private func picture(_ tab: Tab, width: CGFloat, height: CGFloat, mark: CGFloat = 26) -> some View {
         ZStack {
-            Palette.hover
+            Color.primary.opacity(0.06)
             if let preview = switcher.preview(for: tab) {
                 Image(nsImage: preview)
                     .resizable()
@@ -634,7 +672,7 @@ struct TabSwitcherOverlay: View {
     private var mutedMark: some View {
         Image(systemName: "speaker.slash.fill")
             .font(.system(size: 9.5))
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(.secondary)
             .accessibilityLabel("Muted")
     }
 
@@ -654,42 +692,50 @@ struct TabSwitcherOverlay: View {
         let partner: Tab? = switcher.partners[tab.id].flatMap(self.tab)
         let caption: String = partner.map { tab.label + " · " + $0.label } ?? tab.label
         let side: CGFloat = partner == nil ? width - 16 : (width - 18) / 2
+        let selected = tab.id == switcher.selectedID
+        let picture = RoundedRectangle(cornerRadius: Self.pictureRadius, style: .continuous)
         return Button { pick(tab.id) } label: {
-            VStack(spacing: 7) {
+            VStack(spacing: 8) {
                 // A pair: its two pages side by side, as on screen.
                 HStack(spacing: 2) {
-                    picture(tab, width: side, height: previewHeight)
+                    self.picture(tab, width: side, height: previewHeight)
                     if let partner {
-                        picture(partner, width: side, height: previewHeight)
+                        self.picture(partner, width: side, height: previewHeight)
                     }
                 }
                 .frame(width: width - 16, height: previewHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .clipShape(picture)
+                .overlay(picture.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(selected ? 0.18 : 0.08), radius: selected ? 6 : 3, y: selected ? 2 : 1)
                 .overlay(alignment: .topLeading) { closeMark(tab.id) }
 
-                HStack(spacing: 6) {
+                // Centred under the picture, as ⌘Tab names its app: the
+                // card picked in full ink, the others quieter.
+                HStack(spacing: 5) {
                     if prefs.glyph == .icons, !tab.isBlank {
                         Mark(icon: tab.icon, letter: tab.monogram, size: 13)
                     }
                     Text(caption)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.ink)
+                        .font(.system(size: 11.5, weight: selected ? .medium : .regular))
+                        .foregroundStyle(selected ? .primary : .secondary)
                         .lineLimit(1)
                     if tab.muted || partner?.muted == true { mutedMark }
                     recordingMark(tab, partner)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 2)
+                .frame(maxWidth: .infinity)
             }
             .padding(8)
-            .frame(width: width, height: height, alignment: .topLeading)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(width: width, height: height, alignment: .top)
+            .contentShape(RoundedRectangle(cornerRadius: Self.cardRadius, style: .continuous))
+            .animation(Motion.glide, value: selected)
         }
         .buttonStyle(.plain)
         .background(GeometryReader { box in
             Color.clear.preference(key: CardFrames.self, value: [tab.id: box.frame(in: .global)])
         })
         .accessibilityLabel("Switch to \(tab.label)")
-        .accessibilityValue(tab.id == switcher.selectedID ? "Selected" : "")
+        .accessibilityValue(selected ? "Selected" : "")
     }
 
     /// A small window's card: its page under a thin line, as the window
@@ -697,32 +743,33 @@ struct TabSwitcherOverlay: View {
     /// the next where the site alone wouldn't.
     private func moon(_ tab: Tab, width: CGFloat, previewHeight: CGFloat) -> some View {
         let selected = tab.id == switcher.selectedID
+        let frame = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return Button { pick(tab.id) } label: {
             VStack(spacing: 5) {
                 VStack(spacing: 0) {
-                    Palette.hairline.frame(height: 5)
+                    Color.primary.opacity(0.14).frame(height: 5)
                     picture(tab, width: width - 12, height: previewHeight - 5, mark: 18)
                 }
                 .frame(width: width - 12, height: previewHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Palette.hairline))
-                .overlay(alignment: .topLeading) { closeMark(tab.id, size: 14) }
+                .clipShape(frame)
+                .overlay(frame.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+                .overlay(alignment: .topLeading) { closeMark(tab.id, size: 15) }
 
                 HStack(spacing: 4) {
                     Text(tab.label)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(Palette.ink)
+                        .font(.system(size: 10.5, weight: selected ? .medium : .regular))
+                        .foregroundStyle(selected ? .primary : .secondary)
                         .lineLimit(1)
                     if tab.muted { mutedMark }
                     recordingMark(tab)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .padding(6)
-            .frame(width: width, alignment: .topLeading)
-            .background(selected ? Palette.faint : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .frame(width: width, alignment: .top)
+            .background(selected ? pickedGround : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .animation(Motion.glide, value: selected)
-            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .background(GeometryReader { box in
