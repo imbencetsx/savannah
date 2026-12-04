@@ -10,14 +10,16 @@ What it checks, on a local page with a cross-origin frame:
 - on for the site: the page and its cross-origin frame see the spoofed
   identity (navigator, userAgentData, window.chrome) and the server sees the
   spoofed User-Agent header; focus, visibility and fullscreen are locked;
-- keys: a shortcut outside a text box never reaches the page's listeners,
-  a character typed into a text box does;
+- keys: a ⌃ shortcut never reaches the page's listeners; a plain key on the
+  page (C, ←, Space: a video player's own keys) does, and so does a
+  character typed into a text box;
 - a feature switch changes the live page and its frame without a reload,
   and every script evaluation into a frame succeeds (no failed scripts);
 - getDisplayMedia is the Spoof Mode bridge, refusing a page that isn't HTTPS;
 - off again: the page reloads unpatched.
 No page error is raised by any of it.
 """
+import json
 import sys
 import threading
 import time
@@ -171,6 +173,12 @@ try:
     sv.cmd({"do": "key", "id": tab, "code": 0, "text": "a", "mods": ["control"]})
     time.sleep(0.4)
     check("keys: shortcut hidden from listeners", ev(tab, "window.__keys.length") == 0, str(ev(tab, "JSON.stringify(window.__keys)")))
+    for text, code, key in (("c", 8, "c"), ("\uf702", 123, "ArrowLeft"), (" ", 49, " ")):
+        ev(tab, "window.__keys = []; true")
+        sv.cmd({"do": "key", "id": tab, "code": code, "text": text})
+        time.sleep(0.4)
+        check(f"keys: plain {key!r} on the page reaches it", ev(tab, "JSON.stringify(window.__keys)") == f'[{json.dumps(key)}]',
+              str(ev(tab, "JSON.stringify(window.__keys)")))
     ev(tab, "document.getElementById('box').focus(); window.__keys = []; true")
     sv.cmd({"do": "key", "id": tab, "text": "x"})
     time.sleep(0.4)

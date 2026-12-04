@@ -74,8 +74,8 @@ struct SpoofSettingsPage: View {
                             \.fullscreen)
                     Rule()
                     feature("spoof.keyboard", "keyboard", "Selective keyboard listener filtering",
-                            "Characters typed into text boxes reach the page; shortcuts don't",
-                            "Typing itself is unaffected; key listeners only hear the characters you type into a text box.",
+                            "Keys pressed on the page reach it; ⌘, ⌃ and ⌥ shortcuts don't",
+                            "Typing, Space, the arrows and a player's own keys (YouTube's C for captions) work as usual. Shortcuts held with ⌘, ⌃ or ⌥, modifier keys on their own and function keys stay hidden from the page.",
                             \.keyboard)
                     Rule()
                     feature("spoof.clipboard", "doc.on.clipboard", "Clipboard event protection",

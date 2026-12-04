@@ -9,7 +9,7 @@ import WebKit
 /// Best-effort suppression of activity signals exposed to page JavaScript.
 /// Every feature follows a `SpoofSettings` switch.
 enum SpoofMode {
-  static let version = 18
+  static let version = 19
   static let stateKey = "__oasisActivityPrivacy_v2"
   static let marker = "/* Oasis activity privacy"
 
@@ -48,7 +48,7 @@ enum SpoofMode {
   }
 
   private static let template = #"""
-    /* Oasis activity privacy v18 */
+    /* Oasis activity privacy v19 */
     (() => {
       const key = '__oasisActivityPrivacy_v2';
       const opt = __OASIS_OPTIONS__;
@@ -57,7 +57,7 @@ enum SpoofMode {
         try {
           const d = w.document;
           const existing = w[key];
-          if (existing?.document === d && existing.version === 18 && existing.signature === signature) {
+          if (existing?.document === d && existing.version === 19 && existing.signature === signature) {
             if (!traverse) return;
           } else {
             // Upgrade a live document cleanly. A settings change keeps an active
@@ -542,31 +542,18 @@ enum SpoofMode {
             const filtered = new Set([...visibilityTypes, ...lifecycleTypes, ...focusTypes, ...boundaryTypes, ...leaveTypes,
               ...fullscreenTypes, ...selectionTypes, ...keyTypes, ...clipboardTypes, 'contextmenu', 'resize']);
 
-            const editable = element => {
-              if (!element || element.nodeType !== 1) return false;
-              const tag = (element.tagName || '').toUpperCase();
-              if (tag === 'TEXTAREA') return !element.readOnly && !element.disabled;
-              if (tag === 'INPUT') {
-                const type = (element.type || 'text').toLowerCase();
-                return ['text', 'password', 'search', 'email', 'url', 'tel', 'number', ''].includes(type) &&
-                  !element.readOnly && !element.disabled;
-              }
-              return !!element.isContentEditable || element.ownerDocument?.designMode === 'on';
-            };
-            const writing = target => {
-              let element = target;
-              if (element?.nodeType === 3) element = element.parentElement;
-              return editable(element) || editable(d.activeElement);
-            };
-            // Characters typed into a text box reach the page; shortcuts and other keys do not.
-            const characterKey = (event, target) => {
+            // Keys pressed on the page reach it, as they would anywhere: letters,
+            // Space, the arrows, Enter, Escape and the like, so a video player's
+            // own keys (YouTube's C, K, J, L, ← →) and a game's work. A shortcut
+            // held with ⌘, ⌃ or ⌥ (Option as AltGraph still types), a modifier on
+            // its own and the function keys stay hidden: they tell the page what
+            // you do around it, like copying or switching away.
+            const pageKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape',
+                                      'Tab', 'Backspace', 'Delete', 'Home', 'End', 'PageUp', 'PageDown']);
+            const pageKey = event => {
               const altGraph = !!event.getModifierState?.('AltGraph');
               if ((event.ctrlKey && !altGraph) || event.metaKey || (event.altKey && !altGraph) || !event.key) return false;
-              if (event.key.length === 1) return true;
-              if (event.key !== 'Enter') return false;
-              let element = target;
-              if (element?.nodeType === 3) element = element.parentElement;
-              return element?.tagName === 'TEXTAREA' || !!element?.isContentEditable || element?.ownerDocument?.designMode === 'on';
+              return event.key.length === 1 || pageKeys.has(event.key);
             };
 
             const decisions = new WeakMap();
@@ -597,10 +584,7 @@ enum SpoofMode {
               if (!trusted) return false;
               if (opt.selection && (boundaryTypes.has(type) || selectionTypes.has(type))) return true;
               if (opt.fullscreen && (opt.native || opt.locked) && type === 'resize') return true;
-              if (opt.keyboard && keyTypes.has(type)) {
-                const target = event.composedPath?.()[0] || event.target;
-                return !(writing(target) && characterKey(event, target));
-              }
+              if (opt.keyboard && keyTypes.has(type)) return !pageKey(event);
               if (opt.clipboardEvents && clipboardTypes.has(type)) return true;
               return opt.rightClick && type === 'contextmenu';
             }
@@ -766,7 +750,7 @@ enum SpoofMode {
             const listeners = [...filtered].map(type => [type, suppress]);
             if (opt.selection) listeners.push(['pointerdown', allowSelection], ['mousedown', allowSelection]);
             for (const [type, listener] of listeners) nativeAdd.call(w, type, listener, true);
-            const state = { version: 18, signature, document: d, repair, blocks,
+            const state = { version: 19, signature, document: d, repair, blocks,
               stopSharing(token) { sharingStops.get(token)?.(); },
               restore({ keepSharing = false } = {}) {
               for (const cleanup of [...cleanups]) cleanup();
