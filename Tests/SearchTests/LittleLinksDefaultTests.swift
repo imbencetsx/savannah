@@ -1,9 +1,9 @@
 import XCTest
 @testable import Search
 
-/// Small windows for links are on for a new install and stay off for one
-/// from before (Preferences.settleLittleLinks), each in a settings suite of
-/// its own, removed afterwards.
+/// Links from other apps open as a full tab unless small windows are turned
+/// on, new install or old (Preferences.settleLittleLinks), each in a
+/// settings suite of its own, removed afterwards.
 final class LittleLinksDefaultTests: XCTestCase {
     private var suite = ""
     private var store: UserDefaults!
@@ -22,9 +22,9 @@ final class LittleLinksDefaultTests: XCTestCase {
 
     private var little: Bool? { store.object(forKey: Preferences.littleKey) as? Bool }
 
-    func testANewInstallGetsSmallWindows() {
+    func testANewInstallOpensLinksAsTabs() {
         Preferences.settleLittleLinks(in: store)
-        XCTAssertEqual(little, true)
+        XCTAssertEqual(little, false)
     }
 
     func testAnInstallFromBeforeKeepsThemOff() {
@@ -48,12 +48,10 @@ final class LittleLinksDefaultTests: XCTestCase {
         XCTAssertEqual(little, false)
     }
 
-    /// The second launch of a new install finds the lines the first one
-    /// wrote, and still has small windows on.
+    /// Small windows turned on after the first launch stay on.
     func testSettledOnceForANewInstall() {
         Preferences.settleLittleLinks(in: store)
-        store.set(true, forKey: "welcomed")
-        store.set(false, forKey: "passkeys.for")
+        store.set(true, forKey: Preferences.littleKey)
         Preferences.settleLittleLinks(in: store)
         XCTAssertEqual(little, true)
     }
