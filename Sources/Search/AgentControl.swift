@@ -508,12 +508,12 @@ final class AgentSession: ObservableObject, Identifiable {
 @MainActor
 final class AgentControl: ObservableObject {
     static let shared = AgentControl()
-    static let log = Logger(subsystem: "com.officecommun.search", category: "Agent")
+    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "Agent")
 
     /// In a folder of its own beside the session file, 0700 and this
     /// user's: a test world's is its own.
-    static var folder: URL { Store.file("Agent") }
-    static var socket: URL { folder.appendingPathComponent("agent.sock") }
+    nonisolated static var folder: URL { Store.file("Agent") }
+    nonisolated static var socket: URL { folder.appendingPathComponent("agent.sock") }
     /// Past this much unsent, a client isn't reading, and is let go.
     static let most = 64 << 20
     /// After Don't Allow or Stop, no new question for this long.
@@ -556,7 +556,8 @@ final class AgentControl: ObservableObject {
     /// process's umask is left alone; the folder is what keeps others out
     /// between the socket being made and its mode set, and the mode is set
     /// on the socket itself, never through a link.
-    static func listen() -> Int32? {
+    /// Also the Apple Passwords keeper's (AppleKeeper.swift), in its own folder.
+    nonisolated static func listen(folder: URL = AgentControl.folder, socket: URL = AgentControl.socket) -> Int32? {
         let dir = folder.path, name = socket.lastPathComponent, path = socket.path
         try? FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
         if mkdir(dir, 0o700) != 0, errno != EEXIST { return nil }
@@ -978,7 +979,7 @@ final class AgentControl: ObservableObject {
         let hello = session.hello
         session.hello = nil
         if allow {
-            hello?(["allowed": true, "seesTabs": session.consent.seesTabs])
+            hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "profile": Self.profileName(session)])
             began(session)
             pump(session)
         } else {
@@ -988,6 +989,12 @@ final class AgentControl: ObservableObject {
                 if let self, let session { self.end(session, "not allowed") }
             }
         }
+    }
+
+    /// The profile of the window the agent works in, said in hello's
+    /// answer so a client can check it is the one it meant (#1910).
+    private static func profileName(_ session: AgentSession) -> String {
+        session.browser.map { Profiles.shared.profile($0.profileID).name } ?? ""
     }
 
     /// After hello, once the program that started it is known: let in at
@@ -1017,7 +1024,7 @@ final class AgentControl: ObservableObject {
         admitted(session)
         let hello = session.hello
         session.hello = nil
-        hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "remembered": true])
+        hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "remembered": true, "profile": Self.profileName(session)])
         began(session)
         pump(session)
     }
@@ -1128,8 +1135,14 @@ final class AgentControl: ObservableObject {
             session.client = AgentRules.clientName(request["client"])
             // Never the private window, whose tabs an agent can't use: the
             // regular window you were last in, brought forward for the
-            // question it asks there.
+            // question it asks there. With Search not in front no window
+            // is key, and that was the first profile's window rather than
+            // yours (#1910): the one last in front, which stays known (a
+            // popup's never).
             let key = Browsers.all.first { $0.window?.isKeyWindow == true }
+                ?? Browsers.front.flatMap { front in
+                    Browsers.all.contains { $0 === front } && front.isOpen && !front.isPopup ? front : nil
+                }
             session.browser = key.map { $0.privateWindow ? Browsers.regularWindow(profile: $0.profileID, foreground: true) : $0 }
                 ?? Browsers.primary
             guard session.browser != nil else {
@@ -1702,11 +1715,27 @@ final class AgentControl: ObservableObject {
             // are looking at never takes it from you.
             touch("focus", text) { focused in
                 let web = tab.web
-                if web.window === PageRoom.shared.window { web.window?.makeFirstResponder(web) }
-                guard self.live(session) else { return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said) }
+                let tookRoom = web.window === PageRoom.shared.window
+                if tookRoom { web.window?.makeFirstResponder(web) }
+                guard self.live(session) else {
+                    if tookRoom {
+                        SecureInput.resign(web)
+                        SecureInput.scheduleRelease()
+                    }
+                    return answer(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
+                }
                 PageHands.type(text, into: web)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    touch("verify", focused["want"] as? String) { finish($0) }
+                    // Checked first, let go after: taking the keys away blurs
+                    // the field, and a page's blur handler could change what
+                    // the check reads.
+                    touch("verify", focused["want"] as? String) { verified in
+                        if tookRoom {
+                            SecureInput.resign(web)
+                            SecureInput.scheduleRelease()
+                        }
+                        finish(verified)
+                    }
                 }
             }
         } else {

@@ -129,6 +129,17 @@ enum SettingsIndex {
     }
     /// The lines of a row that holds several.
     static func lines(of row: String) -> [SettingsItem] { items.filter { $0.within == row } }
+    /// The find field's results with no line drawn twice. A line whose row
+    /// was found too is left out, since the row shows it underneath. The
+    /// exception is a line that doesn't apply right now: its row hides it,
+    /// so it stays in the results on its own, dimmed.
+    @MainActor static func drawnOnce(_ found: [SettingsItem], _ prefs: Preferences) -> [SettingsItem] {
+        let ids = Set(found.map(\.id))
+        return found.filter { line in
+            guard let row = line.within, ids.contains(row) else { return true }
+            return !applies(line, prefs)
+        }
+    }
     /// Every row a page draws, Advanced included: what the cut in half
     /// of 27 Nov 2026 counted.
     static var drawn: [SettingsItem] { items.filter { !$0.findOnly && $0.within == nil } }
@@ -261,6 +272,10 @@ enum SettingsIndex {
               keys: ["sidebar", "sidebar.position", "sidebar.icons"],
               words: ["sidebar", "vertical tabs", "column", "left", "right", "top", "tab bar", "position",
                       "icons only", "compact", "collapsed", "narrow", "favicons"], kind: .wide),
+        .init(id: "sidebar.icons.crossMiddle", group: "window", icon: "xmark.circle",
+              title: "Close button in the middle of the icon", detail: "Icons only: the tab you're on shows a big × as soon as the pointer is over it",
+              more: "A click on it closes the tab, an easier target than the small × in the corner. Off, the × waits a moment in the tile's corner, and a click in the middle opens the address.",
+              keys: ["sidebar.icons.crossMiddle"], words: ["close button", "close tab", "x", "cross", "centre", "center", "middle", "icons only", "accessibility", "bigger", "hover"], within: "tabs.layout"),
         .init(id: "sidebar.hides", group: "window", icon: "sidebar.squares.left",
               title: "Hide the column until the pointer reaches the edge", detail: "The page takes the whole window; ⌘S keeps the tabs out",
               keys: ["sidebar.hides"], words: ["auto hide", "sidebar"], parent: "tabs.layout"),
@@ -273,12 +288,15 @@ enum SettingsIndex {
               keys: [Motion.slidesKey], words: ["animation", "animate", "smooth", "slide", "sidebar", "arc"], advanced: true, within: "window.column"),
         .init(id: "sidebar.foldIcons", group: "window", icon: "arrow.down.right.and.arrow.up.left",
               title: "⌘S makes the column icons only", detail: "The tabs stay in sight as a narrow column of icons; ⌘S again brings the titles back",
-              more: "Off, ⌘S hides the column and the page takes the whole window.",
+              more: "Off, ⌘S hides the column and the page takes the whole window. On, the pointer pushed against the window's edge opens the icons with their titles over the page, unless Only ⌘S brings the folded column back is on.",
               keys: ["sidebar.foldIcons"], words: ["collapse", "collapsed", "compact", "narrow", "hide sidebar", "icons only", "favicons"], advanced: true, within: "window.column"),
         .init(id: "sidebar.foldStays", group: "window", icon: "hand.raised",
               title: "Only ⌘S brings the folded column back", detail: "The pointer at the window's edge leaves a column folded with ⌘S folded",
               more: "Off, the pointer pushed against the window's edge, or flung past it, brings the folded column out over the page, as in Arc. A column hidden until the pointer reaches the edge still comes from the edge.",
               keys: ["sidebar.foldStays"], words: ["hover", "edge", "peek", "hide sidebar", "auto show", "sidebar", "arc", "shortcut"], advanced: true, within: "window.column"),
+        .init(id: "fold.saysOpenedBehind", group: "window", icon: "text.bubble",
+              title: "Say when a link opens behind the folded column", detail: "\u{201C}Opened in a new tab\u{201D} at the window's foot; click it to go to the tab",
+              keys: ["fold.saysOpenedBehind"], words: ["opened in a new tab", "notice", "toast", "background tab", "cmd click", "folded", "hidden sidebar", "arc"], advanced: true, within: "window.column"),
         .init(id: "fold.loadingLine", group: "window", icon: "slider.horizontal.below.rectangle",
               title: "Loading line along the page's top", detail: "A thin line shows how far a page has loaded",
               more: "With the tabs down the side, across the top or folded away, a line along the page's top runs as far as the page has come and goes once it is there. Off, only the ring on the tab says a page is loading.",
@@ -290,9 +308,16 @@ enum SettingsIndex {
         .init(id: "layout.cardsFullScreen", group: "window", icon: "arrow.up.left.and.arrow.down.right",
               title: "Keep the card in full screen", detail: "Off, the page goes edge to edge when the window fills the screen",
               keys: ["layout.cardsFullScreen"], words: ["full screen", "fullscreen", "card", "margin", "rounded", "zen", "arc"], advanced: true, within: "window.column"),
+        .init(id: "sidebar.floating", group: "window", icon: "sidebar.left",
+              title: "Float the hidden column as a card", detail: "Rounded floating sidebar when folded or hidden in edge to edge mode",
+              keys: ["sidebar.floating"], words: ["floating", "island", "card", "edge to edge", "rounded", "sidebar", "folded", "hidden"], advanced: true, within: "window.column"),
         .init(id: "window.squareFolded", group: "window", icon: "square",
               title: "Square window corners with the column folded away", detail: "⌘S takes the window's rounded corners with the column, and gives them back with it",
               keys: ["window.squareFolded"], words: ["corners", "corner radius", "rounded", "square", "edge to edge", "edgeless", "hide sidebar", "fold"], advanced: true, within: "window.column"),
+        .init(id: "window.lightsFullScreen", group: "window", icon: "circle.grid.3x3.circle",
+              title: "Window buttons beside the tabs in full screen", detail: "Close and leave full screen without the pointer going to the top",
+              more: "When the window fills the screen, its three buttons stay where they are in a window, in the column's corner or before the tabs across the top. The menu bar still comes down at the top of the screen.",
+              keys: ["window.lightsFullScreen"], words: ["traffic lights", "window buttons", "close", "full screen", "fullscreen", "exit full screen", "red yellow green"], advanced: true, within: "window.column"),
         .init(id: "window.top", group: "window", icon: "rectangle.topthird.inset.filled",
               title: "Tabs across the top", detail: "Back, forward and reload on the left, and a shorter tab bar",
               kind: .wide, advanced: true),
@@ -377,7 +402,7 @@ enum SettingsIndex {
         .init(id: "sidebar.narrowIcons", group: "tablook", icon: "rectangle.leftthird.inset.filled",
               title: "Narrow to icons", detail: "Make the sidebar narrow and it turns into a strip of site icons",
               more: "The strip keeps the space's colour and shows letters or icons as the tabs do. Back, forward and reload stay on their keys. Pull its edge back out, or press ⌘S, for titles again.",
-              keys: ["sidebar.narrowIcons"], words: ["collapse", "collapsed", "compact", "narrow", "thin", "strip", "icons only", "auto"], kind: .note, findOnly: true),
+              keys: ["sidebar.narrowIcons"], words: ["collapse", "collapsed", "compact", "narrow", "thin", "strip", "icons only", "auto"], advanced: true, within: "window.column"),
         .init(id: "sidebar.player", group: "tablook", icon: "play.circle",
               title: "What's playing in other tabs", detail: "At the foot of the sidebar, to pause it, play it again or go to it",
               more: "A tab playing sound while you're on another one shows above the sidebar's foot.",
@@ -436,6 +461,14 @@ enum SettingsIndex {
         .init(id: "tabs.privateWindow", group: "newtabs", icon: "macwindow",
               title: "Open private tabs in a separate window", detail: "⇧⌘N and Open in Private Tab use one private window for each profile",
               keys: ["tabs.privateWindow"], words: ["private browsing", "incognito"], within: "tabs.newPlace"),
+        .init(id: "tabs.newPrivate", group: "newtabs", icon: "eye.slash.circle",
+              title: "New tabs are private", detail: "⌘T, the + button and ⌘N open a private tab",
+              more: "With private tabs in a separate window, they open there. Pinned tabs, the tabs brought back at launch, links from a regular tab and New Tab in Group stay as they are.",
+              keys: ["tabs.newPrivate"], words: ["private browsing", "incognito", "always private", "private mode"], within: "tabs.newPlace"),
+        .init(id: "tabs.newEveryTime", group: "newtabs", icon: "plus.square.on.square",
+              title: "⌘T always opens another tab", detail: "Even with an empty new tab open, as in Safari",
+              more: "Off, ⌘T goes to the empty new tab you already have, so no row of empty tabs builds up. Either way, a new tab you typed something in keeps it, and ⌘T opens another beside it.",
+              keys: ["tabs.newEveryTime"], words: ["cmd t", "new tab", "empty tab", "blank tab", "another tab", "safari", "reuse"], within: "tabs.newPlace"),
         .init(id: "tabs.frontBeside", group: "newtabs", icon: "arrow.turn.down.right",
               title: "Links opened in front go beside their page", detail: "A link that opens a new tab lands right after the tab it came from",
               more: "In the order you click them, as ⌘-clicks do, while you go back and forth between the page and the tabs it opened. Going to any other tab starts again right after the page.",
@@ -487,9 +520,9 @@ enum SettingsIndex {
               more: "When on, pinned tabs stay in their places and do not appear in the ⌃Tab switcher grid. Off, the switcher includes pinned tabs that are awake or in front.",
               keys: ["tabs.switcherLeavesOutPins"], words: ["ctrl tab", "switcher", "pins", "pinned", "exclude"], advanced: true, within: "tabs.switcher"),
         .init(id: "tabs.keysLeaveOutPins", group: "closing", icon: "pin.slash",
-              title: "Next Tab, Previous Tab and ⌘1–9 leave out pinned tabs", detail: "Otherwise they count the pins first",
-              more: "On, the keys step through regular tabs only and ⌘1 is the first of them; from a pin, Next Tab goes to the first regular tab and Previous Tab to the last.",
-              keys: ["tabs.keysLeaveOutPins"], words: ["next tab", "previous tab", "cmd 1", "numbers", "pins", "pinned", "exclude", "skip"], advanced: true, within: "tabs.switcher"),
+              title: "Pins counted by Next Tab, Previous Tab and ⌘1–9", detail: "Count all pinned tabs, pinned squares only, or no pinned tabs",
+              more: "The keys always count regular tabs. Pinned squares only counts the squares first and passes over pinned rows, inside and outside folders.",
+              keys: [TabKeyPins.key, TabKeyPins.legacyKey], words: ["next tab", "previous tab", "cmd 1", "numbers", "pins", "pinned", "rows", "squares", "exclude", "skip"], advanced: true, within: "tabs.switcher"),
         .init(id: "tabs.lazy", group: "newtabs", icon: "hourglass",
               title: "Load background tabs when you go to them", detail: "A link opened behind the page waits until you go to its tab",
               more: "With ⌘-click, the middle button, or a batch of links from another app. ⇧⌘-click still takes you there at once.",
@@ -500,14 +533,26 @@ enum SettingsIndex {
               keys: ["tabs.popupWindows"], words: ["popup", "pop-up", "window"], kind: .note, findOnly: true),
         .init(id: "tabs.sleep", group: "memory", icon: "moon.zzz",
               title: "Sleep tabs you aren't using", detail: "A resting tab lets its page go and comes back where you left it",
-              more: "Pinned tabs, sound, calls and anything typed stay awake. Right-click a site's card to keep it awake.",
+              more: "Pinned tabs in the space you're in, sound, calls and anything typed stay awake. Right-click a site's card to keep it awake.",
               keys: ["tabs.sleep", SleepPace.key], words: ["memory", "discard", "suspend", "ram"], kind: .wide),
+        .init(id: "tabs.sleep.selfSaving", group: "memory", icon: "doc.text",
+              title: "Sleep pages that save by themselves, like Google Docs",
+              detail: "Docs, Sheets and Slides sleep even with something typed in them",
+              more: "Off, anything typed keeps a tab awake. Put Tab to Sleep asks first either way.",
+              keys: ["tabs.sleep.selfSaving"], words: ["google docs", "sheets", "slides", "autosave", "typed", "sleep", "awake"],
+              within: "tabs.sleep"),
         .init(id: "tabs.marks", group: "tabbar", icon: "number",
               title: "Sleeping tabs, numbers and memory", detail: "Sleeping tabs dimmed, numbers while ⌘ is held, a tab's memory on hover, and tidy titles",
               kind: .wide, advanced: true),
         .init(id: "tabs.sleep.dim", group: "memory", icon: "moon",
               title: "Dim sleeping tabs", detail: "A resting tab's title and icon fade until you go to it",
               keys: ["tabs.sleep.dim"], words: ["sleep", "dim", "fade", "inactive", "suspend"], advanced: true, within: "tabs.marks"),
+        .init(id: "pins.colours", group: "memory", icon: "paintpalette",
+              title: "Pinned squares in colour", detail: "Sleeping squares don't dim; the one you're on has a border in its icon's colours",
+              more: "As in Arc: the square you're on is solid (white in a light window, dark grey in a dark one), and its border carries the icon's colours where they sit in it. A black logo gives a black border and one on a white tile a light grey; a letter, or one of Search's own pages, gets grey. The squares at the top of the column only.",
+              keys: ["pins.colours"],
+              words: ["arc", "pins", "pinned", "squares", "favorites", "favourites", "ring", "border", "outline", "colour", "color", "dim", "fade", "faded", "grey", "gray", "sleeping", "favicon"],
+              advanced: true, within: "tabs.marks"),
         .init(id: "tabs.memory", group: "memory", icon: "memorychip",
               title: "Show tab memory on hover", detail: "The memory the page's WebKit process uses, in place of the tab's title",
               more: "Rest the pointer on a tab for a second to see it, in the column, the top bar and Split View. Pages can share a process, so two tabs can show the same number. A sleeping or empty tab keeps its title.",
@@ -541,6 +586,10 @@ enum SettingsIndex {
               more: "A double-click in the empty space beside the tabs, or below them in the column, does what System Settings › Desktop & Dock says for a window's title bar: zoom, minimise or nothing. Off, it opens a new tab, as in Safari. Above and below the tabs it always acts as the title bar.",
               keys: ["tabs.doubleClickTitleBar"],
               words: ["double click", "double-click", "title bar", "titlebar", "zoom", "maximise", "maximize", "minimise", "minimize", "empty space", "new tab", "tab bar"], advanced: true, within: "tabs.click"),
+        .init(id: "tabs.clearKeepsFront", group: "tabbar", icon: "trash.slash",
+              title: "Clear keeps the tab you're on", detail: "A first click on Clear closes the tabs behind it, a second click that one too",
+              more: "Clear, on the line over your tabs, leaves the tab on screen, or both halves of a split, and closes the other tabs that come and go. Click Clear again to close it too. ⇧⌘T brings back what a click closed.",
+              keys: ["tabs.clearKeepsFront"], words: ["clear", "close tabs", "keep active tab", "arc", "zen", "loose tabs"], advanced: true, within: "tabs.click"),
         .init(id: "tabs.tidy", group: "tabbar", icon: "sparkles",
               title: "Tidy tab titles", detail: "Apple Intelligence shortens long page titles to what the page is about",
               more: "Made on this Mac by the model built into macOS: nothing about the page leaves it. A tab you named keeps its name, and a page's own title comes back when it changes, until that one is tidied too.",
@@ -653,7 +702,7 @@ enum SettingsIndex {
               more: "Each space can be signed in where the others are or start afresh. Mission Control's own Control-1 to Control-9, if you turned them on, take those keys first.",
               keys: ["spaces"], words: ["workspaces", "profiles"]),
         .init(id: "spaces.extras", group: "spaces", icon: "rectangle.3.group",
-              title: "More for spaces", detail: "⌘1–⌘9, a button per space, and asking where links go",
+              title: "More for spaces", detail: "⌘1–⌘9, a button per space, asking where links go, and the same tab across spaces",
               kind: .wide, advanced: true),
         .init(id: "spaces.commandNumbers", group: "spaces", icon: "command",
               title: "⌘1–⌘9 switch spaces", detail: "Tabs move to ⌃1–⌃9, as in Arc",
@@ -665,6 +714,16 @@ enum SettingsIndex {
               more: "In place of the space's single icon and its menu. A click on the space you are in opens that menu. At the foot of the column the buttons are centred.",
               keys: [Preferences.spaceButtonsKey],
               words: ["arc", "spaces", "buttons", "icons", "switcher", "dot", "footer", "bottom"], advanced: true, within: "spaces.extras"),
+        .init(id: "spaces.spread", group: "spaces", icon: "rectangle.split.3x1",
+              title: "Every space side by side", detail: "A button at the foot that lays every space's tabs out at once",
+              more: "Click it again, or a tab in any space, to put them away. A click on a space's name goes to that space.",
+              keys: [Preferences.spreadDoorKey],
+              words: ["spaces", "all", "overview", "expand", "side by side", "columns", "panels", "spread", "footer", "bottom"], advanced: true, within: "spaces.extras"),
+        .init(id: "spaces.spreadPages", group: "spaces", icon: "sidebar.left",
+              title: "Bookmarks, Downloads and Settings beside the spaces", detail: "With every space side by side, the tray's buttons show them in the panels' place",
+              more: "⌘, ⇧⌘J and the bookmarks list come up there too while the spaces are out, rather than in a tab behind them. Spaces brings the panels back.",
+              keys: [Preferences.spreadPagesKey],
+              words: ["spaces", "side by side", "tray", "bookmarks", "downloads", "settings", "panel", "spread"], advanced: true, within: "spaces.extras"),
         .init(id: "profiles", group: "spaces", icon: "person.2",
               title: "Profiles", detail: "Spaces with their own sign-ins, history and bookmarks",
               more: "In windows of their own, unless Profiles in one window is on. Extensions, passwords and settings are shared. The arrows beside each profile change their order, which the numbered shortcuts follow.",
@@ -685,6 +744,11 @@ enum SettingsIndex {
               more: "A small panel lists every space: a number key opens the link in that space, and Return in the marked one. With Send links to a space on, Always saves a rule for its site.",
               keys: ["links.ask", "links.ask.last"],
               words: ["choose space", "which space", "links from other apps", "panel", "ask"], advanced: true, within: "spaces.extras"),
+        .init(id: "pins.sameTab", group: "spaces", icon: "pin",
+              title: "Use the same tab across spaces",
+              detail: "A pin kept in every space keeps its page in spaces that share sign-ins",
+              more: "Open a shared pin in another space in the same window and pick up where you left off without reloading the page.",
+              keys: ["pins.sameTab"], words: ["shared pins", "video", "playback", "scroll"], advanced: true, within: "spaces.extras"),
         .init(id: "pins.keep", group: "pins", icon: "pin.circle",
               title: "Pins keep their site", detail: "Links elsewhere open over the pin, and ⌘W takes it back home",
               more: "As in Arc and Safari: a link from a pin to another site opens in a peek over it, and a pin closed with ⌘W, or left open when \(BrowserBrand.name) quits, comes back at the page it was pinned at. With Links from pinned tabs open in a new tab on, those links open as tabs instead of peeks.",
@@ -713,6 +777,13 @@ enum SettingsIndex {
               keys: ["pins.folderPeek"],
               words: ["arc", "folder", "folded", "collapsed", "peek", "preview", "hover", "list", "pinned folder", "recent"],
               parent: "pins.list", advanced: true),
+        .init(id: "pins.slash", group: "pins", icon: "slash.circle",
+              title: "A slash on a pinned row away from its page",
+              detail: "Between its icon and its title, while the pin is somewhere else",
+              more: "As in Arc: follow a link in a pinned row, or type another address into it, and the row reads icon, /, then the page you are on, so a pin that has moved is told from one at home. Gone once the pin is back at its page, or once where it is becomes its page. Pinned rows only; the squares are unchanged.",
+              keys: ["pins.slash"],
+              words: ["arc", "slash", "pinned row", "pinned url", "away", "wandered", "navigated", "indicator", "separator"],
+              advanced: true, within: "pins.clicks"),
         .init(id: "pins.commandNewTab", group: "pins", icon: "command",
               title: "⌘-click on a pin opens a new tab",
               detail: "Opens a tab at the pin's site, or moves a wandered page to loose tabs",
@@ -742,6 +813,10 @@ enum SettingsIndex {
               title: "The field in the middle of the window", detail: "⌘T's and ⌘L's field over a page, centred on the window and higher up",
               more: "As Arc and Zen place it, near where Spotlight comes: the column is dimmed with the page. Off, the field is centred on the page beside the column.",
               keys: ["field.window"], words: ["command bar", "cmd t", "cmd l", "spotlight", "centre", "center", "position", "arc", "zen"], advanced: true, within: "field.extras"),
+        .init(id: "newtab.high", group: "opening", icon: "arrow.up.to.line",
+              title: "A new tab's field higher up", detail: "On an empty tab, the field near the top of the window, not a little above the middle",
+              more: "Where the field in the middle of the window puts ⌘L's, so a picture behind new tabs keeps its middle in sight. Off, the field stands a little above the middle, as before.",
+              keys: ["newtab.high"], words: ["new tab", "empty tab", "field", "position", "higher", "top", "y axis", "theme", "background", "picture"], advanced: true, within: "field.extras"),
         .init(id: "newtab.recent", group: "opening", icon: "clock.arrow.circlepath",
               title: "Recent places in the new tab", detail: "Before you type, ⌘T's field lists the last three places you went",
               more: "From History on this Mac, leaving out pages already open, which ⌘K finds. Nothing is picked until an arrow key picks it, and a private tab lists nothing.",
@@ -758,8 +833,8 @@ enum SettingsIndex {
               title: "Show a note after updates", detail: "A short card the first time a new version opens",
               keys: [Preferences.updateNoteKey], words: ["update", "updates", "what's new", "whats new", "popup", "pop-up", "card", "release notes", "after update"]),
         .init(id: "start.fresh", group: "opening", icon: "sunrise",
-              title: "Start with a fresh window", detail: "Pins, groups and named tabs come back; last time's others don't",
-              keys: [Preferences.freshKey], words: ["restore", "session", "startup"]),
+              title: "When Search opens", detail: "On a New Tab page, pins, groups and named tabs still come back; last time's others don't",
+              keys: [Preferences.freshKey], words: ["restore", "session", "startup", "fresh window", "continue where you left off", "new tab page"]),
 
         // Passwords
         .init(id: "passwords.open", group: "passwords", icon: "key.viewfinder",
@@ -782,10 +857,20 @@ enum SettingsIndex {
               title: "Passwords from Apple's Passwords app", detail: "Your Passwords app's accounts and verification codes under their box. Unofficial",
               more: "\(BrowserBrand.name) talks to the helper Apple made for its Chrome extension, as that extension. Never in private tabs.",
               keys: ["passwords.apple"], words: ["icloud keychain", "apple"]),
+        .init(id: "passwords.apple.keep", group: "apple", icon: "timer",
+              title: "Stay connected after Search quits", detail: "No new code when Search opens again or updates, until you disconnect",
+              more: "A small process of Search's own keeps Apple's helper running while Search is closed, and only Search can reach it. Disconnect or turning Apple Passwords off ends it. A restart of the Mac asks for the code again.",
+              keys: ["passwords.apple.keep"], words: ["apple passwords", "code", "pairing", "relaunch", "restart", "keep"],
+              within: "passwords.apple"),
         .init(id: "contacts.fill", group: "forms", icon: "person.crop.rectangle",
               title: "Fill in your contact details", detail: "Your details from Contacts, offered under name, email, phone and address boxes",
               more: "A click fills the rest of the form's empty boxes too. Only your own card is read, and macOS asks first.",
               keys: ["contacts.fill"], words: ["autofill", "address", "email", "phone", "name", "contacts", "me card"]),
+        .init(id: "cards.fill", group: "forms", icon: "creditcard",
+              title: "Cards and addresses saved in Search", detail: "Under a checkout's card and address boxes, after Touch ID",
+              more: "Cards stay in this Mac's keychain, never synced, and their security code is never kept. Each fill asks for Touch ID or your Mac's password (a yes lasts a minute for that site). Only the card's own boxes get it, on the page or a known payment service's frame such as Stripe's. Never in private tabs. After a payment, Search offers to save the card you typed.",
+              keys: ["cards.fill"], words: ["credit card", "debit card", "payment", "checkout", "autofill", "wallet", "visa", "mastercard", "address", "shipping", "billing"],
+              within: "contacts.fill"),
 
         // Privacy
         .init(id: "shield", group: "blocking", icon: "shield.lefthalf.filled",
@@ -805,9 +890,9 @@ enum SettingsIndex {
               more: "Sends Sec-GPC: 1, which some laws make a site honour.",
               keys: ["privacy.gpc"], words: ["gpc", "do not sell", "do not track", "dnt", "global privacy control"]),
         .init(id: "privacy.httpsFirst", group: "blocking", icon: "lock",
-              title: "Try HTTPS first", detail: "Loads the secure version of a page when the site has one",
-              more: "Where it hasn't, the page loads as asked. Local addresses (localhost, .test, .local, IP addresses) are left as they are.",
-              keys: ["privacy.httpsFirst"], words: ["https", "https only", "https first", "secure", "upgrade", "http"]),
+              title: "Try HTTPS first, and notice Wi-Fi sign-ins", detail: "Loads the secure version of a page when the site has one",
+              more: "HTTPS first: where a site hasn't HTTPS, the page loads as asked. Local addresses (localhost, .test, .local, IP addresses) are left as they are. Wi-Fi sign-in: with it on, Search checks (one request to captive.apple.com over http, one to 8.8.8.8 over https) only when the network changes or a page fails to load, then shows a bar offering the login page. Off, nothing runs.",
+              keys: ["privacy.httpsFirst", "network.captivePortal"], words: ["https", "https only", "https first", "secure", "upgrade", "http", "wifi", "wi-fi", "captive", "portal", "login", "sign in", "hotspot", "gateway"]),
         .init(id: "notifications.ask", group: "permissions", icon: "bell.badge",
               title: "Let sites ask to send notifications", detail: "Only a site you allow reaches your Mac's notifications",
               keys: ["notifications.ask"], words: ["notifications", "alerts", "push"]),
@@ -855,6 +940,14 @@ enum SettingsIndex {
               title: "Backspace goes back", detail: "⌫ goes back a page and ⇧⌫ forward, as older browsers did",
               more: "Only when you aren't typing in a field or editable text, and with no other key held. Off, as in Safari: ⌘[ goes back.",
               keys: ["keys.backspaceBack"], words: ["backspace", "delete key", "back", "previous page", "go back", "history", "keyboard"], advanced: true, within: "mouse.habits"),
+        .init(id: "keys.escapeStops", group: "mouse", icon: "escape",
+              title: "Escape stops a page that is loading", detail: "As the ✕ in place of reload does, or ⌘.",
+              more: "Only once nothing else is up for Escape to put away: the address field, find, a peek or a panel go first. A page that has finished loading keeps Escape for itself.",
+              keys: ["keys.escapeStops"], words: ["escape", "esc", "stop", "stop loading", "cancel", "loading", "safari", "keyboard"], advanced: true, within: "mouse.habits"),
+        .init(id: "media.keepKeys", group: "mouse", icon: "playpause",
+              title: "Keep media keys on a paused tab", detail: "The play key and AirPods stay on the tab you paused instead of handing back after 10 s",
+              more: "Off, Search hands the media keys back ten seconds after a pause in the background so another music app can take them. Turn this on if you listen in Search and pressing play would otherwise open Apple Music.",
+              keys: ["media.keepKeys"], words: ["media keys", "play", "pause", "airpods", "now playing", "apple music", "youtube music", "spotify", "audio"], advanced: true, within: "mouse.habits"),
         .init(id: "autoscroll", group: "mouse", icon: "arrow.up.and.down.circle",
               title: "Scroll with the middle button", detail: "Click the wheel, then move the mouse to scroll, as on Windows",
               keys: ["autoscroll"], words: ["middle click", "autoscroll", "wheel"], advanced: true, within: "mouse.habits"),
@@ -881,6 +974,10 @@ enum SettingsIndex {
         .init(id: "launcher.key", group: "anywhere", icon: "keyboard",
               title: "Key", detail: "Press it in any app to bring the address field up",
               keys: ["launcher.key"], words: ["hotkey", "global shortcut", "shift command space"], parent: "launcher.on"),
+        .init(id: "launcher.inSearch", group: "anywhere", icon: "macwindow.on.rectangle",
+              title: "Also with Search in front", detail: "Your key brings the same field up over Search's window too",
+              more: "One key for the address field everywhere. Off, with a window of Search's in front the key is the page's, and ⌘L is the field there.",
+              keys: ["launcher.inSearch"], words: ["hotkey", "global shortcut", "search focused", "in front", "everywhere", "launcher", "spotlight"], within: "launcher.on"),
         .init(id: "launcher.little", group: "anywhere", icon: "macwindow",
               title: "Open in a small window", detail: "Return opens the page in a small window over the app you're in. \(BrowserBrand.name) keeps your main window in place",
               more: "As links from other apps can (Settings › General): a small window with the page and Open in \(BrowserBrand.name), to read and close or to keep, off to the right of the screen. A page already open in a tab, picked from the list, still goes to its tab. With this on, the key brings the field up in \(BrowserBrand.name) too.",
@@ -1019,7 +1116,6 @@ enum SettingsIndex {
         switch item.id {
         case "privacy.clickIDs": return ClickIDs.possible
         case "privacy.gpc": return PrivacySignal.possible
-        case "privacy.httpsFirst": return HTTPSFirst.possible
         case "tabs.tidy": return TidyTitles.available
         default: return true
         }
@@ -1099,10 +1195,13 @@ enum SettingsIndex {
         case "inspector.dark": return prefs.look != .dark
         case "sidebar.roomy", "sidebar.player", "sidebar.doorsUp", "sidebar.foldButton", "sidebar.narrowIcons", "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         case "sidebar.roomy.squares": return prefs.sidebar && !prefs.sideIcons && prefs.roomyTabs
+        case "tabs.sleep.selfSaving": return prefs.sleepsTabs
         case "sidebar.hides", "sidebar.slides", "layout.cards", "pins.list": return prefs.sidebar
         case "extensions.atAddress": return prefs.sidebar && !prefs.iconColumn && prefs.addressLine && !prefs.toolbar
         case "layout.cardsFullScreen": return prefs.sidebar && prefs.cards
+        case "sidebar.floating": return prefs.sidebar && !prefs.cards
         case "window.squareFolded": return prefs.sidebar
+        case "sidebar.icons.crossMiddle": return prefs.sidebar && (prefs.sideIcons || prefs.narrowsToIcons)
         case "address.width": return prefs.addressLine && !prefs.sidebar
         case "address.place": return prefs.addressLine && prefs.sidebar
         case "tabs.clickKeepsName": return prefs.addressLine && !prefs.iconColumn && !prefs.tabClickRenames
@@ -1114,7 +1213,7 @@ enum SettingsIndex {
         // In Settings with spaces on too, not only in a space's Colour…: it is
         // one setting for every space, and was hard to find there alone.
         case "window.glass.clear", "window.glass.grain", "window.glass.tuning": return prefs.glass
-        case "pins.folders": return prefs.sidebar && prefs.listsPins
+        case "pins.folders", "pins.slash": return prefs.sidebar && prefs.listsPins
         case "pins.folderPeek": return prefs.sidebar && prefs.listsPins && prefs.pinFolders
         case "sidebar.foldIcons", "sidebar.foldStays": return prefs.sidebar && !prefs.sideHides
         case "bookmarks.side": return prefs.sidebar && prefs.bookmarksBar
@@ -1122,16 +1221,18 @@ enum SettingsIndex {
         case "bookmarks.iconsOnly": return prefs.bookmarksBar
         case "bookmarks.newTabOnly": return prefs.bookmarksBar && !prefs.sideBookmarks
         case "passwords.fill.prove": return prefs.fillsPasswords
+        case "passwords.apple.keep": return prefs.applePasswords
         case "toolbar.left", "tabs.compact": return !prefs.sidebar
         case "profiles.oneWindow": return Profiles.shared.several
-        case "spaces.links", "links.ask", "spaces.buttons": return prefs.usesSpaces
+        case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "pins.sameTab": return prefs.usesSpaces
+        case "spaces.spreadPages": return prefs.usesSpaces && prefs.spreadDoor
         case "tabs.frontBeside": return prefs.newTabPlace == .next
         case "newtab.recent", "newtab.arc": return prefs.floatingNewTab
         case "mail.default": return prefs.webmail != .none
         case "links.peek.stays": return prefs.peeksLinks || prefs.pinsPeek
         case "tabs.dropOnto": return prefs.sidebar
         case "tabs.splitRow": return prefs.sidebar && prefs.splitsOnDrop
-        case "launcher.key": return prefs.launcher
+        case "launcher.key", "launcher.inSearch": return prefs.launcher
         case "pages.capture.copyOnly": return prefs.capturesPages
         case "icloud.erase": return ICloudSync.shared.on
         default: return true
@@ -1157,20 +1258,22 @@ enum SettingsIndex {
         case "window.glass.style": return GlassStyle.liquidAvailable ? "Only with Glass on" : "Liquid Glass needs macOS 26"
         case "window.glass.clear", "window.glass.grain": return "With spaces on, in the space's menu › Colour…"
         case "sidebar.foldIcons", "sidebar.foldStays": return "Only with the column down a side and not hidden until the edge"
+        case "sidebar.floating": return "Only with the tabs down a side and Edge to edge"
         case "icloud.erase": return "Only while Sync with iCloud is on"
         case "tabs.clickKeepsName": return "Only with the address bar always shown, titles in the column or tabs across the top, and Double click to rename off"
         case "tabs.clickRenames": return "Only with titles in the column or tabs across the top"
         case "profiles.oneWindow": return "Only with more than one profile"
-        case "spaces.links", "links.ask", "spaces.buttons": return "Only with Spaces on"
+        case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "pins.sameTab": return "Only with Spaces on"
+        case "spaces.spreadPages": return "Only with Every space side by side on"
         case "sidebar.player": return "Only with titles in the sidebar"
         case "tabs.frontBeside": return "Only with New tab position on After current"
         case "newtab.recent", "newtab.arc": return "Only with the new tab in a floating field"
         case "mail.default": return "Only with a webmail chosen for email links"
         case "links.peek.stays": return "Only when links or pins open peeks"
         case "tabs.splitRow": return "Only with Drop a tab onto another to split them on"
-        case "launcher.key": return "Only with the address field from any app on"
+        case "launcher.key", "launcher.inSearch": return "Only with the address field from any app on"
         case "bookmarks.side": return "Only with the bookmarks bar shown and the tabs down a side"
-        case "pins.folderPeek": return "Only with Pinned rows on"
+        case "pins.folderPeek", "pins.slash": return "Only with Pinned rows on"
         default: return "Only with the tabs down a side"
         }
     }
@@ -1389,10 +1492,14 @@ extension SettingsIndex {
             "tabs.sleep": prefs.sleepChoice.rawValue,
             "float.own": prefs.floatOwn.rawValue,
             "pins.keep": prefs.pinsKeepSite,
+            "pins.sameTab": prefs.pinsSameTab,
             "pins.home": prefs.pinsGoHome,
             "pins.peek": prefs.pinsPeek,
             "pins.linksNewTab": prefs.pinLinksOpenTabs,
             "keys.backspaceBack": prefs.backspaceGoesBack,
+            "keys.escapeStops": prefs.escapeStopsLoading,
+            "media.keepKeys": prefs.keepsMediaKeys,
+            "tabs.newEveryTime": prefs.newTabEveryTime,
             "links.peek": prefs.peekChoice.rawValue,
             "pages.120": prefs.fastPages.rawValue,
             "swipe.history": prefs.holdsHistory,
@@ -1402,6 +1509,7 @@ extension SettingsIndex {
             "arc": prefs.looksLikeArc,
             "profiles.oneWindow": prefs.profilesInOneWindow,
             "tabs.privateWindow": prefs.privateTabsInSeparateWindow,
+            "tabs.newPrivate": prefs.newTabsArePrivate,
             "tabs.mirror": prefs.mirrorsTabs,
             "sidebar.slides": prefs.slidesColumn,
             "sidebar.sizing.on": prefs.sidebarSizing,
@@ -1455,9 +1563,15 @@ extension SettingsIndex {
         case "tabs.privateWindow":
             guard let on = value as? Bool else { return false }
             prefs.privateTabsInSeparateWindow = on
+        case "tabs.newPrivate":
+            guard let on = value as? Bool else { return false }
+            prefs.newTabsArePrivate = on
         case "tabs.mirror":
             guard let on = value as? Bool else { return false }
             prefs.mirrorsTabs = on
+        case "pins.sameTab":
+            guard let on = value as? Bool else { return false }
+            prefs.pinsSameTab = on
         case "pins.folders":
             guard let on = value as? Bool else { return false }
             prefs.pinFolders = on
@@ -1467,9 +1581,24 @@ extension SettingsIndex {
         case "keys.backspaceBack":
             guard let on = value as? Bool else { return false }
             prefs.backspaceGoesBack = on
+        case "keys.escapeStops":
+            guard let on = value as? Bool else { return false }
+            prefs.escapeStopsLoading = on
+        case "media.keepKeys":
+            guard let on = value as? Bool else { return false }
+            prefs.keepsMediaKeys = on
+        case "tabs.newEveryTime":
+            guard let on = value as? Bool else { return false }
+            prefs.newTabEveryTime = on
         case "sidebar.slides":
             guard let on = value as? Bool else { return false }
             prefs.slidesColumn = on
+        case "sidebar.floating":
+            guard let on = value as? Bool else { return false }
+            prefs.floatingColumn = on
+        case "window.lightsFullScreen":
+            guard let on = value as? Bool else { return false }
+            prefs.lightsInFullScreen = on
         case "profiles.oneWindow":
             guard let on = value as? Bool else { return false }
             prefs.profilesInOneWindow = on

@@ -116,6 +116,9 @@ struct KeyCombo: Codable, Hashable {
     /// Escape with anything. Not ours to give, and so never taken from the
     /// Mac. Tab with ⌃ or ⌥ is a key like another: ⌃Tab is the recent-tabs
     /// switcher's until it is given to something else, as in Arc.
+    /// ⌘Space is yours to give to one of Search's commands once Spotlight
+    /// lets go of it (#1956): while Spotlight has it, macOS takes it first
+    /// and Search never sees it. Never an extension's (isBrowserOnly).
     static func isReserved(_ combo: KeyCombo) -> Bool {
         let system: Set<KeyCombo> = [
             KeyCombo("q"), KeyCombo("q", option: true), KeyCombo("q", control: true),
@@ -123,7 +126,7 @@ struct KeyCombo: Codable, Hashable {
             KeyCombo("h"), KeyCombo("h", option: true), KeyCombo("m"), KeyCombo("m", option: true),
             KeyCombo("c"), KeyCombo("v"), KeyCombo("x"), KeyCombo("a"), KeyCombo("z"), KeyCombo("z", shift: true),
             KeyCombo("`"), KeyCombo("`", shift: true), KeyCombo("f", control: true),
-            KeyCombo("space"), KeyCombo("space", command: false, control: true),
+            KeyCombo("space", command: false, control: true),
             KeyCombo("space", option: true), KeyCombo("space", command: false, option: true, control: true),
         ]
         if system.contains(combo) || combo.key == "escape" { return true }
@@ -172,11 +175,13 @@ struct KeyCombo: Codable, Hashable {
     }
 
     /// Keys an extension never has, wherever Search's own commands are:
-    /// closing, and opening a tab or a window, as Chrome keeps them. Yours
-    /// to move among Search's commands, not to give to an extension.
+    /// closing, and opening a tab or a window, as Chrome keeps them, and
+    /// Spotlight's ⌘Space. Yours to move among Search's commands, not to
+    /// give to an extension.
     static func isBrowserOnly(_ combo: KeyCombo) -> Bool {
         [KeyCombo("w"), KeyCombo("w", shift: true), KeyCombo("w", option: true),
-         KeyCombo("t"), KeyCombo("t", shift: true), KeyCombo("n"), KeyCombo("n", shift: true)].contains(combo)
+         KeyCombo("t"), KeyCombo("t", shift: true), KeyCombo("n"), KeyCombo("n", shift: true),
+         KeyCombo("space")].contains(combo)
     }
 }
 
@@ -258,6 +263,10 @@ struct Command: Identifiable {
         Command("view.reloadOrigin", "Reload Page From Origin", .view, KeyCombo("r", option: true)) { $0.reload(fromOrigin: true) },
         Command("view.reader", "Reading Mode", .view, KeyCombo("r", shift: true)) { $0.toggleReader() },
         Command("view.float", "Float Video", .view, KeyCombo("p", shift: true)) { $0.toggleFloat() },
+        // Native always-on-top window level (#1974). No default key so nothing
+        // collides with existing shortcuts (⇧⌘T is Reopen Closed Tab); bindable
+        // in Settings › Shortcuts.
+        Command("view.alwaysOnTop", "Keep Window on Top", .view, nil) { $0.toggleAlwaysOnTop() },
         Command("view.sitePanel", "Show Side Panel", .view, nil) { $0.toggleSitePanel() },
         Command("view.dusk", "Darken This Site", .view, KeyCombo("d", shift: true)) { $0.toggleDusk() },
         Command("view.spoof", "Spoof Mode for This Site", .view, KeyCombo("s", option: true)) { $0.toggleSpoof() },
@@ -348,6 +357,14 @@ struct Command: Identifiable {
         Command("tabs.closeOthers", "Close Other Tabs", .tabs, nil) { browser in
             if let tab = browser.active { browser.closeOthers(but: tab) }
         },
+        // No key until you give one: the right-click menu's, for the tab in
+        // front, so a key can be given in Settings › Shortcuts.
+        Command("tabs.closeBelow", "Close Tabs Below", .tabs, nil) { browser in
+            if let tab = browser.active { browser.closeTabsBelow(tab) }
+        },
+        Command("tabs.closeAbove", "Close Tabs Above", .tabs, nil) { browser in
+            if let tab = browser.active { browser.closeTabsAbove(tab) }
+        },
         // No key until you give one, as Pin Tab (#1790).
         Command("tabs.sleep", "Put Tab to Sleep", .tabs, nil) { $0.sleepFront() },
         Command("tabs.mute", "Stop Sound in Tab", .tabs, KeyCombo("m", shift: true)) { $0.pauseMedia() },
@@ -419,7 +436,34 @@ final class ShortcutStore: ObservableObject {
         // What the manifest asked for, while no key of Search's is in the
         // way: checked each time, so moving or resetting one of Search's
         // commands frees or takes an extension's key at once.
-        return manifest[id]?.key.flatMap { keepsFromExtensions($0) ? nil : $0 }
+        return manifest[id]?.key.flatMap { extensionKey(asking: $0, for: id) }
+    }
+
+    /// The key an extension's command gets for the one its manifest asks
+    /// for. A manifest's "Ctrl" is ⌘ on a Mac, as Chrome reads it and WebKit
+    /// with it: Raindrop.io's Ctrl+Shift+S asks for ⇧⌘S, Show Tabs in
+    /// Sidebar here, and kept from it, its Save page had no key at all —
+    /// neither ⇧⌘S nor the ⌃⇧S its manifest spells out did anything. When
+    /// Search or the Mac has the ⌘ key, the command gets the same key with ⌃
+    /// instead, as the manifest wrote it, if nobody has that one either.
+    ///
+    /// Only with ⇧ or ⌥ kept: a plain ⌃ letter (⌃A, ⌃E, ⌃K…) is how text
+    /// fields move and delete on a Mac, and an extension asking for Ctrl+A
+    /// must not take it from every field by accident. Nor when another
+    /// extension has the ⌃ key, set in Settings or asked for in its manifest,
+    /// or asks for the same ⌘ key and comes first by id: one key, one command.
+    func extensionKey(asking combo: KeyCombo, for id: String? = nil) -> KeyCombo? {
+        if !keepsFromExtensions(combo) { return combo }
+        guard combo.command, !combo.control, combo.shift || combo.option else { return nil }
+        var control = combo
+        control.command = false
+        control.control = true
+        if keepsFromExtensions(control) { return nil }
+        if let id {
+            if changed.contains(where: { $0.key != id && $0.key.hasPrefix("ext:") && $0.value.key == control }) { return nil }
+            if manifest.contains(where: { $0.key != id && ($0.value.key == control || ($0.value.key == combo && $0.key < id)) }) { return nil }
+        }
+        return control
     }
 
     func isChanged(_ id: String) -> Bool { changed[id] != nil }
@@ -589,8 +633,9 @@ extension ShortcutStore {
     /// An extension just loaded: the keys it came with noted, and yours
     /// put in their place. A key its manifest asks for that is the Mac's,
     /// or that one of Search's commands has, it doesn't get — as in Chrome,
-    /// an extension never has a key the browser uses. Its command is left
-    /// without one, for you to give it one in Settings if you like.
+    /// an extension never has a key the browser uses. Its command gets the
+    /// same key with ⌃ for ⌘ if that one is free (extensionKey), else none,
+    /// for you to give it one in Settings › Keyboard & Mouse › Shortcuts.
     func adopt(_ context: WKWebExtensionContext, id ext: String) {
         for command in context.commands {
             let id = "ext:\(ext):\(command.id)"

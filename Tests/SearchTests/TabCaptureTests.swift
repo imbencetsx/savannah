@@ -134,6 +134,8 @@ final class TabCaptureTests: XCTestCase {
     /// then — Meet, told "granted" with a blank device list, said it found
     /// no camera and no microphone. Its question is then let straight in,
     /// and the page hears "granted" with the devices named.
+    /// Anywhere but Meet's page: not "granted" from the remembered choice
+    /// alone, as WebKit names no device before the page has one (idea 1440).
     func testRememberedAllowIsNotAnnouncedBeforeDevicesAreNamed() async throws {
         browser.setSitePermission(true, kind: .cameraAndMicrophone, origin: "http://localhost")
         let web = try await page(shy: false, origin: "http://localhost")
@@ -148,6 +150,48 @@ final class TabCaptureTests: XCTestCase {
         let after = try await run(web, Self.states), namedAfter = try await run(web, Self.named)
         XCTAssertEqual(after, ["granted", "granted"])
         XCTAssertEqual(namedAfter, [true])
+    }
+
+    /// Meet's page (told it is Chrome): a device always allowed is
+    /// "granted" from the start, as Chrome says, so Meet doesn't wait at
+    /// every call for a click on each button (#1905, idea 1595); one never
+    /// answered is still "prompt".
+    func testMeetHearsGrantedForAlwaysAllowedDevicesOnly() async throws {
+        let wasOn = MeetPiP.on, host = Store.settings.string(forKey: MeetPiP.testHostKey)
+        MeetPiP.on = true
+        Store.settings.set("localhost", forKey: MeetPiP.testHostKey)
+        defer {
+            MeetPiP.on = wasOn
+            Store.settings.set(host, forKey: MeetPiP.testHostKey)
+        }
+        browser.setSitePermission(true, kind: .camera, origin: "http://localhost")
+        let meet = try await page(shy: false, origin: "http://localhost")
+        let meetStates = try await run(meet, Self.states)
+        XCTAssertEqual(meetStates, ["granted", "prompt"])
+        // A private tab of Meet: never from a remembered choice.
+        let shy = try await page(shy: true, origin: "http://localhost")
+        let shyStates = try await run(shy, Self.states)
+        XCTAssertEqual(shyStates, ["prompt", "prompt"])
+        // Meet's mini window off: as anywhere else.
+        MeetPiP.on = false
+        let offStates = try await run(meet, Self.states)
+        XCTAssertEqual(offStates, ["prompt", "prompt"])
+    }
+
+    /// Only Meet's own origin on Meet's page: a frame of another site in
+    /// Meet, or Meet's origin framed elsewhere, is not "granted".
+    func testMeetGrantIsForMeetsOwnOriginOnItsPage() {
+        let wasOn = MeetPiP.on
+        MeetPiP.on = true
+        defer { MeetPiP.on = wasOn }
+        let meet = URL(string: "https://meet.google.com/abc-defg-hij")
+        XCTAssertTrue(MeetPiP.grants(page: meet, asker: "https://meet.google.com"))
+        XCTAssertFalse(MeetPiP.grants(page: meet, asker: "https://example.com"))
+        XCTAssertFalse(MeetPiP.grants(page: meet, asker: "https://meet.google.com.example.com"))
+        XCTAssertFalse(MeetPiP.grants(page: meet, asker: "http://meet.google.com"))
+        XCTAssertFalse(MeetPiP.grants(page: URL(string: "https://example.com/"), asker: "https://meet.google.com"))
+        MeetPiP.on = false
+        XCTAssertFalse(MeetPiP.grants(page: meet, asker: "https://meet.google.com"))
     }
 
     /// A refusal stays a refusal: still no device, nothing called granted.

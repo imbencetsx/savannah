@@ -39,6 +39,8 @@ final class FollowFileTests: XCTestCase {
             "narrowed", "narrowsToIcons", "foldButton",
             // Only ⌘S brings the folded column back.
             "foldStaysPut",
+            // Icons only: the close button in the middle of the tile (#1972).
+            "iconCrossInMiddle",
             // The column turned by ⌘S rather than chosen, undone when the
             // switch goes off (#1882).
             "iconsTurnedByFold",
@@ -58,6 +60,12 @@ final class FollowFileTests: XCTestCase {
             "addressPlace",
             // A double click beside the tabs acts as the title bar (idea 1447).
             "tabRowDoubleClickLikeTitleBar",
+            // The window's buttons beside the tabs in full screen (idea 1679).
+            "lightsInFullScreen",
+            // The hidden column floats as a card edge to edge (#1952).
+            "floatingColumn",
+            // Clear keeps the tab you're on (#1976).
+            "clearKeepsFront",
             // Pinned extensions at the address (#1793).
             "extensionsAtAddress",
             // The sidebar's own sizes: rows, gaps and icons (savannah).

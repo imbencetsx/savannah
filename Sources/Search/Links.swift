@@ -8,6 +8,12 @@ import AppKit
 // been built, so they wait here until the browser says it is ready for them.
 
 final class Links: NSObject, NSApplicationDelegate {
+    /// A keeper's socket left from an earlier Search (AppleKeeper.swift).
+    private static var leftoverKeeper: Bool {
+        guard #available(macOS 15.4, *) else { return false }
+        return FileManager.default.fileExists(atPath: AppleKeeper.socket.path)
+    }
+
     /// Where an address goes once there is somewhere for it to go.
     private static var deliver: ((URL) -> Void)?
     /// Addresses that arrived first.
@@ -72,7 +78,7 @@ final class Links: NSObject, NSApplicationDelegate {
         guard waiting else {
             terminationPending = false
             // Session cookies a page's fetch set since the last look, which
-            // WebKit announced to nobody: read once more, a second at most,
+            // WebKit announced to nobody: read once more, three seconds at most,
             // and the quit asked for again (a few ms measured). Not
             // .terminateLater, whose wait runs no MainActor work nor
             // WebKit's reply, so the read never ended. A logout, restart or
@@ -210,12 +216,30 @@ final class Links: NSObject, NSApplicationDelegate {
             FullScreenReturn.start()
             // The Mac's screenshots in Downloads, once asked for (Screenshots.swift).
             if Shared.prefs.screenshotsInDownloads { Screenshots.shared.watch(true) }
+            // The pairing with Apple Passwords the last Search kept, picked
+            // up with no code while its helper still runs (AppleKeeper.swift),
+            // or let go if Apple Passwords has been turned off since: a kept
+            // pairing has no time limit, so none is left behind.
+            // A leftover keeper's socket is checked too, both switches off.
+            if Shared.prefs.applePasswords || Shared.prefs.appleStaysConnected
+                || Self.leftoverKeeper {
+                Task { await ApplePasswords.shared.resume() }
+            }
         }
         let plain = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true
-        guard !plain else { return }
-        DispatchQueue.main.async {
-            guard !NSApp.windows.contains(where: { $0.contentView != nil && !($0 is NSPanel) }) else { return }
-            Links.summon()
+        if !plain {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { Links.recoverLaunchWindow(plain: false, allowFollowUp: false) }
+            }
+        }
+        // After quitting from native Full Screen, macOS state restoration can
+        // finish launching with no visible browser window until the Dock icon
+        // is clicked (#2003). Check once AppKit's restoration pass has settled
+        // and summon or front the browser window if none became visible.
+        if !Store.testing {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                MainActor.assumeIsolated { Links.recoverLaunchWindow(plain: plain, allowFollowUp: true) }
+            }
         }
     }
 
@@ -449,20 +473,36 @@ final class Links: NSObject, NSApplicationDelegate {
     /// `lookedAt`: a test world opened to be looked at (./fresh.sh, with no
     /// script driving it) comes forward too — the launcher's Return there is
     /// how the launcher is tried by hand. Never one the bench drives.
+    ///
+    /// `alone`: only the window in front comes, a small window (idea
+    /// 1675). The app's activation brought every one of its windows
+    /// forward: a browser window behind the app the link was clicked in,
+    /// WhatsApp, came over it with the small window, and WhatsApp seemed
+    /// gone, closed with it too; a browser window in full screen took the
+    /// Mac to its desktop. Activated as NSRunningApplication activates,
+    /// only the key and main windows come (`aloneActivation`).
     @MainActor
-    static func comeForward(lookedAt: Bool = false) {
+    static func comeForward(lookedAt: Bool = false, alone: Bool = false) {
         // Never a test run's: a probe started hidden stays off every screen.
         guard !Store.testing || (lookedAt && !Launcher.benchDriven) else { return }
         guard #available(macOS 14, *) else {
-            NSApp.activate(ignoringOtherApps: true)
+            if alone {
+                NSRunningApplication.current.activate(options: aloneActivation.union(.activateIgnoringOtherApps))
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+            }
             return
         }
-        NSApp.activate()
+        if alone { NSRunningApplication.current.activate(options: aloneActivation) } else { NSApp.activate() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
             guard !NSApp.isActive else { return }
             NSApp.activate(ignoringOtherApps: true)
         }
     }
+
+    /// How a small window brings the app in front: its own window, never
+    /// all of them (see comeForward).
+    nonisolated static let aloneActivation: NSApplication.ActivationOptions = []
 
     /// A link as another app hands one over, for the bench.
     static func arrived(_ url: URL, sender: String? = nil) { take(url, sender: sender) }
@@ -601,6 +641,42 @@ final class Links: NSObject, NSApplicationDelegate {
         guard deliver == nil, window == nil, !summoned else { return }
         summoned = true
         _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
+    }
+
+    /// Ensures cold launch ends with a visible browser window when macOS state
+    /// restoration (such as after quitting from native Full Screen, #2003) or a
+    /// non-default launch left none.
+    @MainActor
+    private static func recoverLaunchWindow(plain: Bool, allowFollowUp: Bool) {
+        let windows = NSApp.windows
+        let action = Browsers.launchRecovery(
+            plain: plain,
+            keptAway: Browsers.keptAway,
+            hidden: NSApp.isHidden,
+            testing: Store.testing,
+            hasLittle: !LittleWindow.all.isEmpty,
+            hasBrowserWindow: !Browsers.browserWindows(in: windows).isEmpty,
+            hasShownBrowserWindow: Browsers.hasShownBrowserWindow(in: windows),
+            everShown: Browsers.everShown
+        )
+        switch action {
+        case .none:
+            return
+        case .summon:
+            if deliver == nil, window == nil {
+                summon()
+            } else if window == nil {
+                _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
+            }
+            if !NSApp.isHidden, !Store.testing { comeForward() }
+            if allowFollowUp {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    MainActor.assumeIsolated { recoverLaunchWindow(plain: plain, allowFollowUp: false) }
+                }
+            }
+        case .front:
+            _ = Browsers.frontLaunchWindow()
+        }
     }
 
     /// ⌘⇧F, the Help menu, and the About page all come here: a draft, in

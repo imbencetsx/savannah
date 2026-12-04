@@ -106,15 +106,30 @@ struct Omnibox: View {
                         .transition(.opacity)
                 }
 
+                let showsList = !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil
+                let showsTiles = over && HomeTiles.showing(browser)
+
                 field
                     .frame(width: width)
+                    // In ⌘T's floating field, site chips sit under the list
+                    // (or right under the field when there is none), so
+                    // typing never shifts the list up (#1951).
                     .overlay(alignment: .top) {
-                        if hasSuggestions, listHeight > 0 {
-                            centeredList(maxHeight: listHeight)
-                                .offset(y: Self.fieldHeight + 12)
+                        if (showsList && listHeight > 0) || showsTiles {
+                            VStack(spacing: 12) {
+                                if showsList, listHeight > 0 {
+                                    centeredList(maxHeight: listHeight)
+                                }
+                                if showsTiles {
+                                    HomeTiles(browser: browser, floating: true, floatingWidth: width)
+                                        .transition(.opacity)
+                                }
+                            }
+                            .offset(y: Self.fieldHeight + 12)
                         }
                     }
-                    .animation(Motion.quick, value: hasSuggestions)
+                    .animation(Motion.quick, value: showsList)
+                    .animation(Motion.quick, value: showsTiles)
                     .animation(Motion.settle, value: refused)
                     .modifier(SearchFieldEntry(moves: moves))
                     .padding(.top, high ? height * 0.24 : 0)
@@ -946,17 +961,47 @@ struct AddressField: NSViewRepresentable {
                 browser.submit()
                 return true
             case #selector(NSResponder.moveDown(_:)):
-                browser.walk(1)
+                if HomeTiles.showing(browser), HomeTiles.count(browser) > 0,
+                   browser.offers.isEmpty || browser.picked == browser.offers.count - 1 {
+                    browser.picked = nil
+                    (control as? Field)?.handedOff = true
+                    NotificationCenter.default.post(name: HomeTiles.focusFirst, object: browser)
+                } else {
+                    browser.walk(1)
+                }
                 return true
             case #selector(NSResponder.moveUp(_:)):
-                browser.walk(-1)
+                if HomeTiles.showing(browser), HomeTiles.count(browser) > 0,
+                   browser.picked == nil {
+                    (control as? Field)?.handedOff = true
+                    NotificationCenter.default.post(name: HomeTiles.focusLast, object: browser)
+                } else {
+                    browser.walk(-1)
+                }
                 return true
-            case #selector(NSResponder.insertTab(_:)) where textView.string.isEmpty && HomeTiles.showing(browser)
-                && HomeTiles.count(browser) > 0:
-                // Tab from a new tab's empty field: to its first site tile
-                // (HomeTiles.swift), the way down to them by keys.
+            case #selector(NSResponder.moveRight(_:)) where textView.string.isEmpty && browser.typed.isEmpty
+                && browser.picked == nil && HomeTiles.showing(browser) && HomeTiles.count(browser) > 0:
                 (control as? Field)?.handedOff = true
                 NotificationCenter.default.post(name: HomeTiles.focusFirst, object: browser)
+                return true
+            case #selector(NSResponder.moveLeft(_:)) where textView.string.isEmpty && browser.typed.isEmpty
+                && browser.picked == nil && HomeTiles.showing(browser) && HomeTiles.count(browser) > 0:
+                (control as? Field)?.handedOff = true
+                NotificationCenter.default.post(name: HomeTiles.focusLast, object: browser)
+                return true
+            case #selector(NSResponder.insertTab(_:)) where browser.typed.isEmpty && HomeTiles.showing(browser)
+                && HomeTiles.count(browser) > 0:
+                // Tab from a new tab's empty field (or off the bottom of recent
+                // places): to its first site tile (HomeTiles.swift).
+                browser.picked = nil
+                (control as? Field)?.handedOff = true
+                NotificationCenter.default.post(name: HomeTiles.focusFirst, object: browser)
+                return true
+            case #selector(NSResponder.insertBacktab(_:)) where browser.typed.isEmpty && HomeTiles.showing(browser)
+                && HomeTiles.count(browser) > 0:
+                browser.picked = nil
+                (control as? Field)?.handedOff = true
+                NotificationCenter.default.post(name: HomeTiles.focusLast, object: browser)
                 return true
             case #selector(NSResponder.deleteWordBackward(_:)),
                  #selector(NSResponder.deleteToBeginningOfLine(_:)):

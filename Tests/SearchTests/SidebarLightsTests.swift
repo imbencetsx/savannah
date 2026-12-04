@@ -29,7 +29,7 @@ final class SidebarLightsTests: XCTestCase {
         XCTAssertEqual(Lights.centre, CGPoint(x: 40, y: 30))
         XCTAssertEqual(Lights.shift, 40 - Lights.homeX)
         let width: CGFloat = 320
-        XCTAssertEqual(SideBar.lights(width, fullScreen: false, fold: false, prefs: prefs), Metrics.sideLights + Lights.shift,
+        XCTAssertEqual(SideBar.lights(width, lightsAway: false, fold: false, prefs: prefs), Metrics.sideLights + Lights.shift,
                        "the doors after them keep their room")
 
         prefs.setSidebarSize(500, for: .lightsLeft)

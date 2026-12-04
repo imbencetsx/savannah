@@ -236,9 +236,12 @@ enum SiteCardPanel {
     /// for a tab too near the bottom of the screen to have the room. Only
     /// ever beside the field: pushed up onto it, the card covered the
     /// address being edited, and what was typed there with it. True when
-    /// it is over the field.
-    private static func placement(_ size: NSSize, under spot: NSRect, on screen: NSScreen?) -> (NSPoint, Bool) {
-        var origin = NSPoint(x: spot.minX - 12, y: spot.minY - 12 - size.height)
+    /// it is over the field. `trailing`: its right edge lined up with the
+    /// spot's instead, for the address bar across the top, as wide as a
+    /// row of tabs, whose Site Settings button is at its right end: the
+    /// card came up under the bar's left end, far from it (#1967).
+    static func placement(_ size: NSSize, under spot: NSRect, on screen: NSScreen?, trailing: Bool = false) -> (NSPoint, Bool) {
+        var origin = NSPoint(x: trailing ? spot.maxX - size.width : spot.minX - 12, y: spot.minY - 12 - size.height)
         var above = false
         if let screen = screen?.visibleFrame {
             origin.x = min(max(origin.x, screen.minX + 8), screen.maxX - size.width - 8)
@@ -311,7 +314,8 @@ enum SiteCardPanel {
     static weak var hubButton: NSView?
 
     /// Under the tab's address or a pin, in the browser's window.
-    private static func show(for tab: Tab, in browser: Browser, under field: NSView, hub: Bool = false) {
+    /// `trailing`: lined up with the spot's right end (#1967).
+    private static func show(for tab: Tab, in browser: Browser, under field: NSView, hub: Bool = false, trailing: Bool = false) {
         guard let window = field.window else { return }
         hide()
         shownTab = tab
@@ -349,16 +353,17 @@ enum SiteCardPanel {
         panel.hasShadow = true
         panel.becomesKeyOnlyIfNeeded = true
         panel.hidesOnDeactivate = true
-        let (origin, above) = placement(size, under: window.convertToScreen(field.convert(field.bounds, to: nil)), on: window.screen)
+        let (origin, above) = placement(size, under: window.convertToScreen(field.convert(field.bounds, to: nil)), on: window.screen, trailing: trailing)
         panel.setFrameOrigin(origin)
         window.addChildWindow(panel, ordered: .above)
         // Its size follows the card, keeping the edge nearest the address
-        // where it is.
+        // where it is, and the right one when it is lined up there.
         host.onResize = { [weak panel] fitted in
             guard let panel, fitted.width > 0, fitted.height > 0,
                   panel.frame.size != fitted else { return }
             var frame = panel.frame
             if !above { frame.origin.y += frame.height - fitted.height }
+            if trailing { frame.origin.x += frame.width - fitted.width }
             frame.size = fitted
             panel.setFrame(frame, display: true)
         }

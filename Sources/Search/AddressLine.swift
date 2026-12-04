@@ -57,6 +57,9 @@ struct AddressLine: View {
     var height: CGFloat = 28
     var inSidebar = false
     var trailing: AnyView? = nil
+    /// The site card under the button's end of the line rather than its
+    /// start: across the top, where the line is a row's width (#1967).
+    var cardAtEnd = false
 
     /// The room after it, before the tabs across the top.
     static let after: CGFloat = 8
@@ -64,7 +67,7 @@ struct AddressLine: View {
     var body: some View {
         // The tab says when its address changes; the browser only which tab.
         if let tab = browser.active {
-            Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing).id(tab.id)
+            Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id)
         }
     }
 
@@ -74,6 +77,7 @@ struct AddressLine: View {
         let height: CGFloat
         let inSidebar: Bool
         let trailing: AnyView?
+        let cardAtEnd: Bool
         @Environment(\.greys) private var greys
         @State private var frame: CGRect = .zero
         @State private var clicks: Any?
