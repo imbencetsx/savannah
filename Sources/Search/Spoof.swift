@@ -127,9 +127,12 @@ final class SpoofStore: ObservableObject {
         if identityChanged { identityChanged = false }
     }
 
-    /// Every tab with a page, including spaces that are out of sight.
+    /// Every tab with a page, including spaces that are out of sight and
+    /// small windows' pages.
     static func openTabs() -> [Tab] {
-        Browsers.all.flatMap { $0.tabs + $0.parkedTabs }
+        var seen = Set<ObjectIdentifier>()
+        return (Browsers.all.flatMap { $0.tabs + $0.parkedTabs } + LittleWindow.all.map(\.tab))
+            .filter { seen.insert(ObjectIdentifier($0)).inserted }
     }
 }
 

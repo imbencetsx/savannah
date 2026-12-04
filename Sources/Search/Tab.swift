@@ -578,6 +578,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
 
     func proceedPastConnectionFailure(_ warning: ConnectionWarning?, at url: URL?) {
         guard let warning, warning == connectionWarning, let url, url == failedAt else { return }
+        connectionWarning = nil
         switch warning {
         case .certificate(let exception):
             Dialogs.excused.insert(exception)

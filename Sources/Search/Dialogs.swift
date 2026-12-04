@@ -358,7 +358,14 @@ extension Browser {
             return
         }
         Task { @MainActor in
-            if await CaptivePortal.shared.confirm() {
+            let behindPortal = await CaptivePortal.shared.confirm()
+            // The check can take a while: a page gone elsewhere meanwhile
+            // gets no error page or question for the one it left.
+            guard tab.built === webView, tab.navigationAttempt == attempt else {
+                completionHandler(.cancelAuthenticationChallenge, nil)
+                return
+            }
+            if behindPortal {
                 tab.failure = "This Wi-Fi needs you to sign in first."
                 completionHandler(.cancelAuthenticationChallenge, nil)
             } else {

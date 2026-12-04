@@ -11650,8 +11650,10 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             // same. Left without its address, its first download later took
             // it for a tab opened just for the file, and closed it.
             parkedTabs.first { $0.built === webView }?.didCommit()
-            // A small window's page came: what failed before it is over.
+            // A small window's or a peek's page came: what failed before it
+            // is over, its error page and warning with it.
             littleTab(for: webView)?.failure = nil
+            if let peek = peekTab, peek.built === webView { peek.failure = nil }
             // A peek or a small window opens at the size the site has, or
             // the one in Settings, as a tab does: neither is in the row,
             // and both opened at 100% (#691).
