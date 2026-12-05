@@ -434,6 +434,8 @@ struct TabSwitcherOverlay: View {
         return 0.6 + 0.4 * CGFloat(min(1, max(0, log2(screens) / 4)))
     }
 
+    // [savannah] begin: the switcher as panes of glass, as the Mac's ⌘Tab
+    // is (here down to the end of `moon`, and the sizes in `body`)
     /// The room between two cards, and around them inside the panel.
     private static let gap: CGFloat = 10
     private static let inset: CGFloat = 14
@@ -442,6 +444,7 @@ struct TabSwitcherOverlay: View {
     private static let cardRadius: CGFloat = 14
     private static let pictureRadius: CGFloat = 8
     private static var panelRadius: CGFloat { cardRadius + inset }
+    // [savannah] end
 
     var body: some View {
         if switcher.visible, host == nil || switcher.home == host {
@@ -450,6 +453,7 @@ struct TabSwitcherOverlay: View {
                 let moonColumns = switcher.moonColumns
                 // The moons' panel, its gap to the grid and its own padding,
                 // come out of the room the grid's cards had.
+                // [savannah] begin: glass panes' sizes
                 let moonRoom: CGFloat = moonColumns == 0 ? 0 : 16 + 20 + CGFloat(moonColumns - 1) * 6
                 let width = min(176, (geometry.size.width - 40 - 2 * Self.inset - CGFloat(columns - 1) * Self.gap - moonRoom)
                     / (CGFloat(columns) + Self.moonScale * CGFloat(moonColumns)))
@@ -464,6 +468,7 @@ struct TabSwitcherOverlay: View {
 
                     HStack(alignment: .center, spacing: 16) {
                         grid(width: width, columns: columns, previewHeight: previewHeight, cardHeight: cardHeight)
+                        // [savannah] end
                         if moonColumns > 0 { moons(width: width * Self.moonScale, columns: moonColumns) }
                     }
                     // The grid's cards and the moons' both.
@@ -487,6 +492,8 @@ struct TabSwitcherOverlay: View {
         }
     }
 
+    // [savannah] begin: the panes, cards, legend and × as glass (Search's
+    // look: Palette.ground panels with a hairline)
     /// The card picked: a soft rounded ground under it, nothing louder.
     private var pickedGround: Color { Color.primary.opacity(0.11) }
 
@@ -778,4 +785,5 @@ struct TabSwitcherOverlay: View {
         .accessibilityLabel("Switch to the small window \(tab.label)")
         .accessibilityValue(selected ? "Selected" : "")
     }
+    // [savannah] end
 }

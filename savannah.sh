@@ -47,17 +47,31 @@ footprint() {
 
 untagged() {
   local from; from="$(base)"
+  # A hunk counts as marked when a line of it says [savannah], or when it
+  # falls inside a `[savannah] begin` … `[savannah] end` block of the file.
   git diff -U0 "$from" HEAD -- . "${OURS[@]}" | python3 -c '
-import sys, re
-file = None; hunk = None; lines = []; bad = 0
+import sys, re, subprocess
+file = None; hunk = None; span = None; lines = []; bad = 0; blocks = {}
+def regions(path):
+    if path not in blocks:
+        try: text = subprocess.run(["git", "show", "HEAD:" + path], capture_output=True, text=True).stdout
+        except Exception: text = ""
+        found, start = [], None
+        for n, l in enumerate(text.splitlines(), 1):
+            if "[savannah] begin" in l: start = n
+            elif "[savannah] end" in l and start is not None: found.append((start, n)); start = None
+        blocks[path] = found
+    return blocks[path]
 def done():
     global bad
     if hunk is None: return
-    if not any("[savannah]" in l for l in lines):
-        bad += 1
-        print(f"{file}:{hunk}")
-        for l in lines[:6]: print("    " + l[:120])
-        if len(lines) > 6: print(f"    … {len(lines) - 6} more")
+    if any("[savannah]" in l for l in lines): return
+    a, b = span
+    if any(s <= a and b <= e for s, e in regions(file)): return
+    bad += 1
+    print(f"{file}:{hunk}")
+    for l in lines[:6]: print("    " + l[:120])
+    if len(lines) > 6: print(f"    … {len(lines) - 6} more")
 for raw in sys.stdin:
     line = raw.rstrip("\n")
     if line.startswith("diff --git"):
@@ -66,8 +80,9 @@ for raw in sys.stdin:
         file = line[6:] if line.startswith("+++ b/") else line[4:]
     elif line.startswith("@@"):
         done(); lines = []
-        m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", line)
-        hunk = m.group(1) if m else "?"
+        m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?", line)
+        start = int(m.group(1)); count = int(m.group(2) or 1)
+        hunk = str(start); span = (start, start + max(count, 1) - 1)
     elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")):
         lines.append(line)
 done()
