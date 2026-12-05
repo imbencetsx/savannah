@@ -74,7 +74,7 @@ struct SearchApp: App {
         // shares, and a probe resized for a test once changed the size the
         // real window came back at. The other windows' frames are in
         // windows.json (see Windows.swift).
-        Window(BrowserBrand.name, id: Browsers.sceneID) {
+        Window(BrowserBrand.name, id: Browsers.sceneID) { // [savannah]
             SceneRoot(slot: SceneSlot.shared)
         }
         .windowStyle(.hiddenTitleBar)
@@ -553,8 +553,8 @@ struct SearchApp: App {
             // (About.swift); then Check for Updates…, as in any Mac app, and
             // What's New…, this version's card again (idea 968).
             CommandGroup(replacing: .appInfo) {
-                Button("About \(BrowserBrand.name)") { AboutWindow.show() }
-                if Updater.enabled { UpdateMenuItem() }
+                Button("About \(BrowserBrand.name)") { AboutWindow.show() } // [savannah]
+                if Updater.enabled { UpdateMenuItem() } // [savannah] no updater, no item
                 Button("What's New…") { WhatsNew.showAgain(in: browser) }
                     .disabled(WhatsNew.current == nil)
             }
@@ -591,7 +591,7 @@ private struct QuitAndHelp: Commands {
             .disabled(browser.fullScreen)
         }
         CommandGroup(replacing: .appTermination) {
-            Button("Quit \(BrowserBrand.name)") {
+            Button("Quit \(BrowserBrand.name)") { // [savannah]
                 if Links.shouldQuit() { NSApp.terminate(nil) }
             }
             .keyboardShortcut("q", modifiers: .command)
@@ -688,9 +688,12 @@ struct ContentView: View {
             // strip, not behind them — a page sliding beneath floating chrome
             // is a browser showing off, and it costs a compositing pass.
             //
-            // The website resizes as the sidebar opens or closes. While the
-            // sidebar's edge is dragged or the top strip moves, the stage
-            // slides at a fixed size until it gets its final room.
+            // When the column or the strip comes or goes, the page slides with
+            // it and is resized once, not on every frame of the slide: laid out
+            // again thirty times a second, the page juddered along its right
+            // edge and overshot the window with the spring (see `room`).
+            // [savannah] Except a sidebar toggle: the page resizes with its
+            // animation (followsSidebar). A drag or the strip still slides.
             //
             // With the tabs down the side the page is a card on the window's
             // ground: a gap on the far side and along the bottom here, at the
@@ -698,9 +701,13 @@ struct ContentView: View {
             // side by side are a card each (see PaneStage).
             //
             // The card itself — its clip, ground and edge — is drawn where
-            // the column and the gaps leave it at every frame of a ⌘S.
-            // Folded away, the card takes the whole window and its corners
-            // are square.
+            // the column and the gaps leave it at every frame of a ⌘S, the
+            // page inside laid out once at its new size: a page given its
+            // room before the column slides away reached past the window's
+            // far edge with the card's own round corners, and the card's
+            // edge was seen to grow out of the window and come back. Folded
+            // away, the card is the whole window, edge to edge, its corners
+            // square; it grows into that and back with the column's slide.
             stage
                 .modifier(DevToolsStage(browser: browser))
                 // A line along the page's top says the page is coming, as
@@ -929,7 +936,7 @@ struct ContentView: View {
     }
 
     /// The far gap the page is laid out to leave (see `farRoom`).
-    private var laidFar: CGFloat { followsSidebar ? farGap : farRoom ?? farGap }
+    private var laidFar: CGFloat { followsSidebar ? farGap : farRoom ?? farGap } // [savannah] followsSidebar
 
     /// The column's width: the setting, or where its edge is while held.
     private var sideWidth: CGFloat { edges.side ?? browser.prefs.laidColumnWidth }
@@ -1021,13 +1028,16 @@ struct ContentView: View {
         rowsInCard ? .card : cards && !edgeToEdge ? .frame : .own
     }
 
-    /// A sidebar toggle resizes the page along with its animation. A drag,
-    /// an icons-only transition or Reduce Motion uses the staged layout.
+    // [savannah] begin: a sidebar toggle resizes the page along with its
+    // animation. A drag, an icons-only transition or Reduce Motion uses
+    // Search's staged layout.
     private var followsSidebar: Bool {
         browser.prefs.sidebar && !browser.columnTurning && !Motion.reduced && edges.side == nil
     }
+    // [savannah] end
 
-    private var roomed: CGSize { followsSidebar ? chrome : room ?? chrome }
+    /// The room the page is laid out to leave them, which is not animated.
+    private var roomed: CGSize { followsSidebar ? chrome : room ?? chrome } // [savannah] followsSidebar
 
     private var sideOnRight: Bool {
         browser.prefs.sidebar && browser.prefs.sidePosition == .right
@@ -1038,13 +1048,13 @@ struct ContentView: View {
     /// still at its old size, which gives up the room once the slide is over.
     /// A column being dragged wider or narrower is followed as it goes.
     private func make(room new: CGSize, after old: CGSize) {
-        if followsSidebar {
+        if followsSidebar { // [savannah] begin
             // Keep the settled size for the next edge drag or layout change.
             roomTicket += 1
             room = new
             farRoom = farGap
             return
-        }
+        } // [savannah] end
         let now = roomed
         // The column's edge held: the page is laid out once, as wide as the
         // narrowest column would leave it, and from then on only slides
@@ -1145,9 +1155,8 @@ struct ContentView: View {
     /// own whenever a tab has nowhere to be yet.
     @ViewBuilder
     private var field: some View {
-        // SplitStage draws fields within their panes when there is a tab to
-        // show. Draw window-centred fields here instead, with one owner for
-        // the keyboard, and the field of a window left with no tabs.
+        // SplitStage draws fields within their panes. Draw window-centred
+        // fields here instead, with one owner for the keyboard.
         if browser.fieldOnWindow || browser.fieldOverPeek {
             // Settings › The field in the middle of the window: over the
             // whole window, as Arc's, in place of the page's (idea 753).
@@ -1163,7 +1172,7 @@ struct ContentView: View {
             }
             .padding(.top, chrome.height)
             .padding(.bottom, farGap)
-        } else if !browser.prefs.splitView || browser.active == nil {
+        } else if !browser.prefs.splitView || browser.active == nil { // [savannah] and a window left with no tabs
             let column = sidebar && !browser.blankFieldOnWindow ? columnRoom : 0
             ZStack {
                 // Keep the arrow cursor across the New Tab canvas and site tiles
@@ -1348,7 +1357,7 @@ struct ContentView: View {
             .overlay(alignment: .topTrailing) {
                 if let job = browser.fileImport { ImportProgress(browser: browser, job: job) }
             }
-            .overlay(alignment: .topTrailing) { copiedAddressToast }
+            .overlay(alignment: .topTrailing) { copiedAddressToast } // [savannah]
             .environment(\.tabShortcutNumbers, browser.tabShortcutNumbers)
             // One gradient across the column, the bars and the ground alike.
             .environment(\.washRoom, CGSize(width: across, height: tall))
@@ -1381,13 +1390,13 @@ struct ContentView: View {
                 WindowCorners.set(window, square: square, animated: true)
             }
             // The lights sit on the strip's middle, which moves with its height.
-            .onChange(of: Metrics.strip) { _, _ in
+            .onChange(of: Metrics.strip) { _, _ in // [savannah] Search: prefs.compactStrip
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
             .onChange(of: browser.prefs.sidePosition) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
-            // Set elsewhere with Sidebar sizing (experimental).
+            // [savannah] Set elsewhere with Sidebar sizing (experimental).
             .onChange(of: Lights.centre) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
@@ -1403,11 +1412,14 @@ struct ContentView: View {
                 guard sideOnRight else { return }
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
+            // [savannah] GreyLights stand in for the window's buttons all the
+            // time, not only while away (Search's RestingLights came up here).
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                 browser.tabSwitcher.cancel()
                 if browser.commandHeld { browser.commandHeld = false }
                 if browser.spaceKeysHeld { browser.spaceKeysHeld = false }
                 measureLights()
+                // [savannah] Search hid its RestingLights in full screen here.
                 // Only the window you were in, or every window's video would come.
                 browser.appLeft()
                 SecureInput.scheduleRelease()
@@ -1435,7 +1447,7 @@ struct ContentView: View {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { note in
-                if let window = ours(note) { browser.fullScreen = true; FullScreenReveal.of(window, browser: browser).entering(); resting?.setFullScreen(true) }
+                if let window = ours(note) { browser.fullScreen = true; FullScreenReveal.of(window, browser: browser).entering(); resting?.setFullScreen(true) } // [savannah]
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { note in
                 if let window = ours(note) {
@@ -1466,7 +1478,7 @@ struct ContentView: View {
                 if let window, browser.window === window { browser.paintGround(window) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                measureLights()
+                measureLights() // [savannah] Search: resting?.isHidden = true
                 browser.appBack()
             }
             .onChange(of: browser.fieldShowing) { _, showing in
@@ -1520,6 +1532,7 @@ struct ContentView: View {
 
     // MARK: - the window
 
+    // [savannah] begin: ⇧⌘C's toast, at the top right (CopiedAddressToast)
     private var copiedAddressToast: some View {
         let showing = browser.announcedAddress != nil
         return ZStack {
@@ -1535,11 +1548,12 @@ struct ContentView: View {
         .padding(.top, band + 12)
         .padding(.trailing, (sideOnRight ? chrome.width : 0) + 14)
     }
+    // [savannah] end
 
     /// A line at the bottom that comes into focus, says one thing, and goes.
     @ViewBuilder
     private var announcement: some View {
-        if let text = browser.announcement, browser.announcedAddress == nil {
+        if let text = browser.announcement, browser.announcedAddress == nil { // [savannah] the toast has it
             HStack(spacing: 8) {
                 Text(text)
                     .foregroundStyle(Palette.ink)
@@ -1688,6 +1702,7 @@ struct ContentView: View {
             titlebar.addSubview(view, positioned: .above, relativeTo: nil)
         }
         if resting !== view { resting = view }
+        // [savannah] begin: GreyLights measured, above AppKit's buttons
         // AppKit can reorder its window buttons ahead of the cover.
         // Keep the cover above them when the title bar is layer-backed.
         view.wantsLayer = true
@@ -1699,6 +1714,7 @@ struct ContentView: View {
             view.measure([NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
                 .compactMap { window.standardWindowButton($0) }, reference: window.standardWindowButton(.miniaturizeButton))
         }
+        // [savannah] end
     }
 
     /// The window, once there is one: held, dressed, and named for the page
@@ -1722,7 +1738,7 @@ struct ContentView: View {
 
     private func dress(_ window: NSWindow) {
         browser.window = window
-        window.acceptsMouseMovedEvents = true
+        window.acceptsMouseMovedEvents = true // [savannah] GreyLights hover
         // Off screen at once, while a link's small window keeps the browser's
         // windows away (see Browsers.keepAway).
         Browsers.putAway()
@@ -1786,7 +1802,7 @@ struct ContentView: View {
             browser.prefs.sidebar && browser.prefs.sidePosition == .right
                 ? window.frame.width - (edges.side ?? browser.prefs.columnWidth) + Lights.centre.x
                 // Stacked down the column of icons, they stay in its middle.
-                : browser.prefs.iconColumn ? Lights.stackedX : Lights.centre.x
+                : browser.prefs.iconColumn ? Lights.stackedX : Lights.centre.x // [savannah]
         }, vertical: { _ in browser.prefs.iconColumn }, drop: { _ in
             browser.columnFloats ? Metrics.cardGap : 0
         }) { measureLights() }
@@ -1826,6 +1842,7 @@ struct ContentView: View {
     private func watchKeys() {
         let id = ObjectIdentifier(browser)
         if let old = ContentView.monitors[id] { NSEvent.removeMonitor(old) }
+        // [savannah] begin: mouse moves for GreyLights' hover
         ContentView.monitors[id] = NSEvent.addLocalMonitorForEvents(matching: [
             .keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .mouseMoved, .mouseExited
         ]) { event in
@@ -1833,6 +1850,7 @@ struct ContentView: View {
                 if window?.isKeyWindow == true { resting?.refreshHover() }
                 return event
             }
+            // [savannah] end
             if event.type != .keyDown, event.type != .flagsChanged {
                 // A click in this window means a close is no longer the last
                 // thing done (Browser.lastClose). On the way down, so the
@@ -2052,7 +2070,7 @@ struct ContentView: View {
     /// ⌘K is always Search's, on every page: the way to any open page is
     /// the one key that must never be taken (Drice; #238). Slack, X, GitHub
     /// and ChatGPT use it themselves, and given it first they kept it.
-    /// ⇧⌘C copies the browser's current URL even when the page has focus.
+    /// ⇧⌘C copies the browser's current URL even when the page has focus. [savannah]
     ///
     /// ⌘← and ⌘→ are Search's too while nothing is being typed: WebKit takes
     /// them to scroll the page sideways and never hands them back, so
@@ -2062,7 +2080,7 @@ struct ContentView: View {
             || ((key == "[" || key == "]" || key == "{" || key == "}") && shifted)
             || (key == "z" && browser.veiling)
             || (key == "k" && !shifted)
-            || (key == "c" && shifted)
+            || (key == "c" && shifted) // [savannah] ⇧⌘C
             || (key == "r" && !shifted && !event.modifierFlags.contains(.option))
             || (!shifted && (event.keyCode == 123 || event.keyCode == 124) && !caretIn(event))
         guard !reserved, event.window?.firstResponder is PageView else { return false }

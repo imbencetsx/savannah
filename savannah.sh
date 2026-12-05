@@ -4,9 +4,11 @@
 #
 #   ./savannah.sh footprint   what savannah changes in Search's own files,
 #                             file by file, against the Search last merged
+#                             (the working tree, committed or not)
 #   ./savannah.sh untagged    every change in Search's files with no
-#                             [savannah] mark in it: each one is a patch
-#                             nobody will recognise at the next merge
+#                             [savannah] mark on it or around it (a
+#                             `[savannah] begin` … `end` block): each one is
+#                             a patch nobody will recognise at the next merge
 #   ./savannah.sh merge       fetch Search (the `upstream` remote), merge its
 #                             main on a branch of its own, merge-search-<version>,
 #                             and list what conflicts, with PATCHES.md's rule
@@ -38,10 +40,10 @@ base() {
 footprint() {
   local from; from="$(base)"
   echo "savannah's changes to Search's files, against $(git log -1 --format='%h %s' "$from"):"
-  git diff --numstat "$from" HEAD -- . "${OURS[@]}" \
+  git diff --numstat "$from" -- . "${OURS[@]}" \
     | awk '{ t += $1 + $2; n++; printf "%6s +%-5s -%-5s %s\n", $1 + $2, $1, $2, $3 }' \
     | sort -rn
-  git diff --numstat "$from" HEAD -- . "${OURS[@]}" \
+  git diff --numstat "$from" -- . "${OURS[@]}" \
     | awk '{ t += $1 + $2; n++ } END { printf "%d lines in %d files\n", t, n }'
 }
 
@@ -49,13 +51,13 @@ untagged() {
   local from; from="$(base)"
   # A hunk counts as marked when a line of it says [savannah], or when it
   # falls inside a `[savannah] begin` … `[savannah] end` block of the file.
-  git diff -U0 "$from" HEAD -- . "${OURS[@]}" | python3 -c '
+  git diff -U0 "$from" -- . "${OURS[@]}" | python3 -c '
 import sys, re, subprocess
 file = None; hunk = None; span = None; lines = []; bad = 0; blocks = {}
 def regions(path):
     if path not in blocks:
-        try: text = subprocess.run(["git", "show", "HEAD:" + path], capture_output=True, text=True).stdout
-        except Exception: text = ""
+        try: text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError: text = ""
         found, start = [], None
         for n, l in enumerate(text.splitlines(), 1):
             if "[savannah] begin" in l: start = n
@@ -114,5 +116,5 @@ case "${1:-}" in
   footprint) footprint ;;
   untagged) untagged ;;
   merge) merge ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
