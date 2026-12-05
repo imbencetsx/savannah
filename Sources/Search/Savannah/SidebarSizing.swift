@@ -144,3 +144,45 @@ extension Preferences {
         }
     }
 }
+
+// MARK: - back, forward and reload in the lights' row
+
+// [savannah] Back, forward and reload at the size Sidebar sizing gives them,
+// shrinking to fit beside the lights wherever the lights have moved
+// (Lights.shift). SideBar's helmBelow and rowHelmDoors call in here.
+extension SideBar {
+    /// Whether back, forward and reload go down to a row of their own: the
+    /// column too narrow for them, at their size, beside the lights.
+    @MainActor static func savannahHelmBelow(_ width: CGFloat, lightsAway: Bool, prefs: Preferences) -> Bool {
+        let count = CGFloat(prefs.rowHelmDoors)
+        guard !lightsAway, count > 0 else { return false }
+        let doors = count * prefs.sidebarSize(.navigationButton) + (count - 1) * 4
+        return width - 20 - doors < lightsBeside + Lights.shift
+    }
+
+    /// The doors as the lights' row has them, at the least they shrink to:
+    /// none when they have gone down under it.
+    @MainActor static func savannahRowHelmDoors(_ width: CGFloat, lightsAway: Bool, prefs: Preferences) -> CGFloat {
+        let count = CGFloat(prefs.rowHelmDoors)
+        guard count > 0, !helmBelow(width, lightsAway: lightsAway, prefs: prefs) else { return 0 }
+        return count * 18 + (count - 1) * 4
+    }
+
+    /// Space for the doors shown in the lights' row: none when they have
+    /// gone down to their own row.
+    @MainActor static func helmWidth(_ width: CGFloat, lightsAway: Bool, fold: Bool, prefs: Preferences) -> CGFloat {
+        let count = CGFloat(prefs.rowHelmDoors)
+        guard count > 0, !helmBelow(width, lightsAway: lightsAway, prefs: prefs) else { return 0 }
+        return count * navigationButton(width, lightsAway: lightsAway, fold: fold, prefs: prefs) + (count - 1) * 4
+    }
+
+    /// One of back, forward and reload: the size Sidebar sizing gives it,
+    /// smaller where the row has less room beside the lights.
+    @MainActor static func navigationButton(_ width: CGFloat, lightsAway: Bool, fold: Bool, prefs: Preferences) -> CGFloat {
+        let count = CGFloat(prefs.rowHelmDoors)
+        guard count > 0, !helmBelow(width, lightsAway: lightsAway, prefs: prefs) else { return prefs.sidebarSize(.navigationButton) }
+        let lightsRoom = lightsAway ? 0 : Metrics.sideLightsLeast + Lights.shift
+        let room = width - 20 - lightsRoom - foldDoor(fold) - (count - 1) * 4
+        return max(14, min(prefs.sidebarSize(.navigationButton), floor(room / count)))
+    }
+}
