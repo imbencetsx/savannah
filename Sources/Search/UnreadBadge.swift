@@ -9,7 +9,7 @@ import SwiftUI
 /// Only a count at the very front, in brackets: a number further along is
 /// as likely to be a year ("Dune (2021) - IMDb") as anything waiting.
 enum Unread {
-    enum Presentation {
+    enum Presentation { // [savannah]
         case unchanged, hidden, badge
     }
 
@@ -55,24 +55,25 @@ struct UnreadBadge: View {
     let count: String
     /// The icon it hangs from, which it is drawn to.
     var icon: CGFloat = 16
-    /// The square's ground, for the ring on a badge over an icon.
+    /// The square's ground, for the ring on a badge over an icon. [savannah]
     var ring: Color? = nil
 
     var body: some View {
         Text(count)
-            .font(.system(size: max(9, icon * 0.5), weight: .semibold).monospacedDigit())
+            .font(.system(size: max(9, icon * 0.5), weight: .semibold).monospacedDigit()) // [savannah]
             .foregroundStyle(.white)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 4) // [savannah]
             .frame(minWidth: 14, minHeight: 14)
             // Its own size, whatever it is offered: hung from a point, it
             // was offered none, and "97" spilled out of a one-digit circle.
             .fixedSize()
-            .background(Color(red: 0.74, green: 0.18, blue: 0.20), in: Capsule())
+            .background(Color(red: 0.74, green: 0.18, blue: 0.20), in: Capsule()) // [savannah]
             .background {
                 if let ring { Capsule().fill(ring).padding(-1.5) }
             }
+            // [savannah] Search's line taken out here
             .allowsHitTesting(false)
             .accessibilityLabel(Text("\(count) unread"))
     }
@@ -102,7 +103,7 @@ extension Tab {
     /// title, not the name the pin was given (Tab.label), and nothing while
     /// it sleeps, when the last count it heard could be long out of date.
     var unread: String? {
-        guard !asleep, Unread.presentation(for: pageAddress?.host()) != .hidden else { return nil }
+        guard !asleep, Unread.presentation(for: pageAddress?.host()) != .hidden else { return nil } // [savannah]
         return Unread.count(in: title)
     }
 

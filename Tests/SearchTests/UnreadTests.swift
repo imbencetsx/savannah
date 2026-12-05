@@ -24,7 +24,7 @@ final class UnreadTests: XCTestCase {
         }
     }
 
-    func testSocialTabTitlesShowTheNameWithoutTheCount() {
+    func testSocialTabTitlesShowTheNameWithoutTheCount() { // [savannah]
         XCTAssertEqual(Unread.title("(12) YouTube", host: "www.youtube.com"), "YouTube")
         XCTAssertEqual(Unread.title("(3) Instagram", host: "WWW.INSTAGRAM.COM"), "Instagram")
         XCTAssertEqual(Unread.title("(12) YouTube", host: "notyoutube.com"), "(12) YouTube")

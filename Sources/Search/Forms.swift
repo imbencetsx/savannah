@@ -1267,7 +1267,7 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
         else if (!both && nameBox(el)) offer();
       }, true);
       // Plenty of sign-in buttons aren't in a form and never fire submit.
-      if (!framed) document.addEventListener('click', function (e) {
+      if (!framed) document.addEventListener('click', function (e) { // [savannah] not in frames
         var el = e.target;
         if (framed || !el || !el.closest) return;
         if (el.closest('button, input[type="submit"], [role="button"]')) {

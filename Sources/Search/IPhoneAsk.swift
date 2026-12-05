@@ -185,7 +185,7 @@ struct IPhoneAskNewTab: View {
                 let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
                 let grid = HomeGrid.height(browser, width: width)
                 IPhoneAskLine(spot: .newTab, centred: true)
-                    .frame(width: width)
+                    .frame(width: width) // [savannah]
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, OasisOmnibox.fieldBottom(in: page.size.height) + 16 + (grid > 0 ? grid + 14 : 0)) // [savannah]
             }

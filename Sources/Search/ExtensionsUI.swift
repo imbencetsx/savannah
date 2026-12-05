@@ -57,7 +57,7 @@ struct ExtensionsPage: View {
                                     .disabled(Crx.id(in: link) == nil)
                             }
                         }
-                        Text("Or find it in the store and press Add to \(BrowserBrand.name) on its page.")
+                        Text("Or find it in the store and press Add to \(BrowserBrand.name) on its page.") // [savannah]
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -466,7 +466,7 @@ struct StoreOffer: View {
                     Image(systemName: "puzzlepiece.extension")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Palette.muted)
-                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to \(BrowserBrand.name)")
+                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to \(BrowserBrand.name)") // [savannah]
                         .font(.system(size: 12.5))
                         .foregroundStyle(Palette.ink)
                     if extensions.busy.contains(id) {

@@ -158,7 +158,7 @@ final class Lights: NSObject {
     /// stacked, as tall as they need, and as much again as the floating
     /// card carries them down (`drop`).
     private func band(_ window: NSWindow) -> CGFloat {
-        // Set lower than the strip holds (Sidebar sizing), as tall as they need.
+        // Set lower than the strip holds (Sidebar sizing), as tall as they need. [savannah]
         vertical(window) ? Metrics.iconLights + drop(window) : max(Metrics.strip, Lights.centre.y + 12)
     }
 

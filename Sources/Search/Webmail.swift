@@ -225,7 +225,7 @@ enum Mail {
     /// True when this app is where email links from other apps go.
     static var isDefault: Bool {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return false }
-        return DefaultApp.isOurs(handler)
+        return DefaultApp.isOurs(handler) // [savannah]
     }
 
     /// Asks macOS to send mailto: here. Only from the button in Settings:
@@ -233,7 +233,7 @@ enum Mail {
     /// `done`, on the main thread. Never from a test run.
     static func becomeDefault(_ done: @escaping @MainActor (Bool) -> Void) {
         guard !Store.testing else { done(false); return }
-        DefaultApp.claim()
+        DefaultApp.claim() // [savannah]
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto") { error in
             DispatchQueue.main.async { MainActor.assumeIsolated { done(error == nil) } }
         }

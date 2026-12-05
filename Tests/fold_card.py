@@ -54,7 +54,7 @@ try:
         over = max(max(f["card"][0] + f["card"][2] - W, f["card"][1] + f["card"][3] - H) for f in tr)
         t.ok(f"{name}: the page never past the window's edge", over <= 0.5, over)
         widths = p["pageWidths"]
-        t.ok(f"{name}: the website resizes over several display frames",
+        t.ok(f"{name}: the website resizes over several display frames",  # [savannah]
              len(widths) >= 5 and (widths[0] > widths[-1]) == p["was"], widths)
         rest = max(f["column"] for f in tr)
         lag = max(abs(f["lights"] - (f["column"] - rest)) for f in tr if not f["lightsHidden"])
@@ -72,9 +72,10 @@ try:
     from PIL import Image
 
     def corners(tag):
+        # [savannah] changed below
         """The card's corner and ground with the column all the way out."""
         path = f"{os.environ.get('FOLD_CARD_SHOTS', sv.SUPPORT)}/peek-{tag}"
-        # Hold the peek open so the real pointer can't dismiss it mid-slide.
+        # Hold the peek open so the real pointer can't dismiss it mid-slide. [savannah]
         sv.cmd({"do": "ui", "extensions": True})
         try:
             shot = sv.cmd({"do": "layershot", "path": path, "wide": True, "stage": True,

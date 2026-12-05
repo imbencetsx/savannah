@@ -98,7 +98,7 @@ struct TitleAtRest: View {
     /// pointer has rested on the tab. nil: no number to show.
     var memory: String? = nil
     var tidy: String? = nil
-    var unread: String? = nil
+    var unread: String? = nil // [savannah]
 
     private var on: Bool { shown && rest != nil }
     /// The number takes the line while it is shown, whatever the address
@@ -108,7 +108,7 @@ struct TitleAtRest: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            HStack(spacing: 5) {
+            HStack(spacing: 5) { // [savannah]
                 Text(label)
                     .font(.system(size: size))
                     .lineLimit(1)

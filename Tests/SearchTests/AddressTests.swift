@@ -91,7 +91,7 @@ final class AddressTests: XCTestCase {
         XCTAssertEqual(Address.url(from: "Example.COM/Status")?.absoluteString, "https://Example.COM/Status")
     }
 
-    func testShortHostnamesNeedAValidPort() {
+    func testShortHostnamesNeedAValidPort() { // [savannah]
         XCTAssertEqual(Address.url(from: "lab-02:4141")?.absoluteString, "http://lab-02:4141")
         XCTAssertEqual(Address.url(from: "LAB-02:4141/ui?q=1#top")?.absoluteString, "http://LAB-02:4141/ui?q=1#top")
         XCTAssertEqual(Address.url(from: "https://lab-02:4141")?.absoluteString, "https://lab-02:4141")
@@ -137,7 +137,7 @@ final class FileDestinationTests: XCTestCase {
         super.setUp()
     }
 
-    func testLocalAddressBarDestinations() {
+    func testLocalAddressBarDestinations() { // [savannah]
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
         XCTAssertEqual(browser.destination(for: "lab-02:4141")?.absoluteString, "http://lab-02:4141")

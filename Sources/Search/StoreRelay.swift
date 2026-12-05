@@ -103,7 +103,7 @@ final class StoreRelay: NSObject, WKScriptMessageHandler {
         var id = pageID();
         var installed = !!id && state.installed.indexOf(id) >= 0;
         var busy = !!id && state.busy.indexOf(id) >= 0;
-        label(ours, installed ? 'Added to \(BrowserBrand.name)' : (busy ? 'Adding…' : 'Add to \(BrowserBrand.name)'));
+        label(ours, installed ? 'Added to \(BrowserBrand.name)' : (busy ? 'Adding…' : 'Add to \(BrowserBrand.name)')); // [savannah]
         ours.disabled = installed || busy;
       }
 

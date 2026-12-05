@@ -72,7 +72,7 @@ final class FollowFileTests: XCTestCase {
             "clearKeepsFront",
             // Pinned extensions at the address (#1793).
             "extensionsAtAddress",
-            // The sidebar's own sizes: rows, gaps and icons (savannah).
+            // The sidebar's own sizes: rows, gaps and icons (savannah). [savannah]
             "sidebarSizes",
             // Sidebar sizing switched on or off (experimental).
             "sidebarSizing",

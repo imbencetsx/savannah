@@ -33,7 +33,7 @@ final class TabNavigationTests: XCTestCase {
         }
     }
 
-    func testHTTPFallbackRequiresTheMatchingFailedGET() throws {
+    func testHTTPFallbackRequiresTheMatchingFailedGET() throws { // [savannah]
         let url = try XCTUnwrap(URL(string: "https://example.test:8443/path?q=1"))
         let get = Tab.NavigationAttempt(url: url, isGET: true)
         let form = Tab.NavigationAttempt(url: url, isGET: false)

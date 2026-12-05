@@ -364,9 +364,9 @@ private struct OpenTabs: View {
 
     /// The Home grid's height and a gap, when this side shows it (HomeGrid,
     /// drawn only on the side you're on).
-    private func belowGrid(in width: CGFloat) -> CGFloat {
+    private func belowGrid(in width: CGFloat) -> CGFloat { // [savannah]
         guard browser.activeID == blank.id else { return 0 }
-        let grid = HomeGrid.height(browser, width: width)
+        let grid = HomeGrid.height(browser, width: width) // [savannah]
         return grid > 0 ? grid + 20 : 0
     }
 
@@ -387,7 +387,7 @@ private struct OpenTabs: View {
                 }
                 // As wide as the field, its rows' text under the field's.
                 .padding(.horizontal, 12)
-                .frame(width: width, alignment: .leading)
+                .frame(width: width, alignment: .leading) // [savannah]
                 .frame(maxWidth: .infinity)
                 // Under the field and the Home grid when present (#1381).
                 .offset(y: OasisOmnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width)) // [savannah]

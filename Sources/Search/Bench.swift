@@ -583,7 +583,7 @@ final class Bench {
             // With "hand", as Put to Sleep asks: a pin on screen's space too (#1900).
             browser.sleep(tab, byHand: request["hand"] as? Bool == true) { said in answer(["said": said, "asleep": tab.asleep]) }
 
-        case "unload":
+        case "unload": // [savannah]
             guard Store.testing else { answer(["error": "unload is for test runs"]); return }
             guard let tab = find(request, in: browser) else { answer(missing(request)); return }
             browser.unload(tab) { said in answer(["said": said, "asleep": tab.asleep, "unloaded": tab.manuallyUnloaded]) }
@@ -1072,7 +1072,7 @@ final class Bench {
                     "stilled": tab?.stilled ?? false,
                     "noisy": tab?.noisy ?? false, "sounding": browser.sounding.count])
 
-        case "spoof":
+        case "spoof": // [savannah]
             // Spoof Mode (Spoof.swift): {"site": HOST, "on": BOOL, "subdomains": BOOL}
             // turns it on or off for a website (its tabs reload, as the switch
             // does); {"settings": {...}} merges feature switches and identity.
@@ -1951,7 +1951,7 @@ final class Bench {
             else { answer(["error": "resize needs a width and a height"]); return }
             let steps = max(1, request["steps"] as? Int ?? 12)
             let from = window.frame
-            // Animated, as AppKit animates it: a live resize, start to end,
+            // Animated, as AppKit animates it: a live resize, start to end, [savannah]
             // as a hand dragging the corner has (Glass tuning, GlassTune.swift).
             if request["animate"] as? Bool == true {
                 var frame = from
@@ -1996,7 +1996,7 @@ final class Bench {
             }
             let prefs = browser.prefs
             // The rows on screen, top to bottom.
-            let fit = Int((Double(window.frame.height) - Double(Metrics.strip) - 60) / (Double(prefs.sideRow + prefs.sideRowGap)))
+            let fit = Int((Double(window.frame.height) - Double(Metrics.strip) - 60) / (Double(prefs.sideRow + prefs.sideRowGap))) // [savannah]
             let order = browser.displayedTabs.map(\.id).filter { Bench.hoverRows[$0] != nil }
             let rows = max(1, min(request["rows"] as? Int ?? fit, fit, order.count))
             let interval = request["interval"] as? Double ?? 1.0 / 60
@@ -2040,7 +2040,7 @@ final class Bench {
             guard Store.testing else { answer(["error": "foldframes is for test runs"]); return }
             FoldFrames.run(browser, request, answer)
 
-        case "glasstune":
+        case "glasstune": // [savannah]
             // Glass tuning (GlassTune.swift): the window's glass panes, with
             // each one's backdrop blur and saturation as it is drawn.
             answer(["glass": GlassPanes.report(browser.window),
@@ -4710,7 +4710,7 @@ final class Bench {
                 return
             }
             let items = NSApp.mainMenu?.items.first { $0.submenu?.title == "Window" }?.submenu?.items ?? []
-            guard let item = items.first(where: { $0.title == BrowserBrand.name }), let action = item.action else {
+            guard let item = items.first(where: { $0.title == BrowserBrand.name }), let action = item.action else { // [savannah]
                 answer(["error": "no Search item in the Window menu", "items": items.map(\.title)])
                 return
             }
@@ -6309,7 +6309,7 @@ final class Bench {
             guard let tab = browser.active, !tab.isBlank else { answer(["error": "no page on screen"]); return }
             let deeper = request["security"] as? Bool == true
             // On the ground: off screen there is no glass to stand on.
-            // "hub": the address bar's panel (SiteHub) instead.
+            // "hub": the address bar's panel (SiteHub) instead. [savannah]
             let content: AnyView = request["hub"] as? Bool == true
                 ? AnyView(SiteHub(browser: browser, tab: tab) {}.fixedSize().background(Color(nsColor: .windowBackgroundColor)))
                 : AnyView(SiteCard(browser: browser, tab: tab, deeper: deeper) {}.fixedSize().background(Palette.ground))
@@ -7599,7 +7599,7 @@ final class Bench {
                     // for a call (StageView.calls); whether it is on one; and
                     // whether the keys would go to it.
                     "inWindow": tab.built?.window != nil,
-                    "runsWhenDetached": tab.built.map { $0.configuration.preferences.inactiveSchedulingPolicy == .none } ?? false,
+                    "runsWhenDetached": tab.built.map { $0.configuration.preferences.inactiveSchedulingPolicy == .none } ?? false, // [savannah]
                     "heldForCall": tab.built.map { web in (web.superview as? StageView)?.holdsCall(web) == true } ?? false,
                     "onCall": tab.built.map { StageView.onCall($0) } ?? false,
                     // Whether a covered window hides the page from WebKit

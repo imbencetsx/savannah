@@ -51,13 +51,13 @@ final class TabCaptureTests: XCTestCase {
         XCTAssertEqual(otherWeb.microphoneCaptureState, .active)
     }
 
-    func testClosingLastTabEndsCaptureAndLeavesWindowEmpty() async throws {
+    func testClosingLastTabEndsCaptureAndLeavesWindowEmpty() async throws { // [savannah]
         let tab = try await capture()
         let web = tab.web
         XCTAssertEqual(browser.tabs.count, 1)
         browser.close(tab)
         try await ended(web)
-        XCTAssertTrue(browser.tabs.isEmpty)
+        XCTAssertTrue(browser.tabs.isEmpty) // [savannah]
         XCTAssertNil(browser.active)
     }
 

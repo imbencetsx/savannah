@@ -1,4 +1,4 @@
-import Network
+import Network // [savannah]
 import WebKit
 
 // Two of WebKit's own privacy features that Safari turns on and a
@@ -141,9 +141,9 @@ enum HTTPSFirst {
     }
 
     /// For one top-level navigation, from Browser's policy decision.
-    static func apply(to preferences: WKWebpagePreferences, for url: URL, allowHTTP: Bool = false) {
+    static func apply(to preferences: WKWebpagePreferences, for url: URL, allowHTTP: Bool = false) { // [savannah]
         guard #available(macOS 15.2, *) else { return }
-        preferences.preferredHTTPSNavigationPolicy = on && !allowHTTP && !local(url) ? .automaticFallbackToHTTP : .keepAsRequested
+        preferences.preferredHTTPSNavigationPolicy = on && !allowHTTP && !local(url) ? .automaticFallbackToHTTP : .keepAsRequested // [savannah]
     }
 
     static func insecureFallback(for url: URL?, code: Int, attempt: Tab.NavigationAttempt?) -> URL? {
@@ -161,7 +161,7 @@ enum HTTPSFirst {
         if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".test") || Address.lanName(host) {
             return true
         }
-        // An IP address on this Mac or the local network: no certificate
+        // An IP address on this Mac or the local network: no certificate [savannah]
         // would name it. One out on the internet tries HTTPS first like any
         // site, since a bare one typed in is asked for over http
         // (Address.url), and falls back to it.
@@ -169,7 +169,7 @@ enum HTTPSFirst {
         return !host.contains(".")
     }
 
-    /// An address reachable across the internet: not loopback, private,
+    /// An address reachable across the internet: not loopback, private, [savannah]
     /// link-local, shared (CGNAT) or unspecified. Anything it can't read is
     /// taken as local, as every IP address was before.
     static func publicIP(_ host: String) -> Bool {

@@ -379,7 +379,7 @@ final class HomeTilesTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
-        let instant = Motion.instant
+        let instant = Motion.instant // [savannah]
         defer {
             Motion.instant = instant
             browser.prefs.homeTiles = was

@@ -510,10 +510,10 @@ final class Extensions: NSObject, ObservableObject {
     /// one it may not see: the window's last one it may, as Chrome answers,
     /// rather than none — with none, WebKit dropped the whole window, and
     /// tabs.query({}) came back empty (found by Security).
-    func activeAdapter(of browser: Browser, for context: WKWebExtensionContext,
+    func activeAdapter(of browser: Browser, for context: WKWebExtensionContext, // [savannah]
                        allowingPrivateFallback: Bool = true) -> ExtensionTab? {
         if let peek = shownPeek(of: browser, for: context) { return adapter(for: peek) }
-        guard let tab = browser.active else { return nil }
+        guard let tab = browser.active else { return nil } // [savannah]
         if seen(tab, for: context) {
             return tab.pin != nil && tab.asleep ? nil : adapter(for: tab)
         }
@@ -2084,7 +2084,7 @@ final class Extensions: NSObject, ObservableObject {
     func ask(install name: String, wants: [String], icon: NSImage?, updating: Bool = false, fromApp: String? = nil,
              twin: Installed? = nil) async -> Bool {
         await ask(
-            "Add “\(name)” to \(BrowserBrand.name)?",
+            "Add “\(name)” to \(BrowserBrand.name)?", // [savannah]
             detail: (fromApp.map { "From the Safari extension in “\($0)”.\n\n" } ?? "")
                 + (twin.map { SafariApps.twinLine($0) + "\n\n" } ?? "")
                 + (wants.isEmpty ? "It doesn't ask for anything special." : "It will be able to:\n• " + wants.joined(separator: "\n• ")),
@@ -2104,7 +2104,7 @@ final class Extensions: NSObject, ObservableObject {
         let name = context.webExtension.displayName ?? "An extension"
         return await ask(
             "“\(name)” wants to record your screen or a window.",
-            detail: "macOS will ask what to share. \(BrowserBrand.name) remembers your answer for \(name); Settings › Extensions takes it back.",
+            detail: "macOS will ask what to share. \(BrowserBrand.name) remembers your answer for \(name); Settings › Extensions takes it back.", // [savannah]
             icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Continue", no: "Don't Allow")
     }
 
@@ -2272,7 +2272,7 @@ final class Extensions: NSObject, ObservableObject {
         Extensions.clicked[id] = Date()
         Extensions.pressed[id] = Date()
         let activeBrowser = targetBrowser ?? browser
-        let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context, allowingPrivateFallback: false) }
+        let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context, allowingPrivateFallback: false) } // [savannah]
         // "Runs on" a click: this tab's site, before the extension hears of it.
         if let page = tab?.tab { grantClick(context, on: page) }
         if let tab { context.userGesturePerformed(in: tab) }
@@ -2285,7 +2285,7 @@ final class Extensions: NSObject, ObservableObject {
         // A popup is opened here, straight away. Left to WebKit, it builds
         // a popup of its own first, and closing that one in favour of
         // Search's lost the new popup's first messages to its worker.
-        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context, active: tab) {
+        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context, active: tab) { // [savannah]
             ExtensionPopup.shared.show(url, for: context, from: anchor(for: id, in: activeBrowser), in: activeBrowser)
             return
         }
@@ -2337,12 +2337,13 @@ final class Extensions: NSObject, ObservableObject {
     /// The page the button's popup is now: one the extension set for this
     /// tab or for all of them, else its manifest's.
     private func popupURL(for context: WKWebExtensionContext, in targetBrowser: Browser? = nil) -> URL? {
-        let active = (targetBrowser ?? browser).flatMap { activeAdapter(of: $0, for: context) }
+        let active = (targetBrowser ?? browser).flatMap { activeAdapter(of: $0, for: context) } // [savannah]
         return popupURL(for: context, active: active)
     }
 
     private func popupURL(for context: WKWebExtensionContext, active: ExtensionTab?) -> URL? {
         let set = ExtensionShims.popups[context.uniqueIdentifier] ?? [:]
+        // [savannah] Search's line taken out here
         let path = active?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
         guard let path else { return Extensions.popupURL(for: context) }
         guard !path.isEmpty else { return nil }
@@ -2745,7 +2746,7 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
     func close(for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
         guard let tab else { return }
-        browser?.close(tab, wakingPins: false)
+        browser?.close(tab, wakingPins: false) // [savannah]
     }
 
     func takeSnapshot(using configuration: WKSnapshotConfiguration, for context: WKWebExtensionContext) async throws -> NSImage? {
@@ -3043,7 +3044,7 @@ private struct ExtensionButtons: View {
     }
 }
 
-/// An extension's icon with its badge, for the address bar's panel (SiteHub).
+/// An extension's icon with its badge, for the address bar's panel (SiteHub). [savannah]
 @available(macOS 15.4, *)
 struct ExtensionTileIcon: View {
     let button: Extensions.Button

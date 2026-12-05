@@ -115,12 +115,12 @@ final class OmniboxTransitionTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(450))
             let pageField = try fieldFrame()
             let offset = (side == .left ? prefs.columnWidth : -prefs.columnWidth) / 2
-            XCTAssertEqual(pageField.midX, content.bounds.midX + offset + lean, accuracy: 2)
+            XCTAssertEqual(pageField.midX, content.bounds.midX + offset + lean, accuracy: 2) // [savannah]
 
             prefs.fieldOnWindow = true
             try await Task.sleep(for: .milliseconds(450))
             let windowField = try fieldFrame()
-            XCTAssertEqual(windowField.midX, content.bounds.midX + lean, accuracy: 2)
+            XCTAssertEqual(windowField.midX, content.bounds.midX + lean, accuracy: 2) // [savannah]
             XCTAssertEqual(windowField.midY, pageField.midY, accuracy: 2)
         }
 
@@ -143,7 +143,7 @@ final class OmniboxTransitionTests: XCTestCase {
         let left = page.web.convert(page.web.bounds, to: content)
         let right = try fieldFrame()
         XCTAssertGreaterThan(right.midX, content.bounds.midX + 30)
-        XCTAssertEqual(right.midX, (left.maxX + content.bounds.maxX - prefs.columnWidth) / 2 + lean, accuracy: 8)
+        XCTAssertEqual(right.midX, (left.maxX + content.bounds.maxX - prefs.columnWidth) / 2 + lean, accuracy: 8) // [savannah]
     }
 
     private func addressField(in view: NSView) -> AddressField.Field? {

@@ -1,0 +1,64 @@
+# [savannah]
+
+[savannah] is the oasis fork of [Search](https://github.com/driceroland/Search),
+the small, fast, quiet Mac browser by [Office Commun](https://officecommun.com).
+Search is the core browser; savannah is a set of patches on top of it,
+kept apart so each new Search merges in cleanly (see [PATCHES.md](PATCHES.md)).
+
+## Building
+
+`./build.sh debug` builds it. The build stays at `build/Search.app` for the
+tools and tests; the app people use is `[savannah].app`, the same bundle under
+savannah's name (copy it to Applications as `[savannah].app`). It shares the
+bundle identifier, and so the browser data, of a local Search build.
+`./build.sh release dmg` makes `build/Savannah-<version>-<arch>.dmg`.
+
+## What savannah adds
+
+### Spoof Mode
+
+Spoof Mode applies **per website**, as in oasis and Prism. Turn it on for the
+site you're on with **View › Spoof Mode for This Site** (`⌥⌘S`), the switch
+in the site card (click the tab you're on), or the theater masks beside
+reload at the top of the tabs (right-click them for settings). The page
+reloads in the new mode. **Settings › Spoof Mode** lists the websites (each
+optionally with its subdomains), every feature switch, and the identity.
+Feature changes apply to open pages at once, frames included, without a reload.
+
+| Feature | What websites see |
+| --- | --- |
+| Focus & document visibility | The page is always visible and focused; blur/focus, visibility and the pointer leaving the page are hidden. |
+| Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden; when the share ends it goes back to the window's size. Real fullscreen requests still work. |
+| Selective keyboard listener filtering | Characters typed into text boxes reach the page; shortcuts and other keys don't. |
+| Clipboard event protection | Copy, cut and paste events are hidden from page scripts. |
+| Force enable right-click menu | Pages cannot block the context menu. |
+| Text selection protection | Selection works everywhere; selection APIs report an empty selection. |
+| Screenshare surface spoofing | `getDisplayMedia` on an HTTPS page shares **this tab** or an **entire screen**, reported as a Full screen or a Single tab. |
+| Screenshare cursor containment | When the pointer leaves a shared tab, the stream shows it parked ~1 cm inside that edge. |
+| DRM capability spoofing | EME reports the chosen browser's key systems; ones WebKit really plays (FairPlay) still work. |
+| OS & platform / Browser identity | Windows 11, Linux or macOS; Chrome, Edge, Firefox or Safari: User-Agent header, navigator fields, `userAgentData` and `window.chrome` agree. |
+
+How it is built, in `Sources/Search/Savannah/`: `Spoof.swift` (the websites, the
+per-navigation User-Agent, each tab's frames), `SpoofMode.swift` (the page
+script), `SpoofSharing.swift` (sharing), `SpoofSettingsPage.swift`. The page
+script is part of each navigation's script list (`Tab.arm`), so Search's
+re-arming on every navigation never drops it. `python3 Tests/savannah/spoof_mode.py`
+checks it end to end in a hidden probe, cross-origin frame included.
+
+Search runs on WebKit, not Chromium: Client Hints headers are not sent, and
+the fullscreen lock scales the page with WebKit's page zoom, so its real CSS
+layout can be a pixel off the display's size (what scripts read is exact).
+`python3 Tests/savannah/spoof_lock_share.py` checks the lock and a real tab share on an
+HTTPS page. Spoof Mode is best effort.
+
+### Type Clipboard
+
+**Edit › Type Clipboard** (`⌃⌘V`) types the clipboard into the focused field one
+character at a time, on a website Spoof Mode is on for. Any key or click stops
+it; the speed is in Settings › Spoof Mode.
+
+### New tab
+
+`⌘T` raises oasis's glass search overlay over the page; the tab is made only
+when you press Return or pick a suggestion. Settings › Spaces & Pins › Opening and starting can turn
+the floating field off.

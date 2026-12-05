@@ -1,5 +1,5 @@
 import AppKit
-import UniformTypeIdentifiers
+import UniformTypeIdentifiers // [savannah]
 
 // Links from elsewhere. A click in Mail, in Slack, in a PDF — macOS hands the
 // address to whichever app owns http, and this is how that app takes it.
@@ -51,7 +51,7 @@ final class Links: NSObject, NSApplicationDelegate {
         askingToQuit = true
         defer { askingToQuit = false }
         let alert = NSAlert()
-        alert.messageText = "Quit \(BrowserBrand.name)?"
+        alert.messageText = "Quit \(BrowserBrand.name)?" // [savannah]
         if activeDownloads == 1 {
             alert.informativeText = "A download is still in progress. Quitting now will stop it."
         } else if activeDownloads > 1 {
@@ -685,7 +685,7 @@ final class Links: NSObject, NSApplicationDelegate {
         text.scheme = "mailto"
         text.path = "hello@searchbrowser.app"
         text.queryItems = [
-            URLQueryItem(name: "subject", value: "\(BrowserBrand.name) feedback — \(Updater.version) (\(Updater.build))"),
+            URLQueryItem(name: "subject", value: "\(BrowserBrand.name) feedback — \(Updater.version) (\(Updater.build))"), // [savannah]
             URLQueryItem(name: "body", value: "\n\n—\n\(BrowserBrand.name) \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"),
         ]
         guard let url = text.url else { return }
@@ -710,20 +710,20 @@ final class Links: NSObject, NSApplicationDelegate {
 
     private static let probe = URL(string: "https://example.com")!
 
-    /// True when this app is where links from other apps go. Any copy of
+    /// True when this app is where links from other apps go. Any copy of [savannah]
     /// it counts: macOS names the default by its identifier, and with a
     /// build lying elsewhere on the disk it may answer with that copy.
     static var isDefault: Bool {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return false }
-        return DefaultApp.isOurs(handler)
+        return DefaultApp.isOurs(handler) // [savannah]
     }
 
-    /// Asks macOS to send http and https here, and web pages opened from
+    /// Asks macOS to send http and https here, and web pages opened from [savannah]
     /// Finder. The system puts up its own confirmation; the answer arrives
     /// through `done`, on the main thread.
     static func becomeDefault(_ done: @escaping (Bool) -> Void) {
         let app = Bundle.main.bundleURL
-        DefaultApp.claim()
+        DefaultApp.claim() // [savannah]
         let group = DispatchGroup()
         var worked = true
         for scheme in ["http", "https"] {
@@ -733,7 +733,7 @@ final class Links: NSObject, NSApplicationDelegate {
                 group.leave()
             }
         }
-        // As Safari and Chrome take them when made the default: a page
+        // As Safari and Chrome take them when made the default: a page [savannah]
         // double-clicked in Finder opens here too. Not asked about, and not
         // part of the answer.
         for type in [UTType.html, UTType(importedAs: "public.xhtml")] {
@@ -744,7 +744,7 @@ final class Links: NSObject, NSApplicationDelegate {
     }
 }
 
-/// This copy of the app as the Mac's default for something.
+/// This copy of the app as the Mac's default for something. [savannah]
 enum DefaultApp {
     /// An app that is this one: this copy, or another with its identifier.
     static func isOurs(_ app: URL) -> Bool {

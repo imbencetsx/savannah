@@ -23,7 +23,7 @@ final class ExtensionPinnedTabTests: XCTestCase {
         return (folder, WKWebExtensionContext(for: try await WKWebExtension(resourceBaseURL: folder)))
     }
 
-    func testActionTargetExcludesTheBackgroundFallback() async throws {
+    func testActionTargetExcludesTheBackgroundFallback() async throws { // [savannah]
         _ = NSApplication.shared
         let (folder, context) = try await context()
         defer { try? FileManager.default.removeItem(at: folder) }

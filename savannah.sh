@@ -13,9 +13,9 @@
 #                             main on a branch of its own, merge-search-<version>,
 #                             and list what conflicts, with PATCHES.md's rule
 #
-# Search's files are everything outside what savannah adds: Savannah/ and savannah/
-# folders, PATCHES.md, CHANGELOG-savannah.md, AGENTS.md, CLAUDE.md, this
-# script, and the icon.
+# Search's files are everything outside what savannah adds: the Savannah/
+# and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
+# AGENTS.md, CLAUDE.md, this script, and the icon.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -25,7 +25,7 @@ UPSTREAM_BRANCH="$UPSTREAM_REMOTE/main"
 # Savannah's own files: never counted as changes to Search.
 OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
-  ':!PATCHES.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
+  ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns'
 )
 

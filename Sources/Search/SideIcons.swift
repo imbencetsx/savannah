@@ -90,7 +90,7 @@ enum IconTiles {
 /// One tab as a tile of the column of icons.
 struct IconTile: View {
     @Environment(\.greys) private var greys
-    @Environment(\.liquidTabs) private var liquid
+    @Environment(\.liquidTabs) private var liquid // [savannah]
     @Environment(\.inSpaceMap) private var inMap
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
@@ -157,7 +157,7 @@ struct IconTile: View {
                 // The strip shows what the rows with titles would, letters
                 // or icons; icons only has always shown icons.
                 Mark(icon: prefs.narrowStrip && prefs.glyph == .letters ? nil : tab.icon, letter: tab.monogram, size: 16, dim: tab.looksAsleep,
-                     backdrop: tab.pin != nil, desaturated: tab.manuallyUnloaded)
+                     backdrop: tab.pin != nil, desaturated: tab.manuallyUnloaded) // [savannah]
                     .opacity(live || hovering ? 1 : 0.85)
             }
         }
@@ -294,11 +294,11 @@ struct IconTile: View {
     @ViewBuilder
     private var ground: some View {
         if live {
-            // With the Liquid Glass tab on, the glass the rows have, gliding
+            // With the Liquid Glass tab on, the glass the rows have, gliding [savannah]
             // from tile to tile, is its ground (LiquidTab.swift); in the map
             // of the spaces beside the column, where no glass is laid, the grey.
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(liquid && !inMap ? Color.clear : greys.pinLive)
+                .fill(liquid && !inMap ? Color.clear : greys.pinLive) // [savannah]
                 .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil))
         } else if browser.selectedTabIDs.contains(tab.id) {
             RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.wash)
@@ -308,11 +308,11 @@ struct IconTile: View {
     }
 }
 
-/// A button that mutes or unmutes the tab. Essentials place a high-contrast
+/// A button that mutes or unmutes the tab. Essentials place a high-contrast [savannah]
 /// badge over the favicon. Other tiles place it on the tile's corner.
 struct CornerSpeaker: View {
     @ObservedObject var tab: Tab
-    var iconBadgeSize: CGFloat? = nil
+    var iconBadgeSize: CGFloat? = nil // [savannah]
 
     private var size: CGFloat { iconBadgeSize ?? 13 }
     private var actionTitle: String { tab.muted ? "Unmute Tab" : "Mute Tab" }
@@ -324,7 +324,7 @@ struct CornerSpeaker: View {
     var body: some View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5))
+                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5)) // [savannah]
                 .foregroundStyle(iconBadgeSize == nil ? Palette.muted : Color.white)
                 .frame(width: size, height: size)
                 .background(iconBadgeSize == nil ? Palette.ground : Color(white: 0.24), in: Circle())
@@ -332,7 +332,7 @@ struct CornerSpeaker: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(actionTitle)
+        .accessibilityLabel(actionTitle) // [savannah]
         .help(actionTitle)
         .offset(x: iconBadgeSize == nil ? 3 : 0, y: iconBadgeSize == nil ? 3 : 0)
     }

@@ -220,7 +220,7 @@ private struct SplitTabHalf: View {
         return titleRoom - AtRestLine.besideName(said, size: 12) >= Metrics.tabTitleRoom ? said : nil
     }
     private var atRest: Bool { rest != nil }
-    /// The badge beside the title, as the badge counts it.
+    /// The badge beside the title, as the badge counts it. [savannah]
     private var unread: String? { tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil }
     /// The row is one element, so the badge inside it goes unread by
     /// VoiceOver: its count is said here, with the focused page.
@@ -283,7 +283,7 @@ private struct SplitTabHalf: View {
         handled
             .accessibilityElement(children: editing ? .contain : .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue(accessibilityValue)
+            .accessibilityValue(accessibilityValue) // [savannah]
             .accessibilityHint(interactive ? "Click to focus this page; right-click for tab actions" : "")
             .accessibilityAction(named: "Focus page") { browser.focusPane(tab) }
             .accessibilityAction(named: "Close tab") { if interactive { browser.close(tab) } }
@@ -366,7 +366,7 @@ private struct SplitTabHalf: View {
         } else {
             HStack(spacing: stacked ? 8 : 5) {
                 if prefs.glyph == .icons || !tab.isBlank || narrow {
-                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram,
+                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, // [savannah]
                          size: stacked ? 15 : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded)
                         .frame(width: stacked ? 15 : 13, height: stacked ? 15 : 13)
                 }
@@ -390,7 +390,7 @@ private struct SplitTabHalf: View {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
                                 colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : Palette.muted,
-                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory,
+                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory, // [savannah]
                                 unread: unread)
                 }
             }

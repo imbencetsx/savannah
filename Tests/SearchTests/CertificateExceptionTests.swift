@@ -26,7 +26,7 @@ final class CertificateExceptionTests: XCTestCase {
         XCTAssertFalse(SecTrustEvaluateWithError(a, nil), "a bad certificate: the question is asked")
 
         // Continue Anyway on A.
-        Dialogs.excused.insert(try XCTUnwrap(Dialogs.excuse("bad.test", a)))
+        Dialogs.excused.insert(try XCTUnwrap(Dialogs.excuse("bad.test", a))) // [savannah]
         XCTAssertTrue(Dialogs.excused.contains(try XCTUnwrap(Dialogs.excuse("bad.test", trust(Self.a)))), "A again: not asked again this launch")
         XCTAssertFalse(Dialogs.excused.contains(try XCTUnwrap(Dialogs.excuse("bad.test", b))), "another bad certificate on the same name: asked again")
         XCTAssertFalse(Dialogs.excused.contains(try XCTUnwrap(Dialogs.excuse("other.test", a))), "A on another name: asked again")

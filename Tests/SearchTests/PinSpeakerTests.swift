@@ -3,7 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Search
 
-/// A pinned square whose page plays sound, or was muted, wears a speaker by
+/// A pinned square whose page plays sound, or was muted, wears a speaker by [savannah]
 /// its favicon in the sidebar and at the tile corner across the top.
 /// Drawn in borderless windows that are
 /// never ordered in, never activated. SEARCH_RENDER_DIR, when set, keeps

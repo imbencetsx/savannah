@@ -20,7 +20,7 @@ struct HomeGrid: View {
     static func height(_ browser: Browser, width: CGFloat = OasisOmnibox.maximumWidth) -> CGFloat { // [savannah]
         // Settings › Site tiles on a new tab: the same folder, drawn as
         // tiles with icons that can be changed there (HomeTiles.swift).
-        if browser.prefs.homeTiles { return HomeTiles.height(browser, width: width) }
+        if browser.prefs.homeTiles { return HomeTiles.height(browser, width: width) } // [savannah]
         guard browser.prefs.homeGrid, browser.active?.isBlank == true, browser.typing.typed.isEmpty else { return 0 }
         let count = browser.bookmarks.homeSites.count
         guard count > 0 else { return 0 }
@@ -34,7 +34,7 @@ struct HomeGrid: View {
             HomeTiles(browser: browser)
         } else if prefs.homeGrid, browser.active?.isBlank == true, typing.typed.isEmpty,
            case let sites = browser.bookmarks.homeSites, !sites.isEmpty {
-            // As wide as the field, just below it.
+            // As wide as the field, just below it. [savannah]
             GeometryReader { page in
                 let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {

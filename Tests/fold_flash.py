@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """⌘S without a flash of empty page, in a hidden probe.
 
-Build first (`./build.sh`), then `python3 Tests/fold_flash.py`. A hidden probe
+Build first (`./build.sh`), then `python3 Tests/fold_flash.py`. A hidden probe [savannah]
 records the column and WebKit viewport on the same display frames. Opening
 and closing the sidebar both change the viewport across the slide.
 """
@@ -16,8 +16,9 @@ sv.use("fold-flash")
 t = sv.T()
 
 
+# [savannah] Search's line taken out here
 def check(label):
-    for slides in (False, True):
+    for slides in (False, True):  # [savannah]
         run = sv.cmd({"do": "foldframes", "times": 2, "track": True, "slides": slides})
         style = "slide" if slides else "spring"
         for press in run["presses"]:

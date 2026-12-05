@@ -1,5 +1,5 @@
 import AppKit
-import SwiftUI
+import SwiftUI // [savannah]
 
 // File › Share…, the site card and a tab's right-click menu: send a page's
 // address wherever the Mac would — AirDrop, Mail, Messages, Notes, anything
@@ -53,7 +53,7 @@ extension Browser {
     }
 }
 
-struct CopiedAddressToast: View {
+struct CopiedAddressToast: View { // [savannah]
     let address: URL
     let text: String
 

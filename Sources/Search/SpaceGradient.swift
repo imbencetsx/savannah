@@ -653,7 +653,7 @@ struct SpaceLookPicker: View {
             shape.fill(browser.glassy || browser.asCards ? Palette.frame : Palette.ground)
             if !none {
                 if browser.glassy {
-                    PickerGlassTint(look: space.look, clear: browser.prefs.glassClear, style: browser.prefs.glassStyle)
+                    PickerGlassTint(look: space.look, clear: browser.prefs.glassClear, style: browser.prefs.glassStyle) // [savannah]
                         .clipShape(shape)
                 } else {
                     SpaceWash(look: space.look)
@@ -821,11 +821,11 @@ struct SpaceLookPicker: View {
 }
 
 /// The glass's tint as GlassGround lays it, for the picker's preview: the
-/// colour or gradient at the selected strength and glass style.
+/// colour or gradient at the selected strength and glass style. [savannah]
 private struct PickerGlassTint: View {
     let look: SpaceLook?
     let clear: Double
-    let style: GlassStyle
+    let style: GlassStyle // [savannah]
     @Environment(\.washStrength) private var strength
     @Environment(\.colorScheme) private var scheme
 
@@ -842,7 +842,7 @@ private struct PickerGlassTint: View {
                 Color.clear
             }
         }
-        .opacity(GlassGround.tintOpacity(clear: clear, style: style))
+        .opacity(GlassGround.tintOpacity(clear: clear, style: style)) // [savannah]
     }
 }
 

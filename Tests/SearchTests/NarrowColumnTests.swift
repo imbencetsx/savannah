@@ -55,17 +55,17 @@ final class NarrowColumnTests: XCTestCase {
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
         let previous = (prefs.sidebar, prefs.usesSpaces, prefs.spaceButtons, prefs.foldButton, prefs.sideWidth, prefs.sideHides,
-                        prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine)
+                        prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) // [savannah]
         restorePreferences = {
             (prefs.sidebar, prefs.usesSpaces, prefs.spaceButtons, prefs.foldButton, prefs.sideWidth, prefs.sideHides,
-             prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) = previous
+             prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) = previous // [savannah]
         }
         // Titles all the way down to the least width, as before narrowing
         // to icons was built in (27 Nov 2026): the insets there still count
         // for a column held under the line while the edge is dragged.
         prefs.narrowsToIcons = false
         prefs.sidebar = true
-        prefs.addressLine = false
+        prefs.addressLine = false // [savannah]
         // On the left, where the lights are: a test before this one may have
         // left the column on the right, and its edge's line then drawn at x 0.
         prefs.sidePosition = .left
@@ -119,10 +119,10 @@ final class NarrowColumnTests: XCTestCase {
                     let name = "\(folder)/b\(buttons ? 1 : 0)f\(fold ? 1 : 0)-\(Int(width))\(letGo ? "-letgo" : "").png"
                     try shot.rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: name))
                 }
-                let row = try XCTUnwrap(shot.span(Metrics.strip + prefs.sideRow / 2 + (below ? SideBar.helmRow : 0)), "\(label): the tab's row is drawn")
+                let row = try XCTUnwrap(shot.span(Metrics.strip + prefs.sideRow / 2 + (below ? SideBar.helmRow : 0)), "\(label): the tab's row is drawn") // [savannah]
                 let lead = row.lowerBound, trail = width - row.upperBound
                 print(String(format: "%@: row lead %.1f trail %.1f, first door %.1f (zoom ends %.1f), foot %.1f–%.1f",
-                             label, lead, trail, shot.span(Metrics.strip / 2)?.lowerBound ?? -1, zoom,
+                             label, lead, trail, shot.span(Metrics.strip / 2)?.lowerBound ?? -1, zoom, // [savannah]
                              shot.span(Self.height - 23)?.lowerBound ?? -1, shot.span(Self.height - 23)?.upperBound ?? -1))
                 if let usual {
                     XCTAssertEqual(lead, usual.lead, accuracy: 1, "\(label): the row keeps its left inset")
@@ -139,13 +139,13 @@ final class NarrowColumnTests: XCTestCase {
                     let helm = try XCTUnwrap(shot.span(Metrics.strip + 13), "\(label): back, forward and reload have their row")
                     XCTAssertGreaterThanOrEqual(helm.lowerBound, 10, "\(label): back starts at the rows' inset")
                     XCTAssertLessThanOrEqual(helm.upperBound, width - 6, "\(label): reload ends inside the column")
-                    if let door = shot.span(Metrics.strip / 2) {
+                    if let door = shot.span(Metrics.strip / 2) { // [savannah]
                         XCTAssertTrue(fold, "\(label): only the fold door stays beside the lights")
                         XCTAssertGreaterThanOrEqual(door.lowerBound, zoom + 4, "\(label): the fold door is clear of the zoom button")
                         XCTAssertLessThanOrEqual(door.upperBound, width - 6, "\(label): and inside the column")
                     }
                 } else {
-                    let door = try XCTUnwrap(shot.span(Metrics.strip / 2), "\(label): the lights' row has its doors")
+                    let door = try XCTUnwrap(shot.span(Metrics.strip / 2), "\(label): the lights' row has its doors") // [savannah]
                     XCTAssertGreaterThanOrEqual(door.lowerBound, zoom + 4, "\(label): the first door is clear of the zoom button")
                     XCTAssertLessThanOrEqual(door.upperBound, width - 6, "\(label): and the last inside the column")
                 }
@@ -217,14 +217,14 @@ final class NarrowColumnTests: XCTestCase {
         activationPolicy = NSApp.activationPolicy()
         NSApp.setActivationPolicy(.prohibited)
         let prefs = Shared.prefs
-        let previous = (prefs.sidebar, prefs.usesSpaces, prefs.sideWidth, prefs.sideHides, prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine)
+        let previous = (prefs.sidebar, prefs.usesSpaces, prefs.sideWidth, prefs.sideHides, prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) // [savannah]
         restorePreferences = {
-            (prefs.sidebar, prefs.usesSpaces, prefs.sideWidth, prefs.sideHides, prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) = previous
+            (prefs.sidebar, prefs.usesSpaces, prefs.sideWidth, prefs.sideHides, prefs.sidePosition, prefs.narrowsToIcons, prefs.addressLine) = previous // [savannah]
         }
         // Titles under the line too, as before narrowing to icons was built in.
         prefs.narrowsToIcons = false
         prefs.sidebar = true
-        prefs.addressLine = false
+        prefs.addressLine = false // [savannah]
         prefs.sidePosition = .left
         prefs.sideHides = false
         prefs.usesSpaces = false
@@ -245,7 +245,7 @@ final class NarrowColumnTests: XCTestCase {
         window.orderFrontRegardless()
         windows.append(window)
 
-        let font = NSFont.systemFont(ofSize: prefs.sideTitle)
+        let font = NSFont.systemFont(ofSize: prefs.sideTitle) // [savannah]
         let truncationSlack = ("w" as NSString).size(withAttributes: [.font: font]).width + 3
         let widths = Array(stride(from: Metrics.side, to: Metrics.sideMin, by: -12)) + [Metrics.sideMin]
         for width in widths {
@@ -256,11 +256,11 @@ final class NarrowColumnTests: XCTestCase {
             // Back, forward and reload gone down under the lights, the row
             // with them.
             let down = SideBar.helmBelow(width, lightsAway: false, prefs: prefs) ? SideBar.helmRow : 0
-            let pill = try XCTUnwrap(shot.span(Metrics.strip + prefs.sideRow / 2 + down), "width \(Int(width)): the tab's row is drawn")
+            let pill = try XCTUnwrap(shot.span(Metrics.strip + prefs.sideRow / 2 + down), "width \(Int(width)): the tab's row is drawn") // [savannah]
             // The title's ink: what is far darker than the row's grey.
-            let ground = shot.colour(Int((pill.lowerBound + 3) * shot.scale), Metrics.strip + prefs.sideRow / 2 + down)
+            let ground = shot.colour(Int((pill.lowerBound + 3) * shot.scale), Metrics.strip + prefs.sideRow / 2 + down) // [savannah]
             var last = -1
-            for y in stride(from: Metrics.strip + 6 + down, through: Metrics.strip + prefs.sideRow - 6 + down, by: 0.5) {
+            for y in stride(from: Metrics.strip + 6 + down, through: Metrics.strip + prefs.sideRow - 6 + down, by: 0.5) { // [savannah]
                 for x in Int((pill.lowerBound + 30) * shot.scale)..<Int((pill.upperBound - 1) * shot.scale) {
                     let c = shot.colour(x, CGFloat(y))
                     if abs(c.redComponent - ground.redComponent) + abs(c.greenComponent - ground.greenComponent)
@@ -270,7 +270,7 @@ final class NarrowColumnTests: XCTestCase {
             XCTAssertGreaterThan(last, 0, "width \(Int(width)): the title is drawn")
             let trail = pill.upperBound - CGFloat(last + 1) / shot.scale
             print(String(format: "width %.0f: title ends %.1f from the row's end", width, trail))
-            // Tail truncation can leave up to one letter's width plus the
+            // Tail truncation can leave up to one letter's width plus the [savannah]
             // blank edge of the ellipsis, measured here to the visible ink
             // (upstream's 15, 17 under 176, is inside this).
             XCTAssertLessThanOrEqual(trail, 10 + truncationSlack, "width \(Int(width)): the title runs as near the right as the icon the left")

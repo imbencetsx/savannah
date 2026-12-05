@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import Search
 
-/// Closing the last regular tab selects a pin by default, or clears the
+/// Closing the last regular tab selects a pin by default, or clears the [savannah]
 /// window. An earlier choice to leave a new tab beside pins still applies.
 @MainActor
 final class LastTabNewTabTests: XCTestCase {
@@ -11,12 +11,12 @@ final class LastTabNewTabTests: XCTestCase {
         super.setUp()
     }
 
-    func testOffAsItComes() {
+    func testOffAsItComes() { // [savannah]
         let store = Store.settings
         let saved = store.object(forKey: "tabs.newAfterLast")
         defer { if let saved { store.set(saved, forKey: "tabs.newAfterLast") } else { store.removeObject(forKey: "tabs.newAfterLast") } }
         store.removeObject(forKey: "tabs.newAfterLast")
-        XCTAssertFalse(Preferences().newTabAfterLast)
+        XCTAssertFalse(Preferences().newTabAfterLast) // [savannah]
         store.set(true, forKey: "tabs.newAfterLast")
         XCTAssertTrue(Preferences().newTabAfterLast, "turned on, it stays on")
     }
@@ -78,9 +78,9 @@ final class LastTabNewTabTests: XCTestCase {
         }
     }
 
-    func testLastViewedPinIsPicked() throws {
+    func testLastViewedPinIsPicked() throws { // [savannah]
         try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
-            let pin = pins[0]
+            let pin = pins[0] // [savannah]
             pin.touch(at: Date().addingTimeInterval(-1))
             pins[1].touch(at: Date().addingTimeInterval(-2))
             browser.closeTab(tab)
@@ -98,7 +98,7 @@ final class LastTabNewTabTests: XCTestCase {
             let fresh = try XCTUnwrap(browser.active)
             XCTAssertTrue(fresh.isBlank)
             browser.closeTab(tab)
-            browser.select(fresh)
+            browser.select(fresh) // [savannah]
             browser.closeTab(fresh)
             XCTAssertNotNil(browser.active?.pin, "a pin, woken")
             XCTAssertFalse(browser.tabs.contains { $0.pin == nil }, "no new tab")
@@ -204,7 +204,7 @@ final class LastTabNewTabTests: XCTestCase {
     }
 
     private func withPinsAndOneTab(newTabAfterLast: Bool, _ body: (Browser, [Tab], Tab) throws -> Void) throws {
-        try withTabs(pins: 2, newTabAfterLast: newTabAfterLast, body)
+        try withTabs(pins: 2, newTabAfterLast: newTabAfterLast, body) // [savannah]
     }
 
     private func withTabs(pins count: Int, newTabAfterLast: Bool, _ body: (Browser, [Tab], Tab) throws -> Void) throws {
@@ -214,18 +214,19 @@ final class LastTabNewTabTests: XCTestCase {
         let prefs = browser.prefs
         let store = Store.settings
         let saved = store.object(forKey: "tabs.newAfterLast")
-        let previousPreference = prefs.newTabAfterLast
+        let previousPreference = prefs.newTabAfterLast // [savannah]
         let previousPins = Pins.defs(browser.spaceID)
         let previousRow = browser.readRow(browser.spaceID)
         defer {
+            // [savannah] Search's line taken out here
             browser.closeAll()
-            Pins.set(browser.spaceID, previousPins, from: browser)
+            Pins.set(browser.spaceID, previousPins, from: browser) // [savannah]
             browser.writeRow(browser.spaceID, previousRow, now: true)
             prefs.newTabAfterLast = previousPreference
             store.set(saved, forKey: "tabs.newAfterLast")
         }
         prefs.newTabAfterLast = newTabAfterLast
-        for tab in browser.tabs { tab.close() }
+        for tab in browser.tabs { tab.close() } // [savannah]
         let pins = try (0..<count).map { index in
             let address = try XCTUnwrap(URL(string: "about:blank#pin-\(index)"))
             let tab = Tab()
@@ -234,7 +235,7 @@ final class LastTabNewTabTests: XCTestCase {
             tab.home = address
             return tab
         }
-        let loose = Tab()
+        let loose = Tab() // [savannah]
         loose.restore(url: try XCTUnwrap(URL(string: "about:blank#tab")), title: "Tab")
         browser.showRow(pins + [loose], active: loose.id)
         try body(browser, pins, loose)

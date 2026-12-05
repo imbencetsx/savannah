@@ -5,7 +5,7 @@ import SwiftUI
 // site, Open in Search and nothing else — to read and close, or to keep.
 // Arc calls it Little Arc; the idea came to Search as #227.
 //
-// Off unless turned on, in Settings › General: until then a link from Mail
+// Off unless turned on, in Settings › General: until then a link from Mail [savannah]
 // opens as a tab in the browser's window last used, in the space it shows
 // (see Preferences.settleLittleLinks).
 //
@@ -694,7 +694,7 @@ struct LittleView: View {
                     if let keep, let spaces, keepIn != nil {
                         OpenInPill(keep: keep, home: home(), spaces: spaces)
                     } else if let keep {
-                        Pill("Open in \(BrowserBrand.name)", action: keep)
+                        Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
                             .help("Open in \(BrowserBrand.name)   ⌘O")
                     } else {
                         Spacer().frame(width: 64)
@@ -785,9 +785,9 @@ struct OpenInPill: View {
     /// menu with one space, or spaces off: Open in Search.
     @MainActor static func choices(home: UUID?) -> (label: String, others: [LinkChooser.Row]) {
         let all = Shared.prefs.usesSpaces ? LinkChooserPanel.allRows : []
-        guard all.count > 1 else { return ("Open in \(BrowserBrand.name)", []) }
+        guard all.count > 1 else { return ("Open in \(BrowserBrand.name)", []) } // [savannah]
         let here = all.first { $0.space == home }
-        return ("Open in \(here?.name ?? BrowserBrand.name)", all.filter { $0.space != here?.space })
+        return ("Open in \(here?.name ?? BrowserBrand.name)", all.filter { $0.space != here?.space }) // [savannah]
     }
 
     static let font = Font.system(size: 11.5)
@@ -841,7 +841,7 @@ struct OpenInPill: View {
             .animation(Motion.quick, value: hovering)
             .animation(Motion.quick, value: spaces.open)
         } else {
-            Pill("Open in \(BrowserBrand.name)", action: keep)
+            Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
                 .help("Open in \(BrowserBrand.name)   ⌘O")
         }
     }

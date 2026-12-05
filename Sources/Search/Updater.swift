@@ -54,7 +54,7 @@ final class Updater: ObservableObject {
         Store.testing && ProcessInfo.processInfo.environment["SEARCH_FEED"] != nil
     }
 
-    static var enabled: Bool {
+    static var enabled: Bool { // [savannah]
         overridden || (Bundle.main.infoDictionary?["SearchAllowsUpstreamUpdates"] as? Bool) != false
     }
 
@@ -136,7 +136,7 @@ final class Updater: ObservableObject {
     /// At launch, then every hour, quietly. A test run, pointed at its own feed,
     /// checks every time.
     func checkIfDue(then say: @escaping (String) -> Void) {
-        guard Updater.enabled else { return }
+        guard Updater.enabled else { return } // [savannah]
         self.say = say
         Swap.sweep()
         // And again every hour for as long as the app is up — a browser that
@@ -163,7 +163,7 @@ final class Updater: ObservableObject {
     /// Search › Check for Updates…: the result is said in the line at the
     /// foot of the window, and an available update is offered in the menu.
     func checkByHand() {
-        guard Updater.enabled else { return }
+        guard Updater.enabled else { return } // [savannah]
         switch stage {
         case .ready(let next):
             say?("Search \(next.version) is ready — relaunch to use it")
@@ -186,7 +186,7 @@ final class Updater: ObservableObject {
     /// names, or nil when this is the latest; what becomes of it after that
     /// is said through the line handed to `checkIfDue`.
     func check(byHand: Bool = false, then done: @escaping (Release?) -> Void) {
-        guard Updater.enabled else { done(nil); return }
+        guard Updater.enabled else { done(nil); return } // [savannah]
         guard !checking else { return }
         checking = true
         Task { [weak self] in

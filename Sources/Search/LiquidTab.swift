@@ -114,7 +114,7 @@ private struct LiveLens: View {
             if let mark = marks.first(where: { $0.tab == active }) ?? marks.first,
                !over || motion.moving > 0 {
                 let aim = Aim(rect: geo[mark.anchor], tab: mark.tab, space: space)
-                LiquidPane(cornerRadius: 9, motion: over ? nil : motion, over: over)
+                LiquidPane(cornerRadius: 9, motion: over ? nil : motion, over: over) // [savannah]
                     .frame(width: max(0, motion.frame.width), height: max(0, motion.frame.height))
                     .scaleEffect(x: motion.stretch.width, y: motion.stretch.height)
                     .position(x: motion.frame.midX, y: motion.frame.midY)
@@ -235,11 +235,11 @@ final class LensMotion: NSObject, ObservableObject {
 
 /// One pane of Liquid Glass, clear so the title over it still reads. Only
 /// ever asked for where there is Liquid Glass (ContentView's liquidTabs).
-struct LiquidPane: View {
+struct LiquidPane: View { // [savannah]
     let cornerRadius: CGFloat
     /// The spring the pane under the rows lends its view to, for its clock.
     let motion: LensMotion?
-    var over = false
+    var over = false // [savannah]
 
     @Environment(\.colorScheme) private var scheme
 
@@ -248,7 +248,7 @@ struct LiquidPane: View {
             // Clear glass on a light column all but vanished: in light mode
             // the pane under the rows gets a faint tint and a hairline edge,
             // as dark mode's glass already reads by its own (idea 843).
-            let light = scheme == .light && !over
+            let light = scheme == .light && !over // [savannah]
             LiquidPaneView(cornerRadius: cornerRadius, motion: motion, light: light)
                 .overlay {
                     if light {

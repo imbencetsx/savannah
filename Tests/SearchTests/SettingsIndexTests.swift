@@ -77,7 +77,7 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertEqual(prefs.sleepChoice, .normal)
             XCTAssertEqual(prefs.floatOwn, .tabs)
             XCTAssertEqual(prefs.peekChoice, .shift)
-            XCTAssertTrue(prefs.floatingNewTab)
+            XCTAssertTrue(prefs.floatingNewTab) // [savannah]
             prefs.floatingNewTab = false
             XCTAssertFalse(Preferences().floatingNewTab)
             // Nothing written just for reading them.
@@ -286,12 +286,12 @@ final class SettingsIndexTests: XCTestCase {
             let before = prefs.arcSnapshot
             let layout = prefs.tabsLayout
             XCTAssertFalse(prefs.looksLikeArc)
-            // Floating new tabs, floating video and peek are already on.
+            // Floating new tabs, floating video and peek are already on. [savannah]
             XCTAssertEqual(prefs.setUpLikeArc().count, 6)
             XCTAssertTrue(prefs.looksLikeArc)
             prefs.restore(before)
             XCTAssertEqual(prefs.tabsLayout, layout)
-            XCTAssertFalse(prefs.usesSpaces || prefs.listsPins || prefs.pinsKeepSite)
+            XCTAssertFalse(prefs.usesSpaces || prefs.listsPins || prefs.pinsKeepSite) // [savannah]
             XCTAssertTrue(prefs.floatingNewTab)
             XCTAssertEqual(prefs.tabLife, .never)
             XCTAssertFalse(prefs.swipeBackCloses)

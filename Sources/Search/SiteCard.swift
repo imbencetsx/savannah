@@ -277,7 +277,7 @@ enum SiteCardPanel {
         guard let window = field.window else { return }
         hide()
         shownTab = tab
-        let close = {
+        let close = { // [savannah]
             SiteCardPanel.hide()
             browser.cancelTabEdit()
         }

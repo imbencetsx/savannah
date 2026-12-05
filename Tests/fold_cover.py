@@ -5,7 +5,7 @@ Build first (`./build.sh`), then `python3 Tests/fold_cover.py`. It uses the
 split suite's harness: started hidden in a world of its own, no window shown,
 moved or resized, everything removed afterwards.
 
-With Reduce animations on, the sidebar waits for a slow page's new frame
+With Reduce animations on, the sidebar waits for a slow page's new frame [savannah]
 before hiding, up to 0.12 s. The strip of the page that has yet to draw is
 covered with its background colour until WebKit catches up.
 Animated sidebar toggles resize the viewport as they move (fold_flash.py).
@@ -28,7 +28,7 @@ t = sv.T()
 BUSY = "window.addEventListener('resize',function(){var t=Date.now();while(Date.now()-t<250){}});1"
 
 
-def check(label):
+def check(label):  # [savannah]
     tab = sv.page("cover")
     sv.cmd({"do": "eval", "id": tab, "js": BUSY})
     time.sleep(0.3)
@@ -36,10 +36,11 @@ def check(label):
     passes = a["passes"]
     t.ok(f"{label}: folded", a["folded"], a)
     t.ok(f"{label}: the room the page grew into was covered", a.get("covers", 0) >= 1, a.get("covers"))
+    # [savannah] Search's line taken out here
     t.ok(f"{label}: the cover goes once the page is drawn", a.get("coveredAfter") == 0, a.get("coveredAfter"))
     # Gone at once under Reduce animations, the column left its place a
     # flat band of the page's ground until the page was drawn (idea 1254).
-    # It waits for the page for up to 0.12 s.
+    # It waits for the page for up to 0.12 s. [savannah]
     gone = [p["at"] for p in passes if isinstance(p.get("column"), (int, float)) and p["column"] < 0]
     t.ok(f"{label}: the column waits for the page before it goes", bool(gone) and gone[0] >= 110, gone[:3])
     time.sleep(0.5)
@@ -61,11 +62,12 @@ def from_peek(label):
 
 try:
     sv.setup(sidebar=True); sv.launch()
-    sv.page("peek")
+    sv.page("peek")  # [savannah]
     from_peek("card")
     sv.quit()
+    # [savannah] Search's line taken out here
     sv.setup(**{"sidebar": True, "motion.instant": True}); sv.launch()
-    check("Reduce animations")
+    check("Reduce animations")  # [savannah]
 finally:
     t.done(); sv.finish()
 sys.exit(1 if t.failed else 0)
