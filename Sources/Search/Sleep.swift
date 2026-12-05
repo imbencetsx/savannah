@@ -223,12 +223,12 @@ extension Browser {
     /// front awake once it is left (see sleepFront). `byHand`, for Put to
     /// Sleep: a pin in the space on screen goes to sleep too (#1900), in its
     /// place in the row, as a pin in another space does; the clock still
-    /// leaves it alone. `manual`, for Unload Tab (savannah): a pin is no
+    /// leaves it alone. `manual`, for Unload Tab ([savannah]): a pin is no
     /// reason at all.
-    func awake(because tab: Tab, onScreen: Bool = true, byHand: Bool = false, manual: Bool = false) -> String? {
+    func awake(because tab: Tab, onScreen: Bool = true, byHand: Bool = false, manual: Bool = false) -> String? { // [savannah] manual
         // With the last window closed (`shut`) nothing is on screen.
         if onScreen, !shut, visibleTabIDs.contains(tab.id) { return "on screen" }
-        if !manual, tab.pin != nil, let kept = pinKept(tab) {
+        if !manual, tab.pin != nil, let kept = pinKept(tab) { // [savannah]
             // By hand, a pin on screen's space goes as one elsewhere would:
             // only a site that may notify keeps it.
             if !(byHand && kept == "pinned") { return kept }
@@ -239,7 +239,7 @@ extension Browser {
         if tab.asleep { return "already asleep" }
         guard tab.built != nil else { return "no page" }
         if tab.loading { return "still loading" }
-        if !manual, !shut, SpoofStore.shared.applies(to: tab.built?.url) { return "Spoof Mode" }
+        if !manual, !shut, SpoofStore.shared.applies(to: tab.built?.url) { return "Spoof Mode" } // [savannah]
         return busy(tab)
     }
 
@@ -284,7 +284,7 @@ extension Browser {
         if let web = tab.built {
             if web.cameraCaptureState != .none || web.microphoneCaptureState != .none { return "on a call" }
             if #available(macOS 15.4, *), ExtensionCapture.screen(web) { return "recording the screen" }
-            if tab.spoof.sharing.isSharing { return "sharing its page" }
+            if tab.spoof.sharing.isSharing { return "sharing its page" } // [savannah] Spoof Mode
             if downloading.contains(where: { $0.webView === web }) { return "downloading" }
         }
         if heldDialogs[tab.id]?.isEmpty == false || paneQuestions.contains(where: { $0.tab == tab.id }) {
@@ -301,8 +301,15 @@ extension Browser {
         return nil
     }
 
-    /// Tabs › Put Tab to Sleep uses the same action as the context menu's
-    /// Unload Tab (savannah).
+    /// Tabs › Put Tab to Sleep, and a key of your own for it (#1729, #1790):
+    /// the right-click menu's Put to Sleep, for the tab in front, which
+    /// `sleep` leaves alone as on screen. It is left first, for the tab
+    /// looked at before, as closing a pin leaves it, then let go. Whatever
+    /// else keeps it awake (sound, a call, something typed, a pin whose
+    /// site may notify) is said, and the tab stays in front. Not in Split
+    /// View, where leaving one page takes its pair off screen too.
+    // [savannah] begin: Unload Tab, which Put Tab to Sleep goes to as well.
+    // Search's sleepFront left the tab and slept it byHand.
     func sleepFront() {
         if let tab = active { unload(tab) }
     }
@@ -346,6 +353,7 @@ extension Browser {
             }
         }
     }
+    // [savannah] end
 
     /// The tab's right-click Put to Sleep: as `sleep` by hand, and a page
     /// holding something typed asks first rather than staying awake
@@ -400,10 +408,10 @@ extension Browser {
     /// `typedOK`: something typed doesn't keep it awake, as after Put to
     /// Sleep asked and was answered yes. Nor does it on a page that saves by
     /// itself with the switch for those on (`savesByItself`). `manual`:
-    /// Unload Tab's (savannah), which a pin doesn't keep awake and which
+    /// Unload Tab's ([savannah]), which a pin doesn't keep awake and which
     /// marks the tab unloaded by hand.
-    func sleep(_ tab: Tab, byHand: Bool = false, manual: Bool = false, typedOK: Bool = false, done: ((String) -> Void)? = nil) {
-        if let reason = awake(because: tab, byHand: byHand, manual: manual) {
+    func sleep(_ tab: Tab, byHand: Bool = false, manual: Bool = false, typedOK: Bool = false, done: ((String) -> Void)? = nil) { // [savannah] manual
+        if let reason = awake(because: tab, byHand: byHand, manual: manual) { // [savannah]
             done?(reason)
             return
         }
@@ -415,13 +423,13 @@ extension Browser {
                 done?(Browser.typedReason)
                 return
             }
-            if let reason = self.awake(because: tab, byHand: byHand, manual: manual) {
+            if let reason = self.awake(because: tab, byHand: byHand, manual: manual) { // [savannah]
                 done?(reason)
                 return
             }
             tab.snapshot { [weak self, weak tab] picture in
                 guard let self, let tab else { done?("gone"); return }
-                if let reason = self.awake(because: tab, byHand: byHand, manual: manual) { done?(reason); return }
+                if let reason = self.awake(because: tab, byHand: byHand, manual: manual) { done?(reason); return } // [savannah]
                 KeptSession.capture(tab) { storage in
                   KeptPlace.capture(tab) { place in
                     // A draft may have appeared while WebKit took the picture or read storage.
@@ -431,11 +439,11 @@ extension Browser {
                             return
                         }
                         if typed, keepsTyped(tab) { done?(Browser.typedReason); return }
-                        if let reason = self.awake(because: tab, byHand: byHand, manual: manual) { done?(reason); return }
+                        if let reason = self.awake(because: tab, byHand: byHand, manual: manual) { done?(reason); return } // [savannah]
                         KeptSession.remember(storage, for: tab, in: self)
                         KeptPlace.remember(place, for: tab, in: self)
-                        tab.sleep(picture: picture, manual: manual)
-                        if manual { self.writeSessionSoon() }
+                        tab.sleep(picture: picture, manual: manual) // [savannah]
+                        if manual { self.writeSessionSoon() } // [savannah] kept across launches
                         done?("asleep")
                     }
                   }
