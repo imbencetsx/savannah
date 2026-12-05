@@ -493,13 +493,14 @@ extension Browser {
 
     /// ⌃1–⌃9, and the menu on the space's dot. With profiles in one window,
     /// a space of another profile brings that profile's window into this
-    /// one's place (see OneWindow.swift).
-    func switchSpace(to id: UUID) {
+    /// one's place (see OneWindow.swift), its rows gliding in from the side
+    /// `arriving` says.
+    func switchSpace(to id: UUID, arriving step: Int? = nil) {
         // Here now, or somewhere else after all: the wash goes by spaceID again.
         if spaceHeading != nil { spaceHeading = nil }
         guard showsSpaces else { return }
         if merges, !spaces.contains(where: { $0.id == id }), Spaces.known[id] != nil {
-            Browsers.join(space: id, from: self)
+            Browsers.join(space: id, from: self, arriving: step)
             return
         }
         enter(id)
@@ -708,19 +709,29 @@ extension Browser {
     /// one's place at once, and its rows gliding in as a swipe's do
     /// (SpaceSwipe.arrive).
     func goToSpace(_ id: UUID) {
+        // A switch to another profile one turn away (ColumnCarry): nothing
+        // else this turn, this profile's spaces included.
+        guard ColumnCarry.pending == nil else { return }
         let shown = spaceComing ?? spaceID
         let glides = !Motion.reduced && (!NSApp.isHidden || SpaceSwipe.glidesHidden)
         guard showsSpaces, id != shown, !makingSpace, glides,
               let to = spaces.firstIndex(where: { $0.id == id }),
               let here = spaces.firstIndex(where: { $0.id == shown })
         else {
+            // The switch under a picture still to come (ColumnCarry.afterTurn).
             SpaceSwipe.shared.land(self)
             let list = glides ? everySpace : []
             let from = list.firstIndex { $0.id == shown }, target = list.firstIndex { $0.id == id }
-            switchSpace(to: id)
-            if let from, let target, let next = OneWindow.head(of: self), next !== self, next.spaceID == id {
-                SpaceSwipe.arrive(next, step: target > from ? 1 : -1)
+            let step = from.flatMap { from in target.map { $0 > from ? 1 : -1 } }
+            // Another profile's, in full screen: this column slides out on
+            // Core Animation, and the switch comes a turn later, under it.
+            // Only where switchSpace joins it: never rows parked for no switch.
+            if let step, merges, !spaces.contains(where: { $0.id == id }), Spaces.known[id] != nil,
+               ColumnCarry.start(self, step: step, speed: nil) {
+                ColumnCarry.afterTurn(self) { SpaceSwipe.switchProfile(self, to: id, arriving: step) }
+                return
             }
+            switchSpace(to: id, arriving: step)
             return
         }
         // Its colour from the click, while its rows are still on their way.
@@ -951,6 +962,19 @@ extension Browser {
 
     /// "New Space…": the card for a new space, in the column or the bar.
     func askForSpace(then onCreated: ((Space) -> Void)? = nil) {
+        // With every space side by side the column is under the panels, and
+        // the card would come in out of sight: the panels put away first, then
+        // the card slid in once the column is back.
+        if spacesSpread {
+            closeSpacesSpread()
+            let gone = Motion.reduced ? 0
+                : SpacesSpread.slideTime(spaces.count, going: true) + SpacesSpread.drop * SpacesSpread.goingPace + 0.35
+            DispatchQueue.main.asyncAfter(deadline: .now() + gone) { [weak self] in
+                guard let self, !self.spacesSpread else { return }
+                self.askForSpace(then: onCreated)
+            }
+            return
+        }
         afterSpaceCreated = onCreated
         // In place, where the next space would come in, in the column or the
         // bar alike; a question only while the tabs are folded out of sight.

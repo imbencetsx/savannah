@@ -99,6 +99,14 @@ struct Omnibox: View {
             // Only the field on show takes the keys.
             if browser.fieldShowing, !browser.editingInline, high || !browser.fieldOnWindow {
                 if over {
+                    // Reset the cursor over the dimmed cover and floating tiles
+                    // when leaving the address field (#2039).
+                    CursorGround()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea(.all, edges: fitted ? [] : .all)
+                    // The page is still there, just out of the way.
+                    // Or out of sight, for whoever asked (Settings › Hide
+                    // the page behind the field).
                     Rectangle()
                         .fill(browser.prefs.fieldHidesPage ? Palette.ground : .black.opacity(0.14))
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
@@ -1076,6 +1084,7 @@ class WebsiteAddressField: RoomyField {
     var pasteAndGo: ((URL) -> Void)?
     var canPasteAndGo: () -> Bool = { true }
     var pasteAndGoPasteboard: () -> NSPasteboard = { .general }
+    var copyExpandedAddress: ((String, NSRange) -> String?)?
 
     fileprivate lazy var addressEditor: AddressEditor = {
         // This initializer builds the text storage and layout machinery.
@@ -1097,6 +1106,16 @@ class WebsiteAddressField: RoomyField {
 
 private final class AddressEditor: NSTextView {
     weak var field: WebsiteAddressField?
+
+    override func copy(_ sender: Any?) {
+        guard let field,
+              let text = field.copyExpandedAddress?(string, selectedRange()) else {
+            return super.copy(sender)
+        }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(text, forType: .string)
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let native = super.menu(for: event)
