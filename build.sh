@@ -11,9 +11,10 @@
 #                              the same, named Search-name
 #   ./build.sh release dmg     + build/Search.dmg, build/Search.zip and
 #                                build/appcast.json, signed with Developer ID
-#                                if there is one in the keychain; the DMG is
-#                                the Savannah volume with [savannah].app in
-#                                it, copied to build/Savannah-<version>-<arch>.dmg
+#                                if there is one in the keychain
+#                                [savannah]: the DMG is the Savannah volume with
+#                                [savannah].app in it, copied to
+#                                build/Savannah-<version>-<arch>.dmg
 #   ./build.sh release ship    + both notarised, the DMG stapled
 #
 #   SEARCH_ARCH=x86_64 ./build.sh release ship
@@ -61,9 +62,10 @@ case "$ARCH" in
 esac
 APP="$OUT/Search.app"
 NAME="Search"
-BRAND="[savannah]"
-# Asked for with SEARCH_DEV=1, a dev build named for
-# the feature it's built from: "[savannah]-split-view" in the menu bar, the Dock
+BRAND="[savannah]" # [savannah] the name people see; Search's NAME stays for paths
+# [savannah] A dev build keeps savannah's own icon: no yellow plate.
+# Asked for with SEARCH_DEV=1, a dev build, on a yellow plate and named for
+# the feature it's built from: "Search-split-view" in the menu bar, the Dock
 # and ⌘Tab, so it's never taken for the installed app beside it, or for the
 # dev build from another worktree. Only the name people see changes. The
 # bundle id stays, so it shares the real app's settings, and so does the
@@ -76,7 +78,7 @@ case "${SEARCH_DEV:-}" in
   *) echo "SEARCH_DEV is 0 or 1, not “$SEARCH_DEV”" >&2; exit 1 ;;
 esac
 [ "$STEP" != "app" ] && [ "$DEV" = 1 ] && { echo "a dev build doesn't go in a DMG" >&2; exit 1; }
-SHOWN="$BRAND"
+SHOWN="$BRAND" # [savannah]
 if [ "$DEV" = 1 ]; then
   # The feature: SEARCH_FEATURE, or the branch's last part, without the
   # six-character hash a worktree's name ends in (claude/split-view-4a6927
@@ -90,8 +92,8 @@ if [ "$DEV" = 1 ]; then
   # Only what's safe in a name and in InfoPlist.strings.
   FEATURE="$(printf '%s' "$FEATURE" | tr -cd 'A-Za-z0-9._-')"
   case "$FEATURE" in
-    ""|HEAD) SHOWN="$BRAND Dev" ;;   # no branch to name it for
-    *) SHOWN="$BRAND-$FEATURE" ;;
+    ""|HEAD) SHOWN="$BRAND Dev" ;;   # no branch to name it for [savannah]
+    *) SHOWN="$BRAND-$FEATURE" ;; # [savannah]
   esac
 fi
 VERSION="$(tr -d '[:space:]' < VERSION)"
@@ -228,10 +230,13 @@ if [ "$CONFIG" = "release" ]; then
   strip -x "$APP/Contents/MacOS/$NAME"
 fi
 
-# Keep the Icon Composer layers on macOS builds that support them and
-# use the flattened export of the same icon as the installer and fallback.
+# [savannah] begin: savannah's own icon, kept in Icon/ (AppIcon.icon and
+# its flattened AppIcon.icns), where Search draws its own fresh each time
+# with Icon/icon.swift. The rest, actool's catalog for macOS 26's Dark,
+# Clear and Tinted Dock styles, is Search's.
 ICONDOC="Icon/AppIcon.icon"
 cp Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# [savannah] end
 ICONNAME=""
 ICONCAR="build/AppIcon.car"
 rm -rf "$ICONCAR"
@@ -247,15 +252,15 @@ if xcrun actool "$PWD/$ICONDOC" --compile "$PWD/$ICONCAR" --platform macosx \
 else
   echo "note: actool from Xcode 26 didn't compile the icon — no Dark or Tinted style this time" >&2
 fi
-rm -rf "$ICONCAR"
+rm -rf "$ICONCAR" # [savannah] Search: and "$ICONDOC", a build file there
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>$BRAND</string>
-  <key>CFBundleDisplayName</key><string>$BRAND</string>
+  <key>CFBundleName</key><string>$BRAND</string> <!-- [savannah] -->
+  <key>CFBundleDisplayName</key><string>$BRAND</string> <!-- [savannah] -->
   <key>CFBundleExecutable</key><string>$NAME</string>
   <key>CFBundleIdentifier</key><string>com.officecommun.search</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -265,8 +270,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   $ICONNAME
   <key>LSMinimumSystemVersion</key><string>$MINIMUM</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
-  <key>NSHumanReadableCopyright</key><string>Based on Search by Office Commun</string>
-  <key>SearchAllowsUpstreamUpdates</key><false/>
+  <key>NSHumanReadableCopyright</key><string>Based on Search by Office Commun</string> <!-- [savannah] -->
+  <key>SearchAllowsUpstreamUpdates</key><false/> <!-- [savannah] -->
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleScriptEnabled</key><true/>
   <key>OSAScriptingDefinition</key><string>Search.sdef</string>
@@ -337,32 +342,36 @@ cat > "$APP/Contents/Info.plist" <<PLIST
        not browsed for, and that list is only for browsing. Chrome lists
        one, _googlecast._tcp, for casting; Safari, part of macOS, needs none. -->
   <key>NSLocalNetworkUsageDescription</key>
-  <string>$BRAND uses the local network to open pages on devices and servers in your home or office, such as .local addresses.</string>
+  <string>$BRAND uses the local network to open pages on devices and servers in your home or office, such as .local addresses.</string> <!-- [savannah] -->
   <!-- A browser is asked for these by the pages it shows, not by itself. macOS
        still wants a sentence to put in its own prompt, and touching the APIs
        without one is a crash rather than a refusal. -->
   <key>NSCameraUsageDescription</key>
-  <string>Websites you visit can ask to use your camera. $BRAND asks you the first time each site does and keeps your answer; Settings › Privacy forgets them.</string>
+  <string>Websites you visit can ask to use your camera. $BRAND asks you the first time each site does and keeps your answer; Settings › Privacy forgets them.</string> <!-- [savannah] -->
   <key>NSMicrophoneUsageDescription</key>
-  <string>Websites you visit can ask to use your microphone. $BRAND asks you the first time each site does and keeps your answer; Settings › Privacy forgets them.</string>
+  <string>Websites you visit can ask to use your microphone. $BRAND asks you the first time each site does and keeps your answer; Settings › Privacy forgets them.</string> <!-- [savannah] -->
   <!-- Location: the first key is the one macOS has always read; the second
        is the one CoreLocation's requestWhenInUseAuthorization documents.
        Same sentence in both. -->
   <key>NSLocationUsageDescription</key>
-  <string>Websites you visit can ask for your location. $BRAND asks you each time a site does, unless you choose Always allow for it; Settings › Privacy forgets those choices.</string>
+  <string>Websites you visit can ask for your location. $BRAND asks you each time a site does, unless you choose Always allow for it; Settings › Privacy forgets those choices.</string> <!-- [savannah] -->
   <key>NSLocationWhenInUseUsageDescription</key>
-  <string>Websites you visit can ask for your location. $BRAND asks you each time a site does, unless you choose Always allow for it; Settings › Privacy forgets those choices.</string>
+  <string>Websites you visit can ask for your location. $BRAND asks you each time a site does, unless you choose Always allow for it; Settings › Privacy forgets those choices.</string> <!-- [savannah] -->
   <key>NSDownloadsFolderUsageDescription</key>
   <string>Files you download are saved to your Downloads folder.</string>
   <!-- Only once you turn on Settings › Passwords › Fill in your contact
        details: your own card, never anyone else's (MeCard.swift). -->
   <key>NSContactsUsageDescription</key>
-  <string>$BRAND fills in forms with the details on your own card in Contacts, once you pick them under a box. It reads no one else's card and saves no copy of yours.</string>
+  <string>$BRAND fills in forms with the details on your own card in Contacts, once you pick them under a box. It reads no one else's card and saves no copy of yours.</string> <!-- [savannah] -->
 </dict>
 </plist>
 PLIST
 # A dev build's name, as a localised one: under the icon in the Dock, in
-# ⌘Tab and in Finder. The build path and executable stay stable for probes.
+# ⌘Tab and in Finder, macOS shows the bundle's folder name otherwise. The
+# plain names above stay "Search", matching the folder, since a folder named
+# otherwise reads to macOS as renamed by hand, and then the folder wins.
+# [savannah] The plain names above are savannah's; the folder and the
+# executable stay Search, stable for the probes.
 if [ "$DEV" = 1 ]; then
   mkdir -p "$APP/Contents/Resources/en.lproj"
   printf '"CFBundleDisplayName" = "%s";\n"CFBundleName" = "%s";\n' "$SHOWN" "$SHOWN" \
@@ -441,7 +450,7 @@ echo "built: $APP as $SHOWN ($VERSION, $ARCH, build $BUILD)"
 DMG="$OUT/$NAME.dmg"
 ART="build/installer"
 rm -rf "$ART" "$DMG"
-# [savannah]: the disk image wears the brand, not Search's name — a volume
+# [savannah] begin: the disk image wears the brand, not Search's name — a volume
 # called Savannah holding [savannah].app, as it lands in Applications. The
 # bundle is only renamed, so its signature holds; the file keeps its fixed
 # name for the appcast, with a copy named for the version beside it.
@@ -449,6 +458,7 @@ VOLUME="Savannah"
 mkdir -p "$ART"
 BRANDED="$ART/$BRAND.app"
 ditto "$APP" "$BRANDED"
+# [savannah] end
 DMGBUILD=".build/dmgbuild/bin/dmgbuild"
 if [ ! -x "$DMGBUILD" ]; then
   { python3 -m venv .build/dmgbuild && .build/dmgbuild/bin/pip install --quiet "dmgbuild==1.6.7"; } >/dev/null 2>&1 || true
@@ -459,21 +469,22 @@ if [ -x "$DMGBUILD" ] \
 then
   "$DMGBUILD" -s Installer/dmg.py \
     -D app="$BRANDED" -D background="$ART/background.tiff" -D icon="$APP/Contents/Resources/AppIcon.icns" \
-    "$VOLUME" "$DMG" >/dev/null
+    "$VOLUME" "$DMG" >/dev/null # [savannah] $BRANDED, $VOLUME
 else
   echo "note: no dmgbuild — a plain disk image, without its window laid out" >&2
   STAGE="build/dmg"
   rm -rf "$STAGE"
   mkdir -p "$STAGE"
-  ditto "$BRANDED" "$STAGE/$BRAND.app"
+  ditto "$BRANDED" "$STAGE/$BRAND.app" # [savannah]
   ln -s /Applications "$STAGE/Applications"
-  hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDZO -quiet "$DMG"
+  hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDZO -quiet "$DMG" # [savannah] $VOLUME
   rm -rf "$STAGE"
 fi
 rm -rf "$ART"
 [ -n "$IDENTITY" ] && codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 echo "packed: $DMG"
-# The copy named for the version, made once the DMG is final (stapled, for ship).
+# [savannah] The copy named for the version, made once the DMG is final
+# (stapled, for ship).
 BRANDED_DMG="$OUT/$VOLUME-$VERSION-$ARCH.dmg"
 
 # The ZIP is what the updater fetches, and its hash is what the updater
@@ -597,7 +608,7 @@ JSON
     echo "signed: $OUT/appcast.json.zip"
   fi
 }
-if [ "$STEP" = "dmg" ]; then write_appcast; cp "$DMG" "$BRANDED_DMG"; echo "copied: $BRANDED_DMG"; exit 0; fi
+if [ "$STEP" = "dmg" ]; then write_appcast; cp "$DMG" "$BRANDED_DMG"; echo "copied: $BRANDED_DMG"; exit 0; fi # [savannah] the copy
 
 # Notarisation: Apple looks both over. The ticket is stapled to the image,
 # so it opens on a Mac that has never seen this app and is offline; the ZIP
@@ -608,6 +619,6 @@ for FILE in "$DMG" "$ZIP" "$OUT"/devtools/*.zip; do
   xcrun notarytool submit "$FILE" --keychain-profile "${SEARCH_NOTARY_PROFILE:-search}" --wait
 done
 xcrun stapler staple "$DMG"
-cp "$DMG" "$BRANDED_DMG"
+cp "$DMG" "$BRANDED_DMG" # [savannah]
 write_appcast
 echo "shipped: $DMG, $ZIP, $OUT/appcast.json and its signed ZIP — ./publish.sh <folder> puts them on the site"
