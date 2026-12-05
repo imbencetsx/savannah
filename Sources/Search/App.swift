@@ -642,7 +642,7 @@ struct ContentView: View {
     /// held strongly back, a window closed for good was never freed.
     @State private var held = WeakWindow()
     private var window: NSWindow? { held.window }
-    @State private var resting: RestingLights?
+    @State private var resting: GreyLights? // [savannah]
     /// The room the page leaves for the column and the strip, set without
     /// animation (see `make(room:after:)`); nil only before the window is up.
     @State private var room: CGSize?
@@ -1681,7 +1681,7 @@ struct ContentView: View {
         // a trade (Browsers.rehost) finds those the other browser's view put
         // there, and its own are the other window's, which taken along
         // would leave that title bar without them.
-        let view = titlebar.subviews.lazy.compactMap { $0 as? RestingLights }.first ?? RestingLights()
+        let view = titlebar.subviews.lazy.compactMap { $0 as? GreyLights }.first ?? GreyLights() // [savannah]
         if view.superview !== titlebar {
             view.frame = titlebar.bounds
             view.autoresizingMask = [.width, .height]

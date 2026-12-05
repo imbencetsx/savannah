@@ -415,3 +415,15 @@ enum SpoofLock {
         return (frame, scale)
     }
 }
+
+extension SpoofTab {
+    /// The scripts Spoof Mode adds to a page on a website it is on for:
+    /// first of all, in the page's own world and every frame, so nothing the
+    /// page runs sees the browser before it does. Part of the tab's script
+    /// list (Tab.arm) rather than added beside it, or the next navigation's
+    /// re-arming took it away.
+    func scripts(for url: URL?) -> [(String, WKContentWorld)] {
+        guard let spoofed = SpoofStore.shared.script(for: url, sharedDisplay: sharing.lockedDisplay) else { return [] }
+        return [(spoofed, .page), (SpoofTab.tracker, SpoofTab.world)]
+    }
+}

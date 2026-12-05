@@ -1,10 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum BrowserBrand {
-    static let name = "[savannah]"
-}
-
 // Search › About Search: the icon, the name and the version, as the
 // standard panel shows them, with a What's New button under the version
 // line that brings back this version's card (idea 968). A window of our
@@ -57,7 +53,7 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 72, height: 72)
                 .padding(.bottom, 10)
-            Text(verbatim: BrowserBrand.name)
+            Text(verbatim: BrowserBrand.name) // [savannah]
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Palette.ink)
             Text(verbatim: AboutView.versionLine)
@@ -91,6 +87,6 @@ struct AboutView: View {
     }
 
     static var copyright: String {
-        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? "Based on Search by Office Commun"
+        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? BrowserBrand.copyright // [savannah]
     }
 }

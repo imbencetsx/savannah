@@ -708,7 +708,7 @@ struct LittleView: View {
                 if let cards { CardsOverPage(browser: cards, tab: tab.id) }
                 // A page that never came says so, with Try again, as in a tab.
                 if let failure = tab.failure {
-                    Trouble(tab: tab, message: failure)
+                    ConnectionErrorPage(tab: tab, message: failure) // [savannah]
                         .id(tab.failedAt)
                         .transition(.opacity)
                 }

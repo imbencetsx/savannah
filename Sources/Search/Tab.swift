@@ -36,7 +36,7 @@ enum Web {
             controller.removeScriptMessageHandler(forName: name, contentWorld: .page)
         }
         controller.removeScriptMessageHandler(forName: HoveredLink.name, contentWorld: .defaultClient)
-        SpoofTab.release(controller)
+        SpoofTab.release(controller) // [savannah]
     }
 
     /// What every view says it is after "AppleWebKit … (KHTML, like Gecko)"
@@ -398,8 +398,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
     }
     let extensionReturn = ExtensionReturnNavigation()
-    /// Spoof Mode for this tab's page: its frames and its screen share.
-    private(set) lazy var spoof = SpoofTab(tab: self)
+    private(set) lazy var spoof = SpoofTab(tab: self) // [savannah] Spoof Mode: its frames and its screen share
 
     /// Whether its page was made with the extension controller in it — every
     /// ordinary tab, and a private one only when extensions were allowed
@@ -478,7 +477,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     private(set) var documentGeneration: UInt64 = 0
 
     func didCommit() {
-        navigationAttempt = nil
+        connection.attempt = nil // [savannah]
         documentGeneration &+= 1
         lastHeard = nil
         built?.draftFrames.removeAll()
@@ -506,7 +505,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // one before it, and is offered nothing that belonged to it.
         if let built {
             if let url = built.url { committed = url }
-            spoof.refreshScheduling()
+            spoof.refreshScheduling() // [savannah]
             DevToolsPackages.documentChanged(built)
         }
         // A link followed out of an article is a page, not an article: ⇧⌘R
@@ -559,7 +558,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     @Published var failure: String? {
         didSet {
             if failure == nil {
-                connectionWarning = nil
+                connection.warning = nil // [savannah]
                 dead = false
                 if failedAt != nil { failedAt = nil }
                 // A page came, or the tab went elsewhere: no more tries.
@@ -567,46 +566,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             }
         }
     }
-    enum ConnectionWarning: Equatable {
-        case certificate(String)
-        case http(URL)
-    }
-
-    struct NavigationAttempt: Equatable {
-        let id = UUID()
-        let url: URL
-        let isGET: Bool
-    }
-
-    private(set) var connectionWarning: ConnectionWarning?
-    private(set) var navigationAttempt: NavigationAttempt?
-    private var allowHTTPOnce: URL?
-
-    func beginNavigation(to url: URL, method: String?, form: Bool) -> Bool {
-        let isGET = (method ?? "GET").uppercased() == "GET" && !form
-        navigationAttempt = NavigationAttempt(url: url, isGET: isGET)
-        connectionWarning = nil
-        let allowed = allowHTTPOnce
-        allowHTTPOnce = nil
-        return isGET && allowed == url
-    }
-
-    func showConnectionFailure(_ message: String, warning: ConnectionWarning? = nil) {
-        connectionWarning = warning
-        failure = message
-    }
-
-    func proceedPastConnectionFailure(_ warning: ConnectionWarning?, at url: URL?) {
-        guard let warning, warning == connectionWarning, let url, url == failedAt else { return }
-        connectionWarning = nil
-        switch warning {
-        case .certificate(let exception):
-            Dialogs.excused.insert(exception)
-            reload()
-        case .http(let fallback):
-            go(to: fallback, allowInsecure: true)
-        }
-    }
+    /// [savannah] Where a failed load can go on from (ConnectionWarnings.swift).
+    let connection = TabConnection()
     /// Tries at a page that failed on its lookup (DNSRetry.swift).
     private(set) lazy var dnsRetry: DNSRetry = {
         dnsRetryMade = true
@@ -1232,14 +1193,12 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// second with twenty tabs and one that doesn't.
     private(set) var pending: URL? {
         didSet {
-            if pending == nil, oldValue != nil {
-                if manuallyUnloaded { manuallyUnloaded = false }
-                TidyTitles.saw(self)
-            }
+            if pending == nil, oldValue != nil { TidyTitles.saw(self) }
+            if pending == nil, manuallyUnloaded { manuallyUnloaded = false } // [savannah]
             if pending == nil { restored = false }
         }
     }
-    @Published private(set) var manuallyUnloaded = false
+    @Published private(set) var manuallyUnloaded = false // [savannah] Unload Tab (ManualUnload.swift)
 
     /// Holding no page only because it hasn't been opened since it came
     /// back (from the last session, or reopened): not let go of, as a tab
@@ -1306,8 +1265,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// leaves is one Back comes back to — not for another section of the
     /// same page, which only moves the address.
     func show(_ next: InternalPage, stepping: Bool = true) {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         if let page, page != next, stepping, page.kind != next.kind {
             trail.append(page)
             ahead = []
@@ -1351,13 +1309,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     var label: String {
         if let name, !name.isEmpty { return name }
         if let page { return page.title }
-        let host = pageAddress?.host()
+        let host = pageAddress?.host() // [savannah] unread counts (Unread.title)
         if atPinnedPage, let pinTitle, !pinTitle.isEmpty { return Unread.title(pinTitle, host: host) }
         if popup, let host = address?.host(), !host.isEmpty {
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         }
-        if let worn { return Unread.title(worn, host: host) }
-        if !title.isEmpty { return Unread.title(title, host: host) }
+        if let worn { return Unread.title(worn, host: host) } // [savannah]
+        if !title.isEmpty { return Unread.title(title, host: host) } // [savannah]
         if let address { return Address.pretty(address) }
         return "New Tab"
     }
@@ -1495,8 +1453,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         meetPiP.tab = self
         controller.add(meetPiP, contentWorld: Web.world, name: MeetPiPRelay.name)
         PopupGestureRelay.install(on: controller)
-        // Spoof Mode's frame tracker and screen sharing bridge (Spoof.swift).
-        spoof.install(on: controller)
+        spoof.install(on: controller) // [savannah] Spoof Mode
         Shield.shared.protect(controller)
         built = web
         // Set before loadAndVerify gives this view a page: a tab restored or
@@ -1653,15 +1610,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
                  line: UInt = #line) {
             scripts.append(Armed.script(source, time, mainFrameOnly: mainFrameOnly, in: world, line: line))
         }
-        // Spoof Mode, on a website it is on for (Spoof.swift): first of all,
-        // in the page's own world and every frame, so nothing the page runs
-        // sees the browser before it does. Part of this list rather than
-        // added beside it, or the next navigation's re-arming took it away.
-        if let spoofed = SpoofStore.shared.script(for: url ?? pageAddress,
-                                                 sharedDisplay: spoof.sharing.lockedDisplay) {
-            add(spoofed, .atDocumentStart, mainFrameOnly: false, in: .page)
-            add(SpoofTab.tracker, .atDocumentStart, mainFrameOnly: false, in: SpoofTab.world)
-        }
+        for (source, world) in spoof.scripts(for: url ?? pageAddress) { add(source, .atDocumentStart, mainFrameOnly: false, in: world) } // [savannah]
         add(PopupGestureRelay.script, .atDocumentStart, mainFrameOnly: false, in: Web.world)
         add(ScrollRelay.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)
         // At the start, so its pageshow runs ahead of the page's own
@@ -1734,9 +1683,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         add(LiveRate.script, .atDocumentStart, mainFrameOnly: false, in: .page)
         // Only on Meet, with Settings › Videos › Google Meet's own mini
         // window on: Chrome's little window for a call (see MeetPiP.swift).
-        // Not on a website Spoof Mode is on for: its own User-Agent would
-        // contradict the identity Spoof Mode reports.
-        if MeetPiP.applies(url ?? pageAddress), !SpoofStore.shared.applies(to: url ?? pageAddress) {
+        if MeetPiP.applies(url ?? pageAddress), !SpoofStore.shared.applies(to: url ?? pageAddress) { // [savannah] not over Spoof Mode's identity
             add(MeetPiP.page, .atDocumentStart, mainFrameOnly: true, in: .page)
             add(MeetPiP.bridge, .atDocumentStart, mainFrameOnly: true, in: Web.world)
         }
@@ -2224,9 +2171,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         self.screens = (max(1, screens) * 10).rounded() / 10
     }
 
-    func go(to url: URL, allowInsecure: Bool = false) {
-        navigationAttempt = nil
-        allowHTTPOnce = allowInsecure && url.scheme == "http" ? url : nil
+    func go(to url: URL, allowInsecure: Bool = false) { // [savannah] allowInsecure
+        connection.going(to: url, allowInsecure: allowInsecure) // [savannah]
         // You going somewhere: a certificate cancelled on the page before
         // may be asked for again (ClientCertificates.swift). Not the page
         // going somewhere by itself, which could ask on and on.
@@ -2325,7 +2271,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// and nothing fetched.
     /// Given `state`, a closed tab's keepsake, the view built to wake it
     /// opens with that history, as a tab that slept does.
-    func restore(url: URL, title: String, name: String? = nil, state: Any? = nil, manuallyUnloaded: Bool = false) {
+    func restore(url: URL, title: String, name: String? = nil, state: Any? = nil, manuallyUnloaded: Bool = false) { // [savannah] manuallyUnloaded
         if let own = InternalPage(url: url) {
             self.name = name
             show(own)
@@ -2335,7 +2281,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         self.title = title
         self.name = name
         pending = url
-        if self.manuallyUnloaded != manuallyUnloaded { self.manuallyUnloaded = manuallyUnloaded }
+        if self.manuallyUnloaded != manuallyUnloaded { self.manuallyUnloaded = manuallyUnloaded } // [savannah]
         restored = true
         memory = state
         adoptIcon()
@@ -2397,13 +2343,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// view built to wake it opens the same page, at the same place, with
     /// Back still going back. What was typed and not sent is the one thing
     /// that can't come back, which is why the browser asks `unsaved` first.
-    func sleep(picture: Data?, manual: Bool = false) {
+    func sleep(picture: Data?, manual: Bool = false) { // [savannah] manual
         guard let url = address, let built else { return }
         memory = built.interactionState
         // A private tab's stays in memory: nothing of one is written down.
         self.picture = picture.map { KeptPicture($0, inMemory: shy) }
         pending = url
-        if manual { manuallyUnloaded = true }
+        if manual { manuallyUnloaded = true } // [savannah]
         restored = false
         stale = false
         pull = nil
@@ -2793,8 +2739,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// A view that has lost its document is given the address back instead:
     /// there is nothing else for it to reload.
     func reload(fromOrigin: Bool = false) {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         // Developer Mode's cache turned off for the site (DevMode.swift).
         let fromOrigin = fromOrigin || DevMode.shared.skipsCache(pageAddress)
         (delegate as? Browser)?.certificateDeclined.remove(id)
@@ -2835,16 +2780,14 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
     }
     func stop() {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         loadGeneration &+= 1
         web.stopLoading()
     }
     /// Straight through, every time. A page that has to be fetched again is
     /// fetched again — nothing is kept behind to make that look otherwise.
     func back() {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         if let page {
             guard let last = trail.popLast() else { return }
             ahead.append(page)
@@ -2870,8 +2813,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         web.goBack()
     }
     func forward() {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         if let page {
             guard let next = ahead.popLast() else { return }
             trail.append(page)
@@ -3139,8 +3081,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// `closing`: the tab is closed or put down for good, nothing of its
     /// page wanted any more, and the page is closed at once (see the end).
     private func discard(closing: Bool = false) {
-        navigationAttempt = nil
-        allowHTTPOnce = nil
+        connection.reset() // [savannah]
         loadGeneration &+= 1
         seekingTwin = false
         sent = nil
@@ -3193,7 +3134,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // did nothing. A tab that slept says it again as its history returns.
         steps()
         Passkeys.shared.forget(web)
-        spoof.close()
+        spoof.close() // [savannah]
         let controller = web.configuration.userContentController
         Web.release(controller)
         controller.removeAllUserScripts()
@@ -3471,59 +3412,23 @@ final class PageView: WKWebView {
     /// (or entering it), so StageView keeps the view in its window unseen.
     var inPictureInPicture = false
 
-    /// True while Spoof Mode shares this page (SpoofSharing), so StageView
-    /// keeps it in its window unseen, still drawing, as for a call.
+    // [savannah] begin: Spoof Mode's share and fullscreen lock
+    // (SpoofPageLock.swift). The overrides have to live in the class.
     var sharingPage = false
-
-    /// Spoof Mode's fullscreen lock (SpoofLock in Spoof.swift): the page is
-    /// laid out at the display's full-screen size and drawn scaled down to
-    /// fit what it is given, centred, with bars on the sides left over — as
-    /// oasis did on Chromium. Whoever sizes the page keeps asking for the
-    /// space it has; the page fits itself in it.
     var spoofDisplay: SpoofLock.Display? {
         didSet { if spoofDisplay != oldValue { relock() } }
     }
-    var spoofLocked: Bool { spoofDisplay != nil }
-    /// The frame lockSpace for, before the lock fitted the page into it.
-    private var lockSpace: NSRect?
-    /// Search's own zoom for the page, held while the lock sets the scale.
-    private var ownZoom: CGFloat = 1
-    /// The display size the lock lays the page out at.
-    var lockedSize: CGSize { spoofDisplay?.size ?? .zero }
-
+    var lockSpace: NSRect?
+    var ownZoom: CGFloat = 1
     override var frame: NSRect {
         get { super.frame }
-        set {
-            lockSpace = newValue
-            guard let spoofDisplay else { super.frame = newValue; return }
-            fitLocked(spoofDisplay.size, in: newValue)
-        }
+        set { lockFrame(newValue) }
     }
-
     override var pageZoom: CGFloat {
         get { super.pageZoom }
-        set {
-            ownZoom = newValue
-            if !spoofLocked { super.pageZoom = newValue }
-        }
+        set { lockZoom(newValue) }
     }
-
-    /// The share's display was fixed or released.
-    func relock() {
-        let space = lockSpace ?? super.frame
-        if let spoofDisplay {
-            fitLocked(spoofDisplay.size, in: space)
-        } else {
-            if super.frame != space { super.frame = space }
-            if abs(super.pageZoom - ownZoom) > 0.001 { super.pageZoom = ownZoom }
-        }
-    }
-
-    private func fitLocked(_ size: CGSize, in space: NSRect) {
-        let fitted = SpoofLock.fit(size, in: space)
-        if super.frame != fitted.frame { super.frame = fitted.frame }
-        if abs(super.pageZoom - fitted.scale) > 0.001 { super.pageZoom = fitted.scale }
-    }
+    // [savannah] end
 
     var onMenuClosed: (() -> Void)?
 
@@ -3736,7 +3641,7 @@ final class PageView: WKWebView {
             item.action = #selector(searchSelection(_:))
         }
         // Inspect Element is WebKit's own, from this menu rather than the
-        // View menu. Handed on, and then the coat, if one was lockSpace for.
+        // View menu. Handed on, and then the coat, if one was asked for.
         if let item = menu.items.first(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierInspectElement" }) {
             inspectItem = (item.target, item.action)
             inspectPoint = convert(event.locationInWindow, from: nil)
@@ -3783,7 +3688,7 @@ final class PageView: WKWebView {
 
     /// The words selected where the right-click was, read when the menu
     /// opens. The selection of a text field is its own, not the page's, so a
-    /// field with the caret in it is lockSpace first; a frame with the caret in it
+    /// field with the caret in it is asked first; a frame with the caret in it
     /// is looked into when it is of the same site. One of another site can't
     /// be, and gives nothing, so WebKit's own action takes the click, as it
     /// always did. A password field gives nothing either.
@@ -3823,7 +3728,7 @@ final class PageView: WKWebView {
     /// WebKit's Open Link in New Window, handed on once the tab it makes is
     /// marked to stay behind. WebKit asks for that tab a moment later, from
     /// the page's process (Browser's createWebViewWith), so the mark lasts a
-    /// second and is used up by the first tab lockSpace for.
+    /// second and is used up by the first tab asked for.
     private var openLink: (target: AnyObject?, action: Selector?) = (nil, nil)
     private var behindSince: Date?
 
