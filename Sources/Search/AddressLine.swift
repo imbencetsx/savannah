@@ -116,12 +116,12 @@ struct AddressLine: View {
                     if tab.isWeb {
                         button("switch.2", help: "Site Settings, Extensions and More") {
                             guard let button = options.view else { return }
-                            SiteCardPanel.toggleHub(for: tab, in: browser, from: button)
+                            SiteHubPanel.toggle(for: tab, in: browser, from: button)
                         }
                         .background(ViewAnchor(box: options))
                         .accessibilityLabel("Site Settings, Extensions and More")
                         .onDisappear {
-                            if let button = options.view, SiteCardPanel.hubButton === button {
+                            if let button = options.view, SiteHubPanel.button === button {
                                 SiteCardPanel.hide()
                             }
                         }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spoof Mode's fullscreen lock and tab sharing, in the real app, hidden.
 
-Build first (`./build.sh`), then `python3 Tests/spoof_lock_share.py`. Needs
+Build first (`./build.sh`), then `python3 Tests/savannah/spoof_lock_share.py`. Needs
 the network (a real HTTPS page: sharing is refused anywhere else).
 
 Fullscreen lock, only while sharing: the page is laid out at the display's full-screen size and
@@ -19,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import split_view as sv  # noqa: E402
 
 sv.use("spoof-lock-share")

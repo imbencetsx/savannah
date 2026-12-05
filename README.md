@@ -187,13 +187,13 @@ How it is built, in `Sources/Search/`: `Spoof.swift` (the websites, the
 per-navigation User-Agent, each tab's frames), `SpoofMode.swift` (the page
 script), `SpoofSharing.swift` (sharing), `SpoofSettingsPage.swift`. The page
 script is part of each navigation's script list (`Tab.arm`), so Search's
-re-arming on every navigation never drops it. `python3 Tests/spoof_mode.py`
+re-arming on every navigation never drops it. `python3 Tests/savannah/spoof_mode.py`
 checks it end to end in a hidden probe, cross-origin frame included.
 
 Search runs on WebKit, not Chromium: Client Hints headers are not sent, and
 the fullscreen lock scales the page with WebKit's page zoom, so its real CSS
 layout can be a pixel off the display's size (what scripts read is exact).
-`python3 Tests/spoof_lock_share.py` checks the lock and a real tab share on an
+`python3 Tests/savannah/spoof_lock_share.py` checks the lock and a real tab share on an
 HTTPS page. Spoof Mode is best effort.
 
 ### Type Clipboard

@@ -19,14 +19,11 @@ import SwiftUI
 @MainActor
 enum SiteCardPanel {
     private static var panel: Panel?
-    private static var popover: NSPopover?
-    private static var popoverClosed: Any?
     private static var resign: Any?
 
-    static var isShown: Bool { panel != nil || popover?.isShown == true }
-    private static var cardWindow: NSWindow? { panel ?? popover?.contentViewController?.view.window }
+    static var isShown: Bool { panel != nil || SiteHubPanel.isShown } // [savannah] SiteHub's popover
     /// The tab the card that is up is about.
-    private(set) static weak var shownTab: Tab?
+    static weak var shownTab: Tab? // [savannah] set by SiteHubPanel too
 
     // MARK: - a pin's square
 
@@ -126,7 +123,7 @@ enum SiteCardPanel {
         // where the square is once picking it has settled.
         DispatchQueue.main.async {
             guard let square = square(for: tab.id, in: browser.window) else { return }
-            togglePin(for: tab, in: browser, under: square)
+            toggle(for: tab, in: browser, under: square, button: square, hub: true) // [savannah] a pin's is SiteHub
         }
     }
 
@@ -135,7 +132,7 @@ enum SiteCardPanel {
     static func geometry(_ browser: Browser) -> [String: [Double]] {
         var out: [String: [Double]] = [:]
         let rect = { (r: NSRect) in [r.minX, r.minY, r.width, r.height].map { Double($0) } }
-        if let cardWindow { out["card"] = rect(cardWindow.frame) }
+        if let card = panel ?? SiteHubPanel.window { out["card"] = rect(card.frame) } // [savannah]
         if let window = browser.window ?? Links.window { out["window"] = rect(window.frame) }
         if let window = browser.window ?? Links.window,
            let field = (window.firstResponder as? NSTextView)?.delegate as? NSTextField ?? anchor, field.window != nil {
@@ -253,69 +250,30 @@ enum SiteCardPanel {
         return (origin, above)
     }
 
-    /// AppKit draws the Liquid Glass and tracks the button as the window or
-    /// sidebar moves. Its arrow stays aimed at the button even near a screen edge.
-    static func toggleHub(for tab: Tab, in browser: Browser, from button: NSView) {
-        guard popover?.isShown != true else { return hide() }
-        guard button.window != nil, !button.bounds.isEmpty else { return }
-        hide()
-
-        let popover = NSPopover()
-        popover.animates = !Motion.reduced
-        let controller = NSViewController()
-        let host = FirstClick(rootView: AnyView(SiteHub(browser: browser, tab: tab, close: hide).fixedSize()))
-        host.frame.size = host.fittingSize
-        controller.view = host
-        popover.contentViewController = controller
-        popover.contentSize = host.frame.size
-        host.onResize = { [weak popover] size in
-            guard let popover, popover.isShown, size.width > 0, size.height > 0,
-                  size != popover.contentSize else { return }
-            popover.contentSize = size
-        }
-
-        self.popover = popover
-        hubButton = button
-        shownTab = tab
-        popoverClosed = NotificationCenter.default.addObserver(forName: NSPopover.didCloseNotification, object: popover, queue: .main) { _ in
-            MainActor.assumeIsolated { hide() }
-        }
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
-        watchForDeactivation()
-        watchClicks(from: button, dismissOnEscape: true)
-    }
-
-    private static func togglePin(for tab: Tab, in browser: Browser, under square: NSView) {
+    /// From a button of its own, the address bar's (AddressLine.swift): the
+    /// card under `line`, or put away if it is up. There is no edit to end
+    /// it there, so a click anywhere but the card, or the button again,
+    /// puts it away. `trailing`: lined up with the line's right end, where
+    /// the button is (#1967).
+    static func toggle(for tab: Tab, in browser: Browser, under line: NSView, button: NSView, trailing: Bool = false,
+                       hub: Bool = false) { // [savannah] hub
         guard !isShown else { return hide() }
-        show(for: tab, in: browser, under: square, hub: true)
-        hubButton = square
-        watchClicks(from: square, dismissOnEscape: false)
-    }
-
-    private static func watchClicks(from button: NSView, dismissOnEscape: Bool) {
-        let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-        clicks = NSEvent.addLocalMonitorForEvents(matching: dismissOnEscape ? events.union(.keyDown) : events) { [weak button] event in
-            let consume = MainActor.assumeIsolated {
-                if event.type == .keyDown {
-                    guard event.keyCode == 53, event.window != nil else { return false }
-                    hide()
-                    return true
-                }
+        show(for: tab, in: browser, under: line, trailing: trailing, hub: hub) // [savannah] hub
+        if hub { SiteHubPanel.button = button } // [savannah]
+        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak button] event in
+            MainActor.assumeIsolated {
+                // The button's own click toggles it; the card's is the card's.
                 let onButton = button.map { $0.window === event.window && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) } ?? false
-                if event.window !== cardWindow, !onButton { hide() }
-                return false
+                if event.window !== panel, !onButton { hide() }
             }
-            return consume ? nil : event
+            return event
         }
     }
     private static var clicks: Any?
-    /// The address bar's button the panel was opened from: an extension
-    /// pressed in the panel hangs its popup from it (SiteHub).
-    static weak var hubButton: NSView?
 
-    /// Under the tab's address or a pin, in the browser's window.
-    /// `trailing`: lined up with the spot's right end (#1967).
-    private static func show(for tab: Tab, in browser: Browser, under field: NSView, hub: Bool = false, trailing: Bool = false) {
+    /// Under `field`, the tab's address, in `browser`'s window.
+    private static func show(for tab: Tab, in browser: Browser, under field: NSView, trailing: Bool = false,
+                             hub: Bool = false) { // [savannah] hub
         guard let window = field.window else { return }
         hide()
         shownTab = tab
@@ -323,17 +281,16 @@ enum SiteCardPanel {
             SiteCardPanel.hide()
             browser.cancelTabEdit()
         }
-        let content: AnyView = hub
-            ? AnyView(SiteHub(browser: browser, tab: tab, close: close).fixedSize())
-            : AnyView(SiteCard(browser: browser, tab: tab, close: close).fixedSize())
-        let host = FirstClick(rootView: content)
+        let card = hub ? AnyView(SiteHub(browser: browser, tab: tab, close: close)) // [savannah]
+            : AnyView(SiteCard(browser: browser, tab: tab, close: close))
+        let host = FirstClick(rootView: AnyView(card.fixedSize()))
         let size = host.fittingSize
-        let corner: CGFloat = hub ? 16 : MenuMetrics.corner
+        let corner = hub ? SiteHubPanel.corner : MenuMetrics.corner // [savannah]
         let glass = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        glass.material = hub ? .hudWindow : .menu
+        glass.material = hub ? .hudWindow : .menu // [savannah]
         glass.state = .active
         glass.wantsLayer = true
-        glass.layer?.cornerRadius = corner
+        glass.layer?.cornerRadius = corner // [savannah]
         glass.layer?.cornerCurve = .continuous
         glass.layer?.masksToBounds = true
         glass.layer?.borderWidth = 0.5
@@ -341,7 +298,7 @@ enum SiteCardPanel {
         // The material behind the window ignores the layer's corners: a pale
         // square showed past each rounded one, before macOS 26 and on it too.
         // A mask rounds the material, and the window's shadow with it.
-        glass.maskImage = Self.rounded(corner)
+        glass.maskImage = Self.rounded(corner) // [savannah]
         host.frame = glass.bounds
         host.autoresizingMask = [.width, .height]
         glass.addSubview(host)
@@ -368,10 +325,6 @@ enum SiteCardPanel {
             panel.setFrame(frame, display: true)
         }
         self.panel = panel
-        watchForDeactivation()
-    }
-
-    private static func watchForDeactivation() {
         resign = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { SiteCardPanel.hide() }
         }
@@ -391,6 +344,7 @@ enum SiteCardPanel {
     }
 
     static func hide() {
+        SiteHubPanel.hide() // [savannah]
         shownTab = nil
         follower?.invalidate()
         follower = nil
@@ -398,12 +352,6 @@ enum SiteCardPanel {
         resign = nil
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
-        hubButton = nil
-        if let popoverClosed { NotificationCenter.default.removeObserver(popoverClosed) }
-        popoverClosed = nil
-        let closingPopover = popover
-        popover = nil
-        closingPopover?.close()
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
@@ -417,7 +365,7 @@ enum SiteCardPanel {
 
     /// Takes the first click even though its window never becomes key, and
     /// says when what it shows changes size.
-    private final class FirstClick: NSHostingView<AnyView> {
+    final class FirstClick: NSHostingView<AnyView> { // [savannah] SiteHubPanel's too
         var onResize: ((NSSize) -> Void)?
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func layout() {
@@ -439,7 +387,7 @@ struct SiteCard: View {
     let browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
-    let showsSpoof: Bool
+    let showsSpoof: Bool // [savannah] not inside SiteHub, which has its own
     let close: () -> Void
 
     /// One step in: the connection, said in full.
@@ -450,11 +398,11 @@ struct SiteCard: View {
     /// been asked, off the main thread: asking can go to the network.
     @State private var certified: Bool?
 
-    init(browser: Browser, tab: Tab, deeper: Bool = false, showsSpoof: Bool = true, close: @escaping () -> Void) {
+    init(browser: Browser, tab: Tab, deeper: Bool = false, showsSpoof: Bool = true, close: @escaping () -> Void) { // [savannah] showsSpoof
         self.browser = browser
         self.prefs = browser.prefs
         self.tab = tab
-        self.showsSpoof = showsSpoof
+        self.showsSpoof = showsSpoof // [savannah]
         self.close = close
         _deeper = State(initialValue: deeper)
     }
@@ -509,7 +457,7 @@ struct SiteCard: View {
             sound
             grounded
             darken
-            if showsSpoof { spoof }
+            if showsSpoof { SpoofCardRows(browser: browser, tab: tab, close: close) } // [savannah]
             if DevMode.host(of: tab.pageAddress) != nil {
                 Developer(tab: tab)
             }
@@ -596,48 +544,6 @@ struct SiteCard: View {
     @ViewBuilder private var darken: some View {
         if browser.canDusk(tab) {
             Darken(on: Binding(get: { tab.dusked }, set: { browser.dusk($0, tab) }))
-        }
-    }
-
-    /// Spoof Mode for this website (Spoof.swift), a switch like the
-    /// blocker's: the page reloads in the new mode. Its settings a row below.
-    @ViewBuilder private var spoof: some View {
-        if browser.canSpoof, browser.active === tab {
-            SpoofLine(browser: browser, tab: tab)
-            Row("Spoof Mode Settings…") { after { browser.showSpoofSettings() } }
-        }
-    }
-
-    private struct SpoofLine: View {
-        let browser: Browser
-        @ObservedObject var tab: Tab
-        @ObservedObject private var store = SpoofStore.shared
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text("Spoof Mode")
-                    .font(MenuMetrics.font)
-                    .foregroundStyle(Color(nsColor: .labelColor))
-                    .fixedSize()
-                Spacer(minLength: 24)
-                if let keys = ShortcutStore.shared.key(for: "view.spoof")?.display {
-                    Text(keys)
-                        .font(MenuMetrics.font)
-                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                        .fixedSize()
-                        .padding(.trailing, 8)
-                }
-                Switch(on: Binding(get: { store.applies(to: tab.pageAddress) },
-                                   set: { store.set($0, for: tab.pageAddress) }))
-                    .accessibilityRepresentation {
-                        Toggle("Spoof Mode", isOn: Binding(get: { store.applies(to: tab.pageAddress) },
-                                                           set: { store.set($0, for: tab.pageAddress) }))
-                    }
-            }
-            .padding(.leading, MenuMetrics.text)
-            .padding(.trailing, MenuMetrics.trailing)
-            .frame(height: MenuMetrics.row)
-            .help("Spoof Mode for this website; the page reloads")
         }
     }
 
@@ -958,7 +864,7 @@ struct SiteCard: View {
     /// a menu puts its text, a key equivalent at the end, the accent colour
     /// behind it and white letters under the pointer. A line that opens more
     /// ends in the submenu's chevron.
-    private struct Row: View {
+    struct Row: View { // [savannah] not private: SpoofCardRows
         let title: String
         var keys = ""
         var submenu = false

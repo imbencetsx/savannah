@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spoof Mode (Spoof.swift), checked in the real app in a hidden probe.
 
-Build first (`./build.sh`), then `python3 Tests/spoof_mode.py`. The app is
+Build first (`./build.sh`), then `python3 Tests/savannah/spoof_mode.py`. The app is
 started hidden in a world of its own, driven through ./bench's socket, and
 quit; its settings and files are removed afterwards.
 
@@ -26,7 +26,7 @@ import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import split_view as sv  # noqa: E402
 
 sv.use("spoof-tests")

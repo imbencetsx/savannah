@@ -1,0 +1,47 @@
+# savannah changelog
+
+What savannah adds to Search, and changes in it, newest first. Search's own
+changes are in [CHANGELOG.md](CHANGELOG.md), which stays exactly as Search
+writes it, so merging a new Search never conflicts there. Every line here is
+a patch listed in [PATCHES.md](PATCHES.md).
+
+## Unreleased
+
+### Changed
+
+- savannah is kept as patches on Search: what is only savannah's lives in
+  `Sources/Search/Savannah/`, `Tests/SearchTests/Savannah/` and
+  `Tests/savannah/`, and Search's own files carry only short hooks into it,
+  each marked `[savannah]`. `./savannah.sh` shows how much of Search it
+  touches, finds a change left unmarked, and merges a new Search.
+- Search 1.0.25 merged. Its Liquid Glass on pinned squares (Settings ›
+  Glass on pinned squares) replaces savannah's own glass on the live pin:
+  the same thing, gliding from square to square. Back, forward and reload
+  go down to a row of their own under 176 points, as in Search, sized by
+  Sidebar sizing.
+
+### Added
+
+- Spoof Mode › Stay active, off until you turn it on: the page moves the pointer a little now and then on spoofed websites, and while the Mac is idle the app moves it into the page in the window in front, to help Teams and similar sites keep showing you available. `swift test --filter SpoofStayActiveTests`, `python3 Tests/savannah/spoof_presence.py`
+- Settings › Appearance › Window › Glass tuning (Experimental), off unless turned on: the glass's own blur and saturation, its brightness, and a colour of your own over it, Frosted or Liquid Glass. `swift test --filter GlassTuneTests`
+- Settings › Appearance › Tabs › Sidebar sizing (Experimental), off unless turned on: the column's rows, gaps, icons, address bar and top bar in points, and where the traffic lights sit. `swift test --filter SidebarLightsTests`
+- Closing the last tab goes to a pin, or leaves the window empty, rather than a tab called New tab. `swift test --filter LastTabNewTabTests`
+- The window's buttons show their colours under the pointer, and the address bar's placeholder reads on glass.
+- Links from other apps open as a full tab in the window you were in.
+- Default browser: any copy of the app counts as savannah, and the copy that
+  asks is the one links go to.
+- ⌃Tab switcher on Liquid Glass, as the Mac's ⌘Tab.
+- Spoof Mode lets plain keys reach the page, so a video player's own keys work.
+- The address bar's panel: the site's switches, its extensions and quick
+  actions in a popover of Liquid Glass (SiteHub).
+- Spoof Mode, per website, with tab and screen sharing; Type Clipboard
+  (`⌃⌘V`); oasis's ⌘T field over the page. See README.md.
+
+### Fixed
+
+- Failed loads show a full-page error with retry and Back. Eligible insecure connections offer a certificate-specific exception or a one-time HTTP retry under Advanced.
+- The folded sidebar keeps its Liquid Glass surface when it hovers over a page, follows the window's corner radius, and shades the page beneath the glass with a fade past its inner edge.
+- The address bar opens short hosts with a port and IP addresses directly over HTTP. A bare short name such as `lab-02` still searches.
+- YouTube's unread count stays out of the tab bar and sidebar. Instagram uses a compact badge beside its title.
+- The window buttons keep their native shape and shading in gray until the pointer reaches them.
+- Closing the last regular tab selects a pinned tab if one is available, or leaves the window empty when there are no tabs left. Putting away the last open pin leaves the pins available in the sidebar.

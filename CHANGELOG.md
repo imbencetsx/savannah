@@ -11,23 +11,6 @@ in [ROADMAP.md](ROADMAP.md).
 
 ## Unreleased
 
-### Added
-
-- [savannah] Spoof Mode › Stay active, off until you turn it on: the page moves the pointer a little now and then on spoofed websites, and while the Mac is idle the app moves it into the page in the window in front, to help Teams and similar sites keep showing you available. `swift test --filter SpoofStayActiveTests`, `python3 Tests/spoof_presence.py`
-- [savannah] Settings › Appearance › Window › Glass tuning (Experimental), off unless turned on: the glass's own blur and saturation, its brightness, and a colour of your own over it, Frosted or Liquid Glass. `swift test --filter GlassTuneTests`
-- [savannah] Settings › Appearance › Tabs › Sidebar sizing (Experimental), off unless turned on: the column's rows, gaps, icons, address bar and top bar in points, and where the traffic lights sit. `swift test --filter SidebarLightsTests`
-- [savannah] Closing the last tab goes to a pin, or leaves the window empty, rather than a tab called New tab. `swift test --filter LastTabNewTabTests`
-- [savannah] The window's buttons show their colours under the pointer, and the address bar's placeholder reads on glass.
-
-### Fixed
-
-- [savannah] Failed loads show a full-page error with retry and Back. Eligible insecure connections offer a certificate-specific exception or a one-time HTTP retry under Advanced.
-- [savannah] The folded sidebar keeps its Liquid Glass surface when it hovers over a page, follows the window's corner radius, and shades the page beneath the glass with a fade past its inner edge.
-- [savannah] The address bar opens short hosts with a port and IP addresses directly over HTTP. A bare short name such as `lab-02` still searches.
-- [savannah] YouTube's unread count stays out of the tab bar and sidebar. Instagram uses a compact badge beside its title.
-- The window buttons keep their native shape and shading in gray until the pointer reaches them.
-- Closing the last regular tab selects a pinned tab if one is available, or leaves the window empty when there are no tabs left. Putting away the last open pin leaves the pins available in the sidebar.
-
 ### Held back
 
 Not in this version, kept on main for a later one:

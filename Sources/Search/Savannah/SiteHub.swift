@@ -310,7 +310,7 @@ private struct HubExtensions: View {
     }
 
     private func press(_ id: String) {
-        let anchor = SiteCardPanel.hubButton
+        let anchor = SiteHubPanel.button
         close()
         if let anchor, anchor.window != nil { extensions.registerAnchor(anchor, for: id, in: browser) }
         extensions.press(id, in: browser)

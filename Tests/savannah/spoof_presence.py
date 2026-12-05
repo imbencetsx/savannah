@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spoof Mode › Stay active (SpoofPresence.swift), in the real app.
 
-Build first (`./build.sh`), then `python3 Tests/spoof_presence.py`.
+Build first (`./build.sh`), then `python3 Tests/savannah/spoof_presence.py`.
 
 What it checks, on a local page that counts the pointer moves it hears:
 - off for the site: nothing moves the pointer on its own;
@@ -26,7 +26,7 @@ import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import split_view as sv  # noqa: E402
 
 sv.use("spoof-presence")
