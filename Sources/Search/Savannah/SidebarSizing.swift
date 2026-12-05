@@ -66,3 +66,81 @@ enum SidebarMeasure: String, CaseIterable, Identifiable {
         }
     }
 }
+
+// [savannah] Settings › Sidebar sizing, experimental: the column's own sizes
+// count only while it is on. Off, the column is drawn at its defaults, and
+// the sizes chosen are kept for when it is on again. The switch and the
+// sizes are stored in Preferences (Prefs.swift); Search's sideRow,
+// sideTitle and pinSquare ask here.
+extension Preferences {
+    /// The column's side margins.
+    var sideInset: CGFloat { iconColumn ? 10 : sidebarSize(.inset) }
+    /// The space between two of the column's rows.
+    var sideRowGap: CGFloat { iconColumn ? 2 : sidebarSize(.tabSpacing) }
+
+    func sideMark(pinned: Bool) -> CGFloat {
+        if iconColumn { return defaultSidebarSize(.tabIcon) }
+        return sidebarSize(pinned ? .pinnedTabIcon : .tabIcon)
+    }
+
+    func pinMark(in tileSize: CGFloat) -> CGFloat {
+        if let custom = chosenSizes[SidebarMeasure.pinIcon.rawValue] {
+            return min(CGFloat(custom), tileSize)
+        }
+        return tileSize * 16 / 34
+    }
+
+    /// The sizes chosen, while Sidebar sizing is on; none while it is off.
+    var chosenSizes: [String: Double] { sidebarSizing ? sidebarSizes : [:] }
+
+    func sidebarSize(_ measure: SidebarMeasure) -> CGFloat {
+        // The width is the column's own, dragged at its edge: it counts
+        // whether Sidebar sizing is on or not.
+        if measure == .width { return max(sideWidth, sidebarRange(measure).lowerBound) }
+        return chosenSizes[measure.rawValue].map { CGFloat($0) } ?? defaultSidebarSize(measure)
+    }
+
+    func sidebarRange(_ measure: SidebarMeasure) -> ClosedRange<CGFloat> {
+        if measure == .width, narrowsToIcons { return Metrics.narrowLine...Metrics.sideMax }
+        return measure.range
+    }
+
+    func setSidebarSize(_ value: CGFloat, for measure: SidebarMeasure) {
+        guard value.isFinite else { return }
+        let range = sidebarRange(measure)
+        let value = min(range.upperBound, max(range.lowerBound, value))
+        if measure == .width {
+            sideWidth = value
+            narrowed = false
+        } else {
+            sidebarSizes[measure.rawValue] = Double(value)
+        }
+    }
+
+    func resetSidebarSizes() {
+        sidebarSizes = [:]
+        sideWidth = Metrics.side
+        narrowed = false
+    }
+
+    func defaultSidebarSize(_ measure: SidebarMeasure) -> CGFloat {
+        switch measure {
+        case .width: return Metrics.side
+        case .inset: return 10
+        case .tabSpacing: return 2
+        case .pinSpacing: return 4
+        case .topBar: return Metrics.fullStrip
+        // Where they always were: 16 in, down the top bar's middle (Lights.centre).
+        case .lightsLeft: return Lights.homeX
+        case .lightsTop: return Metrics.strip / 2
+        case .navigationButton: return 26
+        case .addressHeight, .tabHeight: return roomyTabs ? 36 : 28
+        case .addressText: return 13
+        case .addressButton: return 22
+        case .tabText: return roomyTabs ? 14 : 12.5
+        case .tabIcon, .pinnedTabIcon: return roomyTabs ? 17 : 15
+        case .pinIcon: return pinSquare * 16 / 34
+        case .pinHeight: return SideBar.square(roomy: roomyTabs, squares: roomySquares)
+        }
+    }
+}
