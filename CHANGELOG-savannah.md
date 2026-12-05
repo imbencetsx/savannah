@@ -14,6 +14,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
   `Tests/savannah/`, and Search's own files carry only short hooks into it,
   each marked `[savannah]`. `./savannah.sh` shows how much of Search it
   touches, finds a change left unmarked, and merges a new Search.
+  PATCHES.md lists every patch, its hooks and where it overlaps Search;
+  README.md is Search's again, and savannah's own page is SAVANNAH.md.
 - Search 1.0.25 merged. Its Liquid Glass on pinned squares (Settings ›
   Glass on pinned squares) replaces savannah's own glass on the live pin:
   the same thing, gliding from square to square. Back, forward and reload
@@ -35,7 +37,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - The address bar's panel: the site's switches, its extensions and quick
   actions in a popover of Liquid Glass (SiteHub).
 - Spoof Mode, per website, with tab and screen sharing; Type Clipboard
-  (`⌃⌘V`); oasis's ⌘T field over the page. See README.md.
+  (`⌃⌘V`); oasis's ⌘T field over the page. See SAVANNAH.md.
 
 ### Fixed
 

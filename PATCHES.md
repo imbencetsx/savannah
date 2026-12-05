@@ -1,0 +1,121 @@
+# Patches
+
+savannah is **Search with patches on top**. Search
+([driceroland/Search](https://github.com/driceroland/Search), the `upstream`
+remote) is the browser; savannah is the set of changes laid over it. Every
+new Search is merged in, so the patches are kept small, kept apart from
+Search's own code, and marked where they have to touch it.
+
+## The rule for conflicts
+
+When a merge brings in something from Search that savannah also does, **Search's
+code wins only where it does the same thing as savannah's, and does it
+better.** Then savannah's patch goes, and the change says so in
+CHANGELOG-savannah.md. Where Search's does less, or something different, savannah's
+stays, and the overlap is noted in the table below so the next merge looks at
+it again.
+
+Merged so far under that rule:
+
+- **Liquid Glass on pinned squares** (Search 1.0.25): Search's
+  `LiquidTab.glassOnPin` and its Settings switch, Glass on pinned squares
+  (`tabs.liquid.pins`), replaced savannah's own pin glass.
+- **The narrow column** (Search 1.0.25): Search's back, forward and reload
+  going down under the lights below 176 points is the base; Sidebar sizing
+  only sizes it (`SideBar.savannahHelmBelow` and the rest in
+  SidebarSizing.swift).
+
+## Where savannah's code goes
+
+| What | Where |
+| --- | --- |
+| Anything Search doesn't have | `Sources/Search/Savannah/` |
+| Its unit tests | `Tests/SearchTests/Savannah/` |
+| Its probes (Python, against a built app) | `Tests/savannah/` |
+| Its notes | `SAVANNAH.md`, `CHANGELOG-savannah.md`, this file |
+| Its icon | `Icon/AppIcon.icon`, `Icon/AppIcon.icns` |
+
+Search's own files (everything else) keep Search's code and comments. Where
+savannah has to change one, it hooks in as briefly as it can and marks the
+hook:
+
+- `// [savannah]` at the end of a line savannah wrote or changed, with a few
+  words on why where it isn't obvious (`# [savannah]` in shell and Python,
+  `<!-- [savannah] -->` in XML and Markdown).
+- `// [savannah] begin: what` … `// [savannah] end` around a block.
+- Where savannah takes Search's line out, a marker comment stays in its
+  place saying what Search had (`// [savannah] Search: if activeID == nil { newTab() }`).
+- Search's comments stay as Search wrote them. A comment that no longer
+  holds for savannah gets a `[savannah]` line after it, not a rewrite.
+
+`./savannah.sh untagged` lists every change to Search's files with no mark
+on it or around it; it should say "every change to Search is marked
+[savannah]" before anything is committed. `./savannah.sh footprint` shows how
+much of Search savannah changes, file by file.
+
+### Ways to hook in, smallest first
+
+1. **An extension in a Savannah file.** A computed property or method on
+   Search's type (`extension Tab` in ConnectionWarnings.swift, `extension
+   Preferences` in SidebarSizing.swift, `extension PageView` in
+   SpoofPageLock.swift). Stored properties and overrides can't go in an
+   extension: they stay in the class, in a marked block.
+2. **A hook that answers nil for "Search's answer".** Search's function asks
+   savannah first, in one line, and goes on as Search wrote it when savannah
+   has nothing to say: `SavannahSettings.applies`, `needs`, `apply`;
+   `SavannahBench.handles`.
+3. **A static that reads savannah's setting.** `SideBar.gap` and
+   `SideBar.pinGap` became computed statics reading Sidebar sizing, so the
+   forty-odd lines of Search's that use them are untouched.
+4. **Words keyed to Search's text.** `SavannahSettings.named` puts savannah's
+   name where Search's words mean the app, and `patched` changes the few rows
+   savannah says differently, matched on Search's own text: when Search
+   rewrites a line, savannah's change falls away instead of conflicting.
+5. **A view of savannah's own beside Search's.** Where savannah replaced a
+   whole view, Search's stays as Search has it, and savannah's is a separate
+   type the call sites switch to with a marked line:
+
+   | Search's | savannah's | What to check at a merge |
+   | --- | --- | --- |
+   | `Omnibox` | `OasisOmnibox` (OasisOmnibox.swift) | Search's fixes to `Omnibox` don't reach `OasisOmnibox`: read Omnibox.swift's diff and carry over what applies |
+   | `Trouble` (Stage.swift) | `ConnectionErrorPage` | the same, for the error page |
+   | `RestingLights` (Stage.swift) | `GreyLights` | the same, for the window's buttons while the app is behind |
+   | `SiteCard`'s popover | `SiteHub` in `SiteHubPanel` | `SiteCardPanel` hands over to `SiteHubPanel` from marked lines |
+
+6. **Marked lines in place.** For behaviour inside Search's own functions
+   (closing the last tab, the connection warnings in Browser's navigation
+   delegate, the switcher's glass), there is no way round it: the lines are
+   changed where they are, each marked.
+
+## The patches
+
+| Patch | Savannah's files | Hooks in Search's files | Overlap with Search |
+| --- | --- | --- | --- |
+| Name and icon | Brand.swift (`BrowserBrand`), `Icon/` | Window and menu titles, About, Settings words (`SavannahSettings.named`), build.sh's `BRAND` and the Info.plist | Search's `Logomark` and `Icon/icon.swift` are left unused |
+| Spoof Mode | Spoof*.swift, DisplayCapture, WebViewCapture*, WindowCaptureActivity, SpoofCardRows | Tab (scripts per navigation, the page lock block), Browser (User-Agent per navigation, popups), Sleep (reasons to stay awake), Settings (its page), SiteCard (`showsSpoof`), Shortcuts, Bench | none in Search |
+| Type Clipboard | ClipboardTyping.swift | Shortcuts (its command, ⌃⌘V) | none in Search |
+| The ⌘T overlay and address field | OasisOmnibox.swift | App, SplitView, AddressLine, HomeGrid, HomeTiles, IPhoneAsk (call sites); Omnibox's `AddressField` (centred placeholder, text colour) | Search's Omnibox; see above |
+| The address bar's panel | SiteHub.swift, SiteHubPanel.swift | AddressLine's button, SiteCard's panel | Search's site card stays for a click on the tab |
+| Connection warnings | ConnectionWarnings.swift, ConnectionErrorPage.swift | Tab (`connection`), Browser (`decidePolicyFor`, `fail`), Dialogs (certificates), Privacy (HTTPSFirst's `allowHTTP` and `insecureFallback`) | Search's certificate exceptions (`Dialogs.excused`) are the base; savannah adds going on past a failure, and over HTTP once |
+| Addresses | — | Address.swift: every IPv4 and IPv6 literal, and a short host with a port, over HTTP | Search sends only this Mac and the private ranges over HTTP; savannah's does more, so it stays |
+| The window left empty | — | Browser (`showNothing`, closing the last tab, ⌘W, Return, the switcher from an empty window), App's field | Search's Leave a new tab when the last tab closes (`tabs.newAfterLast`) is the base; savannah's default is off (Defaults.swift) |
+| Unload Tab | — | Sleep (`unload`, `manual`), Tab (`manuallyUnloaded`, kept in the session), TabBar's menu, the marks dimmed and greyed | Search 1.0.25's Put to Sleep does part of it; savannah's also takes a pin, marks the tab and keeps that across launches, so it stays in its place |
+| Sidebar sizing | SidebarSizing.swift, SavannahSettings, SavannahSettingsControls | Prefs (stored settings), Side (`gap`, `pinGap`, `inset`, the helm), TabBar (`Helm`'s width, the inset), AddressLine, Lights (`centre` 16 in rather than 26, set by Sidebar sizing; `shift`), Design's `Metrics` | Search's Roomier tabs and the narrow column are the base |
+| Glass tuning, Transparency's range, the folded column's glass | GlassTune.swift, SavannahSettings | Glass (marked blocks), Prefs, Fold | Search's Glass, Transparency and Grain are the base |
+| The switcher's glass look | — | TabSwitcher (one marked region) | Search's switcher, restyled |
+| Copied address toast (⇧⌘C) | — | Browser (`announcedAddress`), App (the toast) | Search's "Address copied" line, replaced |
+| savannah's defaults | Defaults.swift | Prefs (`register`, `newTabAfterLast`, links as tabs, pin after the last tab) | — |
+| Updates off | — | Updater (`enabled`, off by the Info.plist's `SearchAllowsUpstreamUpdates`), Settings and the menu leave Updates out | savannah has no update feed of its own |
+
+## Merging a new Search
+
+1. `./savannah.sh merge`: fetches Search, merges its main on a branch of its
+   own, `merge-search-<version>`, and lists the conflicts.
+2. For each conflict, find the patch above and keep it, or apply the rule:
+   Search's code wins where it does the same thing, better.
+3. Read Search's changes to `Omnibox`, `Trouble`, `RestingLights` and
+   `SiteCard` and carry what applies over to savannah's own versions.
+4. `swift build`, `swift test` (compare failures with Search's own: a test
+   that fails in Search fails here too, and a few tests drive the real mouse
+   and fail where nobody is at the Mac), `./savannah.sh untagged`.
+5. CHANGELOG-savannah.md says what changed for savannah; CHANGELOG.md stays Search's.
