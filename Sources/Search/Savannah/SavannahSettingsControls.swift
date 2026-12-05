@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+
+// [savannah] The controls of savannah's own Settings rows (SavannahSettings):
+// Sidebar sizing and Glass tuning, their sliders, colour and resets. Settings'
+// appearance page hands any id `draws` says yes to here, from one tagged line.
+struct SavannahSettingsControl: View {
+    let id: String
+    @ObservedObject var prefs: Preferences
+
+    static func draws(_ id: String) -> Bool {
+        id == "sidebar.sizing" || id == "window.glass.tuning"
+            || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
+    }
+
+    var body: some View {
+        switch id {
+        case "sidebar.sizing":
+            Switch(on: Binding(
+                get: { prefs.sidebarSizing },
+                set: { on in withAnimation(Motion.glide) { prefs.sidebarSizing = on } }
+            ))
+        case "sidebar.size.reset":
+            Pill("Reset") { prefs.resetSidebarSizes() }
+        case let id where id.hasPrefix(SidebarMeasure.idPrefix):
+            if let measure = SidebarMeasure(settingsID: id) {
+                HStack(spacing: 10) {
+                    Slider(value: Binding(get: { prefs.sidebarSize(measure) },
+                                          set: { prefs.setSidebarSize($0, for: measure) }),
+                           in: prefs.sidebarRange(measure), step: 0.5) {
+                        Text(measure.title)
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 145)
+                    Text(Double(prefs.sidebarSize(measure)).formatted(.number.precision(.fractionLength(0...1))))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Palette.muted)
+                        .frame(width: 34, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+            }
+        case "window.glass.tuning":
+            Switch(on: Binding(
+                get: { prefs.glassTuning },
+                set: { on in withAnimation(Motion.quick) { prefs.glassTuning = on } }
+            ))
+        case GlassTune.resetID:
+            Pill("Reset") { prefs.glassTune = .standard }
+        case GlassTune.tintID:
+            ColorPicker("Glass colour", selection: Binding(
+                get: { prefs.glassTune.tintColour },
+                set: { colour in if let hex = GlassTune.hex(NSColor(colour)) { prefs.glassTune.tint = hex } }
+            ), supportsOpacity: false)
+            .labelsHidden()
+        case let id where id.hasPrefix(GlassTune.idPrefix):
+            if let knob = GlassKnob(settingsID: id) {
+                HStack(spacing: 10) {
+                    Slider(value: Binding(get: { prefs.glassTune[knob] }, set: { prefs.glassTune[knob] = $0 }),
+                           in: knob.range) {
+                        Text(knob.title)
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 145)
+                    Text(knob.label(prefs.glassTune[knob]))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Palette.muted)
+                        .frame(width: 40, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+            }
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// What goes over the lines of one of savannah's experimental rows: a warning.
+struct SavannahSettingsNote: View {
+    let row: String
+
+    var body: some View {
+        switch row {
+        case "sidebar.sizing":
+            ExperimentalNote(text: "These sizes can make rows overlap, or make clicks and drags land on the wrong tab. Use Reset, or turn this off, if anything looks wrong.")
+                .padding(.bottom, 4)
+        case "window.glass.tuning":
+            ExperimentalNote(text: "This changes the Mac's own glass in ways it doesn't promise to keep. Text can get hard to read, and a macOS update can make it look different. Use Reset, or turn this off, if anything looks wrong.")
+                .padding(.bottom, 4)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// A short warning over a setting that isn't finished: a red sign and a
+/// line on what can go wrong, on a faint red ground.
+struct ExperimentalNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(.red)
+            (Text("Experimental. ").fontWeight(.semibold).foregroundColor(.red)
+                + Text(text).foregroundColor(Palette.muted))
+                .font(.system(size: 11.5))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.red.opacity(0.25), lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
