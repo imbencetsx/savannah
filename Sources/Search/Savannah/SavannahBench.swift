@@ -1,0 +1,103 @@
+import AppKit
+import WebKit
+
+// [savannah] Savannah's own bench commands, for its probes (Tests/savannah):
+// Spoof Mode, Unload Tab, a connection warning and Glass tuning. Bench's
+// `handle` hands each command here first, from one tagged line; false means
+// it is Search's.
+@MainActor
+enum SavannahBench {
+    static func handles(_ verb: String, _ request: [String: Any], _ browser: Browser,
+                        _ answer: @escaping ([String: Any]) -> Void,
+                        find: ([String: Any], Browser) -> Tab?,
+                        missing: ([String: Any]) -> [String: Any]) -> Bool {
+        switch verb {
+        case "unload": 
+            guard Store.testing else { answer(["error": "unload is for test runs"]); return true }
+            guard let tab = find(request, browser) else { answer(missing(request)); return true }
+            browser.unload(tab) { said in answer(["said": said, "asleep": tab.asleep, "unloaded": tab.manuallyUnloaded]) }
+
+        case "connectionfailure":
+            guard Store.testing else { answer(["error": "connectionfailure is for test runs"]); return true }
+            guard let tab = find(request, browser) else { answer(missing(request)); return true }
+            let warning = tab.connectionWarning
+            let kind: String
+            switch warning {
+            case .certificate: kind = "certificate"
+            case .http: kind = "http"
+            case nil: kind = ""
+            }
+            if request["proceed"] as? Bool == true {
+                tab.proceedPastConnectionFailure(warning, at: tab.failedAt)
+            }
+            answer(["failure": tab.failure ?? "", "warning": kind])
+
+        case "spoof": 
+            // Spoof Mode (Spoof.swift): {"site": HOST, "on": BOOL, "subdomains": BOOL}
+            // turns it on or off for a website (its tabs reload, as the switch
+            // does); {"settings": {...}} merges feature switches and identity.
+            // Answers with the websites and the settings as they now stand.
+            let store = SpoofStore.shared
+            // "id" with "occlusion": false — test runs only: the tab's page
+            // counts as on screen in a hidden probe (after `pages on`), so
+            // it draws frames as a page in a visible window does.
+            if Store.testing, request["occlusion"] as? Bool == false, let tab = find(request, browser) {
+                NativePiP.setOcclusionDetection(tab.web, enabled: false)
+            }
+            // "share": "browser" or "monitor" — test runs only: the share
+            // sheet answers itself with this tab, reported as that surface;
+            // "none" puts the sheet back.
+            if Store.testing, let surface = request["share"] as? String {
+                ShareConsent.automaticAnswer = surface == "none" ? nil : ShareChoice(display: nil, surface: surface)
+            }
+            // Stay active (SpoofPresence), test runs only: "nudgeEvery" (ms)
+            // for the page's own moves from its next script, and "nudge":
+            // true for the app's real move into the tab now.
+            if Store.testing, let every = request["nudgeEvery"] as? Int { SpoofPresence.scriptEvery = max(200, every) }
+            var nudged: Bool?
+            var nudgedKey: Bool?
+            if Store.testing, request["nudge"] as? Bool == true, let web = find(request, browser)?.built {
+                nudged = SpoofPresence.nudge(web)
+                nudgedKey = web.window?.isKeyWindow ?? false
+            }
+            if let host = request["site"] as? String {
+                let on = request["on"] as? Bool ?? true
+                if on {
+                    store.add(SpoofSite(host: host, includeSubdomains: request["subdomains"] as? Bool ?? false))
+                } else if let site = store.sites.first(where: { $0.host == host }) {
+                    store.remove(site)
+                }
+            }
+            if let changes = request["settings"] as? [String: Any],
+               var current = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) as? [String: Any] {
+                current.merge(changes) { $1 }
+                if let data = try? JSONSerialization.data(withJSONObject: current),
+                   let settings = try? JSONDecoder().decode(SpoofSettings.self, from: data) {
+                    store.settings = settings
+                }
+            }
+            let settings = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) ?? [:]
+            let sharing = SpoofStore.openTabs().filter { $0.spoof.sharing.isSharing }.map { String($0.id.uuidString.prefix(8)).lowercased() }
+            let locked = SpoofStore.openTabs().compactMap { tab -> [String: Any]? in
+                guard let web = tab.built, web.spoofLocked else { return nil }
+                return ["id": String(tab.id.uuidString.prefix(8)).lowercased(), "zoom": Double(web.pageZoom),
+                        "frame": [web.frame.minX, web.frame.minY, web.frame.width, web.frame.height].map(Double.init),
+                        "space": web.superview.map { [Double($0.bounds.width), Double($0.bounds.height)] } ?? [],
+                        "size": [Double(web.lockedSize.width), Double(web.lockedSize.height)]]
+            }
+            answer(["sharing": sharing, "locked": locked, "nudged": nudged as Any, "key": nudgedKey as Any,
+                    "sites": store.sites.map { ["host": $0.host, "subdomains": $0.includeSubdomains] },
+                    "settings": settings, "userAgent": store.settings.identity?.userAgent ?? ""])
+
+        case "glasstune": 
+            // Glass tuning (GlassTune.swift): the window's glass panes, with
+            // each one's backdrop blur and saturation as it is drawn.
+            answer(["glass": GlassPanes.report(browser.window),
+                    "window": browser.window?.contentView?.superview.map { GlassTuner.report($0) } ?? []])
+
+        default:
+            return false
+        }
+        return true
+    }
+}

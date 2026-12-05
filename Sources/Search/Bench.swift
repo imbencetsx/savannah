@@ -402,6 +402,8 @@ final class Bench {
             }
         }
 
+        // Spoof Mode, Unload Tab, connection warnings and Glass tuning (SavannahBench).
+        if SavannahBench.handles(verb, request, browser, answer, find: { find($0, in: $1) }, missing: missing) { return } // [savannah]
         switch verb {
         case "layouts":
             // Test runs only: every frame the pages on screen take, looked at
@@ -582,26 +584,6 @@ final class Bench {
             guard let tab = find(request, in: browser) else { answer(missing(request)); return }
             // With "hand", as Put to Sleep asks: a pin on screen's space too (#1900).
             browser.sleep(tab, byHand: request["hand"] as? Bool == true) { said in answer(["said": said, "asleep": tab.asleep]) }
-
-        case "unload": // [savannah]
-            guard Store.testing else { answer(["error": "unload is for test runs"]); return }
-            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
-            browser.unload(tab) { said in answer(["said": said, "asleep": tab.asleep, "unloaded": tab.manuallyUnloaded]) }
-
-        case "connectionfailure":
-            guard Store.testing else { answer(["error": "connectionfailure is for test runs"]); return }
-            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
-            let warning = tab.connectionWarning
-            let kind: String
-            switch warning {
-            case .certificate: kind = "certificate"
-            case .http: kind = "http"
-            case nil: kind = ""
-            }
-            if request["proceed"] as? Bool == true {
-                tab.proceedPastConnectionFailure(warning, at: tab.failedAt)
-            }
-            answer(["failure": tab.failure ?? "", "warning": kind])
 
         case "reload":
             // Every tab the bench opened, reloaded at once, as a run of ⌘R
@@ -1071,63 +1053,6 @@ final class Bench {
             answer(["tab": tab.map { Bench.short($0) } ?? "", "tabs": browser.players.map { Bench.short($0) },
                     "stilled": tab?.stilled ?? false,
                     "noisy": tab?.noisy ?? false, "sounding": browser.sounding.count])
-
-        case "spoof": // [savannah]
-            // Spoof Mode (Spoof.swift): {"site": HOST, "on": BOOL, "subdomains": BOOL}
-            // turns it on or off for a website (its tabs reload, as the switch
-            // does); {"settings": {...}} merges feature switches and identity.
-            // Answers with the websites and the settings as they now stand.
-            let store = SpoofStore.shared
-            // "id" with "occlusion": false — test runs only: the tab's page
-            // counts as on screen in a hidden probe (after `pages on`), so
-            // it draws frames as a page in a visible window does.
-            if Store.testing, request["occlusion"] as? Bool == false, let tab = find(request, in: browser) {
-                NativePiP.setOcclusionDetection(tab.web, enabled: false)
-            }
-            // "share": "browser" or "monitor" — test runs only: the share
-            // sheet answers itself with this tab, reported as that surface;
-            // "none" puts the sheet back.
-            if Store.testing, let surface = request["share"] as? String {
-                ShareConsent.automaticAnswer = surface == "none" ? nil : ShareChoice(display: nil, surface: surface)
-            }
-            // Stay active (SpoofPresence), test runs only: "nudgeEvery" (ms)
-            // for the page's own moves from its next script, and "nudge":
-            // true for the app's real move into the tab now.
-            if Store.testing, let every = request["nudgeEvery"] as? Int { SpoofPresence.scriptEvery = max(200, every) }
-            var nudged: Bool?
-            var nudgedKey: Bool?
-            if Store.testing, request["nudge"] as? Bool == true, let web = find(request, in: browser)?.built {
-                nudged = SpoofPresence.nudge(web)
-                nudgedKey = web.window?.isKeyWindow ?? false
-            }
-            if let host = request["site"] as? String {
-                let on = request["on"] as? Bool ?? true
-                if on {
-                    store.add(SpoofSite(host: host, includeSubdomains: request["subdomains"] as? Bool ?? false))
-                } else if let site = store.sites.first(where: { $0.host == host }) {
-                    store.remove(site)
-                }
-            }
-            if let changes = request["settings"] as? [String: Any],
-               var current = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) as? [String: Any] {
-                current.merge(changes) { $1 }
-                if let data = try? JSONSerialization.data(withJSONObject: current),
-                   let settings = try? JSONDecoder().decode(SpoofSettings.self, from: data) {
-                    store.settings = settings
-                }
-            }
-            let settings = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) ?? [:]
-            let sharing = SpoofStore.openTabs().filter { $0.spoof.sharing.isSharing }.map { String($0.id.uuidString.prefix(8)).lowercased() }
-            let locked = SpoofStore.openTabs().compactMap { tab -> [String: Any]? in
-                guard let web = tab.built, web.spoofLocked else { return nil }
-                return ["id": String(tab.id.uuidString.prefix(8)).lowercased(), "zoom": Double(web.pageZoom),
-                        "frame": [web.frame.minX, web.frame.minY, web.frame.width, web.frame.height].map(Double.init),
-                        "space": web.superview.map { [Double($0.bounds.width), Double($0.bounds.height)] } ?? [],
-                        "size": [Double(web.lockedSize.width), Double(web.lockedSize.height)]]
-            }
-            answer(["sharing": sharing, "locked": locked, "nudged": nudged as Any, "key": nudgedKey as Any,
-                    "sites": store.sites.map { ["host": $0.host, "subdomains": $0.includeSubdomains] },
-                    "settings": settings, "userAgent": store.settings.identity?.userAgent ?? ""])
 
         case "eval":
             // "little": true, in the newest small window's page.
@@ -2039,12 +1964,6 @@ final class Bench {
         case "foldframes":
             guard Store.testing else { answer(["error": "foldframes is for test runs"]); return }
             FoldFrames.run(browser, request, answer)
-
-        case "glasstune": // [savannah]
-            // Glass tuning (GlassTune.swift): the window's glass panes, with
-            // each one's backdrop blur and saturation as it is drawn.
-            answer(["glass": GlassPanes.report(browser.window),
-                    "window": browser.window?.contentView?.superview.map { GlassTuner.report($0) } ?? []])
 
         case "scrollframes":
             // A page flung up and down, frame by frame, in the staged window
