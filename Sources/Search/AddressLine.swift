@@ -140,7 +140,7 @@ struct AddressLine: View {
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {
                 if browser.editingInline {
-                    Omnibox(browser: browser, over: false, listOnly: frame.width)
+                    OasisOmnibox(browser: browser, over: false, listOnly: frame.width) // [savannah]
                         .offset(y: height + 4)
                 }
             }

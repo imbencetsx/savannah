@@ -1153,13 +1153,13 @@ struct ContentView: View {
             // whole window, as Arc's, in place of the page's (idea 753).
             // And over a peek, whose panel covers the pane's field. It
             // keeps the place the setting gives it (see fieldOverPeek).
-            Omnibox(browser: browser, over: true, high: browser.prefs.fieldOnWindow)
+            OasisOmnibox(browser: browser, over: true, high: browser.prefs.fieldOnWindow) // [savannah]
         } else if browser.prefs.splitView, browser.blankFieldOnWindow {
             // Keep the blank page's tiles with its field and use the page's
             // vertical room, with the full window's width.
             ZStack {
                 HomeGrid(browser: browser)
-                Omnibox(browser: browser, over: false, fitted: true, tab: browser.activeID)
+                OasisOmnibox(browser: browser, over: false, fitted: true, tab: browser.activeID) // [savannah]
             }
             .padding(.top, chrome.height)
             .padding(.bottom, farGap)
@@ -1178,7 +1178,7 @@ struct ContentView: View {
                 IPhoneAskNewTab(browser: browser)
                 // Higher up on an empty tab for whoever asked (Settings ›
                 // A new tab's field higher up); over a page it stays put.
-                Omnibox(browser: browser, over: !(browser.active?.isBlank ?? true),
+                OasisOmnibox(browser: browser, over: !(browser.active?.isBlank ?? true), // [savannah]
                         high: browser.prefs.newTabFieldHigh && (browser.active?.isBlank ?? true))
             }
             .padding(.leading, sideOnRight ? 0 : column)

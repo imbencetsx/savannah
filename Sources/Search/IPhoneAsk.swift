@@ -182,12 +182,12 @@ struct IPhoneAskNewTab: View {
     var body: some View {
         if !dismissed, IPhoneAsk.newTabShows(in: browser) {
             GeometryReader { page in
-                let width = Omnibox.fieldWidth(in: page.size.width)
+                let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
                 let grid = HomeGrid.height(browser, width: width)
                 IPhoneAskLine(spot: .newTab, centred: true)
                     .frame(width: width)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, Omnibox.fieldBottom(in: page.size.height) + 16 + (grid > 0 ? grid + 14 : 0))
+                    .padding(.top, OasisOmnibox.fieldBottom(in: page.size.height) + 16 + (grid > 0 ? grid + 14 : 0)) // [savannah]
             }
             .onAppear { IPhoneAsk.seenOnNewTab() }
         }

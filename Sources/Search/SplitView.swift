@@ -222,7 +222,7 @@ private struct PaneLayers: View {
                 if !browser.blankFieldOnWindow {
                     if tab.isBlank { HomeGrid(browser: browser) }
                     if !(browser.fieldOnWindow && !tab.isBlank), !browser.fieldOverPeek {
-                        Omnibox(browser: browser, over: !tab.isBlank, fitted: true, tab: tab.id)
+                        OasisOmnibox(browser: browser, over: !tab.isBlank, fitted: true, tab: tab.id) // [savannah]
                     }
                 }
             }
@@ -374,7 +374,7 @@ private struct OpenTabs: View {
         let list = candidates
         GeometryReader { geo in
             if !list.isEmpty {
-                let width = Omnibox.fieldWidth(in: geo.size.width)
+                let width = OasisOmnibox.fieldWidth(in: geo.size.width) // [savannah]
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Or bring in an open tab")
                         .font(.system(size: 11.5))
@@ -390,7 +390,7 @@ private struct OpenTabs: View {
                 .frame(width: width, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 // Under the field and the Home grid when present (#1381).
-                .offset(y: Omnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width))
+                .offset(y: OasisOmnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width)) // [savannah]
             }
         }
     }

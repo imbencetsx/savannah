@@ -254,7 +254,7 @@ final class HomeTilesTests: XCTestCase {
         let h = HomeTiles.chipHeight, g = HomeTiles.gap
         let widths = HomeTiles.widths(browser)
         XCTAssertEqual(widths.count, 12, "twelve chips, no +")
-        let lines = HomeTiles.lines(widths, in: Omnibox.maximumWidth)
+        let lines = HomeTiles.lines(widths, in: OasisOmnibox.maximumWidth) // [savannah]
         XCTAssertTrue((2...3).contains(lines), "twelve short names: two or three lines in the field's width, got \(lines)")
         XCTAssertEqual(HomeTiles.height(browser), CGFloat(lines) * h + CGFloat(lines - 1) * g)
         let narrow = HomeTiles.lines(widths, in: 200)

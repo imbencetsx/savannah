@@ -17,7 +17,7 @@ struct HomeGrid: View {
     /// How tall the grid stands under the field, nought when it isn't
     /// drawn: the open tabs an empty side of a Split View offers go under
     /// it, where they lay over its tiles (#1381).
-    static func height(_ browser: Browser, width: CGFloat = Omnibox.maximumWidth) -> CGFloat {
+    static func height(_ browser: Browser, width: CGFloat = OasisOmnibox.maximumWidth) -> CGFloat { // [savannah]
         // Settings › Site tiles on a new tab: the same folder, drawn as
         // tiles with icons that can be changed there (HomeTiles.swift).
         if browser.prefs.homeTiles { return HomeTiles.height(browser, width: width) }
@@ -36,7 +36,7 @@ struct HomeGrid: View {
            case let sites = browser.bookmarks.homeSites, !sites.isEmpty {
             // As wide as the field, just below it.
             GeometryReader { page in
-                let width = Omnibox.fieldWidth(in: page.size.width)
+                let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                     ForEach(sites) { site in
                         Button { site.address.map(browser.openBookmark) } label: {
@@ -55,7 +55,7 @@ struct HomeGrid: View {
                 }
                 .frame(width: width)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, Omnibox.fieldBottom(in: page.size.height) + 10)
+                .padding(.top, OasisOmnibox.fieldBottom(in: page.size.height) + 10) // [savannah]
             }
         }
     }
