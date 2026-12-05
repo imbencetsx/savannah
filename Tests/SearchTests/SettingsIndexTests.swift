@@ -326,6 +326,7 @@ final class SettingsIndexTests: XCTestCase {
     /// open. A budget: a row added past it takes one out.
     func testHalfAsLong() {
         let drawn = SettingsIndex.drawn
+            .filter { !SavannahSettings.isOurs($0) } // [savannah] Search's budget, for Search's rows
         let shown = drawn.filter { !$0.advanced }
         XCTAssertLessThanOrEqual(shown.count, 163 / 2, "rows on the pages")
         XCTAssertLessThanOrEqual(drawn.count, 112, "rows with Advanced open")

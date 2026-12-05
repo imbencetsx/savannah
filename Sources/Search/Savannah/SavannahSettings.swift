@@ -1,0 +1,222 @@
+import Foundation
+
+// [savannah] Savannah's part of Settings' index: the rows Search doesn't
+// have (Spoof Mode, Glass tuning, Sidebar sizing), the few of Search's rows
+// savannah says differently, and the name. SettingsIndex keeps Search's rows
+// as Search writes them and calls in here from five tagged lines: `groups`,
+// `items`, `applies`, `needs`, and the bench's `values` and `apply`.
+enum SavannahSettings {
+    static let groups: [SettingsGroup] = [
+        // Drawn by SpoofSettingsPage itself; here so the find field reaches it.
+        .init(id: "spoof", page: .spoof, title: "Spoof Mode", icon: "theatermasks"),
+    ]
+
+    // MARK: - rows
+
+    /// Search's rows with savannah's: each of ours after the row of Search's
+    /// it belongs beside (at the end when that row is gone), Search's own
+    /// with the name and the lines savannah changed.
+    static func woven(into search: [SettingsItem]) -> [SettingsItem] {
+        var rows = search.map(patched)
+        for (row, anchor) in beside {
+            let at = rows.firstIndex { $0.id == anchor }.map { $0 + 1 } ?? rows.endIndex
+            rows.insert(row, at: at)
+        }
+        return rows + spoof + sizing + tuning
+    }
+
+    /// Whether a row is savannah's own, not one of Search's.
+    static func isOurs(_ item: SettingsItem) -> Bool {
+        ours.contains(item.id)
+    }
+    private static let ours = Set((beside.map(\.0) + spoof + sizing + tuning).map(\.id))
+
+    /// Rows that go after a row of Search's.
+    private static let beside: [(SettingsItem, after: String)] = [
+        (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
+                      title: "Glass tuning (Experimental)", detail: "Set the glass's own blur, saturation, brightness and colour. Not finished yet",
+                      keys: [GlassTune.onKey],
+                      words: ["glass", "liquid glass", "blur", "saturation", "brightness", "colour", "color", "tint", "customize", "experimental", "beta"],
+                      parent: "window.glass"),
+         after: "window.glass.grain"),
+        (SettingsItem(id: "sidebar.sizing", group: "tablook", icon: "slider.horizontal.3",
+                      title: "Sidebar sizing (Experimental)", detail: "Set the sidebar's own sizes in points. Not finished yet",
+                      keys: [SidebarMeasure.onKey],
+                      words: ["size", "width", "height", "spacing", "density", "customize", "experimental", "beta"]),
+         after: "tabs.liquid.pins"),
+    ]
+
+    /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field).
+    private static let spoof: [SettingsItem] = [
+        .init(id: "spoof.sites", group: "spoof", icon: "theatermasks", title: "Spoof Mode websites",
+              detail: "The websites Spoof Mode is on for, each with or without its subdomains",
+              words: ["spoof", "prism", "stealth", "user agent", "disguise", "site rules"], kind: .note, findOnly: true),
+        .init(id: "spoof.stayActive", group: "spoof", icon: "person.crop.circle.badge.checkmark", title: "Stay active",
+              detail: "Teams and the like keep showing you available", words: ["spoof", "teams", "available", "green", "away", "idle", "presence", "status", "slack"], kind: .note, findOnly: true),
+        .init(id: "spoof.focus", group: "spoof", icon: "eye", title: "Focus & document visibility",
+              detail: "The page is always visible and focused", words: ["spoof", "blur", "tab switch", "visibility"], kind: .note, findOnly: true),
+        .init(id: "spoof.fullscreen", group: "spoof", icon: "arrow.up.left.and.arrow.down.right", title: "Fullscreen lock",
+              detail: "The page always reports fullscreen", words: ["spoof", "full screen", "resize"], kind: .note, findOnly: true),
+        .init(id: "spoof.keyboard", group: "spoof", icon: "keyboard", title: "Selective keyboard listener filtering",
+              detail: "Shortcuts are hidden from key listeners", words: ["spoof", "keys", "shortcuts"], kind: .note, findOnly: true),
+        .init(id: "spoof.clipboard", group: "spoof", icon: "doc.on.clipboard", title: "Clipboard event protection",
+              detail: "Copy, cut and paste events are hidden from page scripts", words: ["spoof", "copy", "paste"], kind: .note, findOnly: true),
+        .init(id: "spoof.rightClick", group: "spoof", icon: "contextualmenu.and.cursorarrow", title: "Force enable right-click menu",
+              detail: "Pages cannot block the context menu", words: ["spoof", "context menu", "right click"], kind: .note, findOnly: true),
+        .init(id: "spoof.selection", group: "spoof", icon: "character.cursor.ibeam", title: "Text selection protection",
+              detail: "Select text anywhere; pages can't read the selection", words: ["spoof", "select", "highlight"], kind: .note, findOnly: true),
+        .init(id: "spoof.screenshare", group: "spoof", icon: "rectangle.on.rectangle", title: "Screenshare surface spoofing",
+              detail: "Share this tab or a screen, reported as a full screen or a tab", words: ["spoof", "screen share", "getDisplayMedia", "tab share"], kind: .note, findOnly: true),
+        .init(id: "spoof.cursor", group: "spoof", icon: "cursorarrow.rays", title: "Screenshare cursor containment",
+              detail: "The shared pointer parks inside the edge it left through", words: ["spoof", "pointer", "mouse"], kind: .note, findOnly: true),
+        .init(id: "spoof.drm", group: "spoof", icon: "lock.shield", title: "DRM capability spoofing",
+              detail: "Report the key systems the chosen browser would have", words: ["spoof", "widevine", "playready", "eme"], kind: .note, findOnly: true),
+        .init(id: "spoof.os", group: "spoof", icon: "desktopcomputer", title: "OS & platform spoofing",
+              detail: "Windows 11, Linux or macOS", words: ["spoof", "windows", "linux", "platform"], kind: .note, findOnly: true),
+        .init(id: "spoof.browser", group: "spoof", icon: "safari", title: "Browser identity spoofing",
+              detail: "Chrome, Edge, Firefox or Safari", words: ["spoof", "user agent", "chrome", "edge", "firefox"], kind: .note, findOnly: true),
+    ]
+
+    /// One line under Sidebar sizing for each size, and its reset.
+    private static let sizing: [SettingsItem] = SidebarMeasure.allCases.map { measure in
+        SettingsItem(id: measure.id, group: "tablook", icon: "slider.horizontal.3",
+                     title: measure.title, detail: "", keys: [measure.key], words: ["sidebar sizing"],
+                     within: "sidebar.sizing")
+    } + [
+        SettingsItem(id: "sidebar.size.reset", group: "tablook", icon: "arrow.counterclockwise",
+                     title: "Default sidebar sizes", detail: "", words: ["restore", "reset"],
+                     within: "sidebar.sizing"),
+    ]
+
+    /// One line under Glass tuning for each knob, its colour and its reset.
+    private static let tuning: [SettingsItem] = GlassKnob.allCases.map { knob in
+        SettingsItem(id: knob.id, group: "window", icon: "slider.horizontal.3",
+                     title: knob.title, detail: knob.detail, keys: [GlassTune.settingsKey], words: ["glass tuning", "glass"],
+                     within: "window.glass.tuning")
+    } + [
+        SettingsItem(id: GlassTune.tintID, group: "window", icon: "paintpalette",
+                     title: "Glass colour", detail: "The colour Colour strength lays over the glass",
+                     keys: [GlassTune.settingsKey], words: ["glass tuning", "glass", "tint", "color", "colour"],
+                     within: "window.glass.tuning"),
+        SettingsItem(id: GlassTune.resetID, group: "window", icon: "arrow.counterclockwise",
+                     title: "Default glass tuning", detail: "", words: ["restore", "reset", "glass tuning"],
+                     within: "window.glass.tuning"),
+    ]
+
+    /// A row of Search's as savannah says it: under its name, and with the
+    /// lines savannah's own behaviour changes. A change keyed to Search's
+    /// words does nothing once Search rewrites them, so a merge never
+    /// conflicts here; it only falls back to Search's line.
+    private static func patched(_ item: SettingsItem) -> SettingsItem {
+        var title = item.title, detail = item.detail, more = item.more, words = item.words
+        switch item.id {
+        case "window.glass.clear":
+            // Settings has it with spaces on too (see `applies`).
+            detail = "Adjusts how much shows through the glass. Also in a space's Colour…"
+        case "tabs.liquid":
+            // The glass rides the sidebar as icons only too (see `applies`).
+            more = more?.replacingOccurrences(of: "It bends the tabs it passes over.",
+                                              with: "It bends the tabs it passes over, and the sidebar as icons only too.")
+        case "tabs.newAfterLast":
+            // Savannah leaves no new tab by default (SavannahDefaults).
+            title = "Closing the last tab"
+            detail = "By default, the window shows a pin or stays empty"
+            words.append("new tab")
+        default: break
+        }
+        return SettingsItem(id: item.id, group: item.group, icon: item.icon,
+                            title: named(title), detail: named(detail), more: more.map(named),
+                            keys: item.keys, words: words, kind: item.kind, parent: item.parent,
+                            findOnly: item.findOnly, advanced: item.advanced, within: item.within)
+    }
+
+    /// Search's words with savannah's name where they mean the app: not
+    /// "Search with" and "Search a site" (searching), "Search for iPhone"
+    /// (Search's iPhone app), or a path on disk.
+    static func named(_ text: String) -> String {
+        guard text.contains("Search") else { return text }
+        return text.replacingOccurrences(of: #"(?<![/\w])Search(?![/\w]| with\b| a site\b| for iPhone\b)"#,
+                                         with: NSRegularExpression.escapedTemplate(for: BrowserBrand.name),
+                                         options: .regularExpression)
+    }
+
+    // MARK: - when a row counts
+
+    /// Whether a row counts, where savannah decides it; nil for Search's
+    /// own answer.
+    @MainActor static func applies(_ item: SettingsItem, _ prefs: Preferences) -> Bool? {
+        // A build with no updater has nothing to say about updates.
+        if item.group == "updates", !Updater.enabled { return false }
+        if item.id.hasPrefix(SidebarMeasure.idPrefix) { return prefs.sidebar && !prefs.sideIcons && prefs.sidebarSizing }
+        if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
+        switch item.id {
+        case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
+        // The glass rides the sidebar as icons only too.
+        case "tabs.liquid": return LiquidTab.available
+        // In Settings with spaces on too, not only in a space's Colour…: it is
+        // one setting for every space, and was hard to find there alone.
+        case "window.glass.clear", "window.glass.grain", "window.glass.tuning": return prefs.glass
+        default: return nil
+        }
+    }
+
+    /// What a dimmed row says, where savannah decides it; nil for Search's.
+    static func needs(_ item: SettingsItem) -> String? {
+        if item.id.hasPrefix(SidebarMeasure.idPrefix) { return "Only with Sidebar sizing on and titles in the column" }
+        if item.id.hasPrefix(GlassTune.idPrefix) { return "Only with Glass and Glass tuning on" }
+        switch item.id {
+        case "sidebar.sizing": return "Only with titles in the column"
+        case "window.glass.tuning": return "Only with Glass on"
+        case "tabs.liquid": return "Liquid Glass needs macOS 26"
+        case "pages.dusk": return "Only while \(BrowserBrand.name) isn't set to Light"
+        case "inspector.dark": return "Only while \(BrowserBrand.name) isn't set to Dark"
+        default: return nil
+        }
+    }
+
+    // MARK: - for the bench
+
+    /// Savannah's controls as Settings shows them (Tests/settings_layout.py).
+    @MainActor static func values(_ prefs: Preferences) -> [String: Any] {
+        [
+            "sidebar.sizing.on": prefs.sidebarSizing,
+            "window.glass.tuning.on": prefs.glassTuning,
+            "window.glass.tune": Dictionary(uniqueKeysWithValues: GlassKnob.allCases.map { ($0.rawValue, prefs.glassTune[$0] as Any) } + [("tint", prefs.glassTune.tint as Any)]),
+            "sidebar.sizes": Dictionary(uniqueKeysWithValues: SidebarMeasure.allCases.map { ($0.rawValue, Double(prefs.sidebarSize($0))) }),
+        ]
+    }
+
+    /// One of savannah's controls moved as Settings moves it: whether it
+    /// took, or nil for an id that is Search's.
+    @MainActor static func apply(_ id: String, _ value: Any, to prefs: Preferences) -> Bool? {
+        if let measure = SidebarMeasure(settingsID: id) {
+            guard let size = value as? Double, size.isFinite else { return false }
+            prefs.setSidebarSize(CGFloat(size), for: measure)
+            return true
+        }
+        if let knob = GlassKnob(settingsID: id) {
+            guard let amount = value as? Double, amount.isFinite else { return false }
+            prefs.glassTune[knob] = amount
+            return true
+        }
+        switch id {
+        case GlassTune.tintID:
+            guard let hex = value as? String, GlassTune.colour(hex: hex) != nil else { return false }
+            prefs.glassTune.tint = hex.uppercased()
+        case "sidebar.size.reset":
+            guard value as? Bool == true else { return false }
+            prefs.resetSidebarSizes()
+        case GlassTune.resetID:
+            guard value as? Bool == true else { return false }
+            prefs.glassTune = .standard
+        default:
+            return nil
+        }
+        return true
+    }
+}
+
+extension Array where Element == SettingsItem {
+    /// Search's rows with savannah's woven in (see SavannahSettings).
+    func savannah() -> [SettingsItem] { SavannahSettings.woven(into: self) }
+}
