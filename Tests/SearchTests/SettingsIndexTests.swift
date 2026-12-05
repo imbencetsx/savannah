@@ -143,8 +143,9 @@ final class SettingsIndexTests: XCTestCase {
                 XCTAssertEqual(SettingsIndex.needs(row, prefs), "Only with Glass on, in Appearance › Window")
                 prefs.glass = true
                 prefs.usesSpaces = true
-                XCTAssertFalse(SettingsIndex.applies(row, prefs))
-                XCTAssertEqual(SettingsIndex.needs(row, prefs), "With spaces on, in the space's menu › Colour…")
+                // [savannah] Transparency and Grain stay in Settings with
+                // spaces on too, beside the space's Colour….
+                XCTAssertTrue(SettingsIndex.applies(row, prefs))
                 prefs.usesSpaces = false
                 XCTAssertTrue(SettingsIndex.applies(row, prefs))
             }
