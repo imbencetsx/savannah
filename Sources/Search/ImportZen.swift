@@ -188,12 +188,17 @@ enum Zen {
             var chain: [String] = []
             var at = tab["groupId"] as? String
             var live = false
-            while let id = at, let folder = folders[id], chain.count < 64, !chain.contains(id) {
+            // Split views are left out of the chain, so a loop of them never
+            // grows it: the folders seen are what stop the walk.
+            var seen: Set<String> = []
+            while let id = at, let folder = folders[id], seen.count < 64, seen.insert(id).inserted {
                 if folder.live { live = true }
                 if !folder.split { chain.append(id) }
                 at = folder.parent
             }
             guard !live else { continue }
+            // [savannah] stopped by the limit with a folder still above: unknown whether it is live, so not brought
+            if seen.count >= 64, let id = at, folders[id] != nil, !seen.contains(id) { continue } // [savannah]
             tree.place(.item(item), in: chain, space: space, names: folders.mapValues { $0.name })
         }
         return ArcSidebar(favorites: essentials, favoritesByProfile: ["Default": essentials],

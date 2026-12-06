@@ -35,4 +35,26 @@ final class SidebarLightsTests: XCTestCase {
         prefs.setSidebarSize(500, for: .lightsLeft)
         XCTAssertEqual(Lights.centre.x, SidebarMeasure.lightsLeft.range.upperBound, "held to its range")
     }
+
+    /// Lower than the top bar, the lights lay over back, forward and reload
+    /// gone down to their own row in a narrow column: they stay in the bar,
+    /// whatever was set before the bar was made shorter.
+    func testTheLightsStayInsideTheTopBar() {
+        let prefs = Shared.prefs
+        let previous = (prefs.tabsLayout, prefs.sidebarSizing)
+        defer {
+            (prefs.tabsLayout, prefs.sidebarSizing) = previous
+            prefs.resetSidebarSizes()
+        }
+        prefs.tabsLayout = .left
+        prefs.sidebarSizing = true
+        prefs.setSidebarSize(40, for: .lightsTop)
+        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 40, "inside the usual bar")
+        prefs.setSidebarSize(32, for: .topBar)
+        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 32 - Preferences.lightsFoot, "held inside a shorter bar")
+        XCTAssertEqual(prefs.sidebarRange(.lightsTop).upperBound, 32 - Preferences.lightsFoot)
+        XCTAssertLessThanOrEqual(Lights.centre.y + 7, Metrics.strip, "a light's foot within the bar")
+        prefs.setSidebarSize(72, for: .topBar)
+        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 40, "where it was set, once there is room again")
+    }
 }

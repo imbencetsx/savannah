@@ -1,5 +1,5 @@
 import AppKit
-import Network
+import Network // [savannah]
 
 // What you type has to be a place. There is no search here, so this either
 // hands back a URL or hands back nothing — and nothing is worth saying out
@@ -59,18 +59,23 @@ enum Address {
         // in front of it. "hello world" is not a website, and neither is "todo".
         let head = text.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
         guard !head.contains("@") else { return nil }   // an email address
-        // An unbracketed IPv6 literal is the whole host. A port needs brackets.
+        // An unbracketed IPv6 literal is the whole host. A port needs brackets. [savannah]
+        // [savannah] begin
         if head.contains(":"), IPv6Address(String(head)) != nil {
             return URL(string: "http://[\(head)]" + text.dropFirst(head.count))
         }
+        // [savannah] end
 
+        // [savannah] begin
         let hostEnd = head.firstIndex(of: "]").map { head.index(after: $0) }
             ?? head.firstIndex(of: ":") ?? head.endIndex
         let host = head[..<hostEnd].lowercased()
         let port = head[hostEnd...]
         let goodPort = port.isEmpty || (port.first == ":" && port.dropFirst().allSatisfy { $0.isASCII && $0.isNumber }
                                          && UInt16(port.dropFirst()) != nil)
+        // [savannah] end
 
+        // [savannah] begin
         let octets = host.split(separator: ".", omittingEmptySubsequences: false)
         let ipv4 = octets.count == 4 && octets.allSatisfy {
             $0.allSatisfy { $0.isASCII && $0.isNumber } && UInt8($0) != nil
@@ -86,11 +91,14 @@ enum Address {
         // ports were checked here: Foundation says whether it is an address,
         // so example.com:… isn't handed to search on our word alone.
         guard goodPort else { return directHTTP ? nil : URL(string: "https://" + text) }
+        // [savannah] end
 
-        // Local servers and IP literals commonly serve HTTP. A supplied
+        // Local servers and IP literals commonly serve HTTP. A supplied [savannah]
+        // [savannah] begin
         // scheme is handled above, so HTTPS can always be requested explicitly.
         let local = host.hasSuffix(".localhost") || lanName(host)
         return URL(string: (directHTTP || local ? "http://" : "https://") + text)
+        // [savannah] end
     }
 
     /// A name that only means something on a home or office network: Bonjour
@@ -101,6 +109,7 @@ enum Address {
         ["local", "lan", "home", "home.arpa", "localdomain", "internal"].contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
+    // [savannah] Search's line taken out here
     /// Dev servers say they are listening on 0.0.0.0 — every address this
     /// Mac has — and print that as the address to open. WebKit refuses to go
     /// there and shows nothing at all, where Chrome opens this Mac, so it is
@@ -113,14 +122,16 @@ enum Address {
         return parts.url
     }
 
-    private static func hostLabel(_ label: Substring) -> Bool {
+    private static func hostLabel(_ label: Substring) -> Bool { // [savannah]
+        // [savannah] begin
         !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
             && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
     }
+        // [savannah] end
 
-    private static func looksLikeDomain(_ host: String) -> Bool {
+    private static func looksLikeDomain(_ host: String) -> Bool { // [savannah]
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        guard labels.count >= 2, labels.allSatisfy(hostLabel) else { return false }
+        guard labels.count >= 2, labels.allSatisfy(hostLabel) else { return false } // [savannah]
 
         // The last label carries the weight: a dotted thing ending in letters is
         // a domain, a dotted thing ending in digits is a version number.
@@ -146,6 +157,14 @@ enum Address {
             if back.absoluteString == full || back.absoluteString + "/" == full { return candidate }
         }
         return full
+    }
+
+    /// The full address when the whole field shows its shortened form. A
+    /// partial selection, or text the person has changed, keeps native copy.
+    static func copied(_ text: String, selection: NSRange, from page: URL?) -> String? {
+        guard let page, text == editable(page), selection.location == 0,
+              selection.length == (text as NSString).length else { return nil }
+        return page.absoluteString
     }
 
     /// An address as a row shows it: without a leading www.

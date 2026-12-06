@@ -87,7 +87,7 @@ struct SpoofSettingsPage: View {
                     Rule()
                     feature("spoof.selection", "character.cursor.ibeam", "Text selection protection",
                             "Selecting text works everywhere; pages can't read the selection",
-                            "user-select: none is relaxed on the clicked text, mouse-down cancellation is ignored, and selection APIs report an empty selection while the real one still works.",
+                            "user-select: none is relaxed on the clicked text, mouse-down cancellation is ignored, and selection APIs report an empty selection while the real one still works. Where you type, a page sees its caret as it is, so editors keep working.",
                             \.selection)
                     Rule()
                     feature("spoof.screenshare", "rectangle.on.rectangle", "Screenshare surface spoofing",
@@ -186,34 +186,98 @@ struct SpoofSettingsPage: View {
         @ObservedObject var store: SpoofStore
         @State private var hovering = false
 
-        var body: some View {
-            HStack(spacing: 10) {
-                Image(systemName: "theatermasks.fill")
-                    .font(.system(size: 11))
+        private var mark: some View {
+            Image(systemName: "theatermasks.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.muted)
+                .frame(width: 26, height: 18)
+        }
+
+        private var name: some View {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(site.host)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .help(site.host)
+                Text(site.includeSubdomains ? "and every subdomain" : "this host only")
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(site.host)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Palette.ink)
-                    Text(site.includeSubdomains ? "and every subdomain" : "this host only")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.muted)
-                }
-                Spacer(minLength: 8)
+                    .lineLimit(1)
+            }
+        }
+
+        private var controls: some View {
+            HStack(spacing: 10) {
                 Text("Subdomains")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
+                    .fixedSize()
                 Switch(on: Binding(get: { site.includeSubdomains },
                                    set: { store.setIncludesSubdomains($0, for: site) }))
-                    .accessibilityLabel("Include subdomains of \(site.host)")
+                    .environment(\.switchLabel, "Include subdomains of \(site.host)")
                 Pill("Remove") { store.remove(site) }
+                    .fixedSize()
                     .accessibilityLabel("Remove \(site.host)")
             }
+        }
+
+        /// The row's width, and what it needs to keep everything on one line.
+        @State private var room: CGFloat = 0
+        @State private var wants: CGFloat = 0
+        @State private var controlsWidth: CGFloat = 0
+        @State private var nameWidth: CGFloat = 0
+        /// Stacked: the name on a line of its own, the controls under it.
+        private var stacked: Bool { room > 0 && wants > room }
+
+        /// The name at its widest, with either subtitle: what the row needs
+        /// doesn't change as Subdomains is switched, so a switch flipped
+        /// with Space never moves out from under the keys.
+        private var widestName: some View {
+            ZStack(alignment: .leading) {
+                Text(site.host).font(.system(size: 13))
+                Text("and every subdomain").font(.system(size: 11.5))
+                Text("this host only").font(.system(size: 11.5))
+            }
+            .fixedSize()
+            .hidden()
+            .accessibilityHidden(true)
+        }
+
+        var body: some View {
+            // Side by side where there is room; in a narrow window the
+            // website's name has the line to itself and the controls keep
+            // together under it, never broken a word at a time. One layout
+            // that changes its axis, so the switch is the same switch in
+            // both and keeps the keys.
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 10))
+            HStack(alignment: stacked ? .top : .center, spacing: 10) {
+                mark
+                layout {
+                    name.fixedSize(horizontal: !stacked, vertical: true)
+                    if !stacked { Spacer(minLength: 8) }
+                    controls
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { controlsWidth = $0; need() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(alignment: .leading) {
+                widestName.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { nameWidth = $0; need() }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(hovering ? Palette.hover : .clear)
             .onHover { hovering = $0 }
+        }
+
+        /// The mark, the name, the least gap and the controls, side by side.
+        private func need() {
+            guard nameWidth > 0, controlsWidth > 0 else { return }
+            wants = 26 + 10 + nameWidth + 10 + 8 + 10 + controlsWidth
         }
     }
 }

@@ -61,6 +61,23 @@ final class AddressTests: XCTestCase {
         }
     }
 
+    func testCopyingAWholeSimplifiedAddressUsesTheFullURL() {
+        let page = URL(string: "https://example.com/article?q=one#part")!
+        let shown = Address.editable(page)
+        XCTAssertEqual(shown, "example.com/article?q=one#part")
+        XCTAssertEqual(Address.copied(shown, selection: NSRange(location: 0, length: (shown as NSString).length), from: page),
+                       page.absoluteString)
+        XCTAssertNil(Address.copied(shown, selection: NSRange(location: 0, length: 11), from: page),
+                     "A partial selection keeps native copy behavior")
+        XCTAssertNil(Address.copied("search words", selection: NSRange(location: 0, length: 12), from: page),
+                     "Typed text is not an address to expand")
+
+        let home = URL(string: "https://example.com/")!
+        XCTAssertEqual(Address.editable(home), "example.com")
+        XCTAssertEqual(Address.copied("example.com", selection: NSRange(location: 0, length: 11), from: home),
+                       home.absoluteString)
+    }
+
     func testLocalHostnamesIgnoreCase() {
         let addresses = [
             "LOCALHOST:3000/Status?item=ABC#Top",
@@ -74,7 +91,8 @@ final class AddressTests: XCTestCase {
         XCTAssertEqual(Address.url(from: "Example.COM/Status")?.absoluteString, "https://Example.COM/Status")
     }
 
-    func testShortHostnamesNeedAValidPort() {
+    func testShortHostnamesNeedAValidPort() { // [savannah]
+        // [savannah] begin
         XCTAssertEqual(Address.url(from: "lab-02:4141")?.absoluteString, "http://lab-02:4141")
         XCTAssertEqual(Address.url(from: "LAB-02:4141/ui?q=1#top")?.absoluteString, "http://LAB-02:4141/ui?q=1#top")
         XCTAssertEqual(Address.url(from: "https://lab-02:4141")?.absoluteString, "https://lab-02:4141")
@@ -84,7 +102,9 @@ final class AddressTests: XCTestCase {
             XCTAssertNil(Address.url(from: text), text)
         }
     }
+        // [savannah] end
 
+    // [savannah] begin
     func testIPLiteralsDefaultToHTTP() {
         for address in ["192.168.50.10", "192.168.50.10:4141/ui", "203.0.113.1",
                         "[::1]:4141", "[fd00::1]:4141/ui"] {
@@ -95,13 +115,17 @@ final class AddressTests: XCTestCase {
         XCTAssertNil(Address.url(from: "[::1]:65536"))
         XCTAssertNil(Address.url(from: "[::1]extra"))
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testADomainWithAnOddPortIsNotSearchedFor() {
         XCTAssertNil(Address.url(from: "example.com:abc"), "Foundation refuses it, as before")
         XCTAssertEqual(Address.url(from: "example.com:99999")?.absoluteString, "https://example.com:99999")
         XCTAssertNil(Address.url(from: "192.168.50.10:99999"))
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testOnlyPublicIPsTryHTTPSFirst() {
         for host in ["8.8.8.8", "203.0.113.1", "[2001:4860::8888]", "[::ffff:8.8.8.8]"] {
             XCTAssertFalse(HTTPSFirst.local(URL(string: "http://\(host)/")!), host)
@@ -111,6 +135,7 @@ final class AddressTests: XCTestCase {
             XCTAssertTrue(HTTPSFirst.local(URL(string: "http://\(host)/")!), host)
         }
     }
+    // [savannah] end
 }
 
 @MainActor
@@ -120,13 +145,15 @@ final class FileDestinationTests: XCTestCase {
         super.setUp()
     }
 
-    func testLocalAddressBarDestinations() {
+    func testLocalAddressBarDestinations() { // [savannah]
+        // [savannah] begin
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
         XCTAssertEqual(browser.destination(for: "lab-02:4141")?.absoluteString, "http://lab-02:4141")
         XCTAssertEqual(browser.destination(for: "192.168.50.10")?.absoluteString, "http://192.168.50.10")
         XCTAssertEqual(browser.destination(for: "lab-02"), browser.searchURL(for: "lab-02"))
     }
+        // [savannah] end
 
     func testOnlyCommittedDestinationsResolvePathsAndSiteSearchKeepsPrecedence() throws {
         _ = NSApplication.shared

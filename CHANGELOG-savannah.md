@@ -1,0 +1,205 @@
+# savannah changelog
+
+What savannah adds to Search, and changes in it, newest first. Search's own
+changes are in [CHANGELOG.md](CHANGELOG.md), which stays exactly as Search
+writes it, so merging a new Search never conflicts there. Every line here is
+a patch listed in [PATCHES.md](PATCHES.md).
+
+## Unreleased
+
+### Changed
+
+- With the sidebar closed (⌘S), the page stays a card: its gap all round
+  and its rounded corners, as in Zen and Arc, rather than edge to edge
+  with square corners.
+- In Arc mode, with the address bar in sight, the tab you're on shows its
+  title, not the address again, in the column and in a split's row alike; a
+  page that isn't secure still says so. A port is shown whole or not at all.
+- savannah is kept as patches on Search: what is only savannah's lives in
+  `Sources/Search/Savannah/`, `Tests/SearchTests/Savannah/` and
+  `Tests/savannah/`, and Search's own files carry only short hooks into it,
+  each marked `[savannah]`. `./savannah.sh` shows how much of Search it
+  touches, finds a change left unmarked, and merges a new Search.
+  PATCHES.md lists every patch, its hooks and where it overlaps Search;
+  README.md is Search's again, and savannah's own page is SAVANNAH.md.
+- Search 1.0.25 merged. Its Liquid Glass on pinned squares (Settings ›
+  Glass on pinned squares) replaces savannah's own glass on the live pin:
+  the same thing, gliding from square to square. Back, forward and reload
+  go down to a row of their own under 176 points, as in Search, sized by
+  Sidebar sizing.
+
+### Added
+
+- A click on the address bar, or ⌘L, opens the floating field right where
+  the bar is, as Zen's does: wider than the bar, on glass, the address
+  chosen to type over and the suggestions under it, the bar's own words
+  stepping aside beneath it (Settings › Window ›
+  Clicking the address opens the floating field, on unless turned off).
+  `swift test --filter FloatingAddressTests`,
+  `python3 Tests/savannah/floating_address.py OUT`
+- The field in the middle says where Return goes, This tab or New tab,
+  while there are words in it.
+- The floating field and its suggestions are the Mac's own Liquid Glass
+  from macOS 26, in the window's light or dark.
+- Arc mode (Settings › Window): the window drawn as Arc, Zen and Dia draw
+  theirs. Turned on, the tabs go into a column on the left and the page onto
+  a card; turned off, what was there comes back. While it is on, the tab
+  you're on is raised off the column, the pinned tabs are tiles, the rows
+  are roomier, the card is rounder with a shadow, and a space with no colour
+  is washed with a soft gradient (a regular window's only: a private one
+  keeps its own look). With Liquid Glass on, the rows and tiles are glass.
+  Two pages side by side are lifted too, turning it off puts back the side
+  and the icons the column had, and the pinned squares follow Bigger pinned
+  squares. The tab you're on has a fine edge, the pinned squares keep one
+  size from row to row, and the dimmer text reads at 4.5:1 on the colour.
+  `swift test --filter ArcModeTests`; `Tests/savannah/look.py` pictures the
+  window in each state.
+- Spoof Mode › Stay active, off until you turn it on: the page moves the pointer a little now and then on spoofed websites, and while the Mac is idle the app moves it into the page in the window in front, to help Teams and similar sites keep showing you available. `swift test --filter SpoofStayActiveTests`, `python3 Tests/savannah/spoof_presence.py`
+- Settings › Appearance › Window › Glass tuning (Experimental), off unless turned on: the glass's own blur and saturation, its brightness, and a colour of your own over it, Frosted or Liquid Glass. `swift test --filter GlassTuneTests`
+- Settings › Appearance › Tabs › Sidebar sizing (Experimental), off unless turned on: the column's rows, gaps, icons, address bar and top bar in points, and where the traffic lights sit. `swift test --filter SidebarLightsTests`
+- Closing the last tab goes to a pin, or leaves the window empty, rather than a tab called New tab. `swift test --filter LastTabNewTabTests`
+- The window's buttons show their colours under the pointer, and the address bar's placeholder reads on glass.
+- Links from other apps open as a full tab in the window you were in.
+- Default browser: any copy of the app counts as savannah, and the copy that
+  asks is the one links go to.
+- ⌃Tab switcher on Liquid Glass, as the Mac's ⌘Tab.
+- Spoof Mode lets plain keys reach the page, so a video player's own keys work.
+- The address bar's panel: the site's switches, its extensions and quick
+  actions in a popover of Liquid Glass (SiteHub).
+- Spoof Mode, per website, with tab and screen sharing; Type Clipboard
+  (`⌃⌘V`); oasis's ⌘T field over the page. See SAVANNAH.md.
+
+### Fixed
+
+- Settings in a tab under 500 points wide: the pictures in Appearance wrap
+  onto a second line instead of running off the edge, and every line under
+  a row stacks its control under its words. ⌘T's floating field over a
+  narrow page fits it, and says "Peek" when it will open in the peek.
+- A peek's floating field keeps the address under the page it was opened
+  over, as wide as that page, on a page Settings or History draws too.
+- The split line in a narrow sidebar: a page that plays or loads shows that
+  in the mark's place, and the cross takes the mark's place on hover.
+- Review fixes (PR #18): a bookmark row saves only what was changed in it;
+  the pairing code field is reachable with VoiceOver; tabs moved to another
+  window keep their order and aren't swallowed as blanks; form filling
+  skips hidden fields; a space swipe that another one overtook no longer
+  glides; History's spread opens the page it lists; full-screen honours
+  Reduce Motion; PDF exports wait their turn and keep the side scroll;
+  connection warnings clear with the page; the grey lights follow the
+  window becoming key; the navigation buttons under the lights fit a narrow
+  column; scripts for subframes run in subframes; a YouTube video paused
+  at its start, or after a stall, stays paused; an agent's session asking
+  for a space that is gone is refused before it is admitted.
+- A user script that waits for the page to load runs only if the page is
+  still at the address it was checked on (one moved to an excluded path
+  first doesn't get it); a release's feed replaces the last one only once
+  it is signed; a native host's helper found as its connection ended is
+  still stopped if Search quits first.
+- More from the review of #18: a camera or microphone yes held while the
+  tab has them paused is refused if the site was blocked meanwhile, and
+  a location or notification yes is never held; an agent asking for a
+  space its window can't go to is refused; a bookmark row saves only the
+  field you edited; a file's tab going from a window of pins leaves the
+  window open; Spoof Mode off for a site a parent's rule covers opens
+  Settings, with the card closed first; the address bar panel's Secure
+  is the page's on screen; the floating field from the address bar hides
+  the page when set to, says "New tab" from ⌘K, and keeps its colours on
+  selected words; Arc mode off puts back icons ⌘S made, and is put back
+  the same way when turned off from outside; each switch beside a label
+  says its own name; a script's @match keeps its query as written; a
+  release's feed goes with its own payloads, and publish.sh checks them.
+- A password typed into a sign-in the page then hides and sends by itself
+  is offered as it was typed while it showed, never read from the hidden
+  box; "Always allow" for an agent is remembered only once it has reached
+  its space; a private window's camera yes, held while paused, waits too.
+- Settings in a very narrow tab puts each row's control under its words,
+  which broke a letter to a line beside a picker; the sections' menu and
+  Find a setting stay inside the tab, whatever the section's width, and
+  Find keeps its words and the keys as the tab narrows or widens past the
+  list of sections.
+- The switches in Extensions say their names to VoiceOver too.
+- ⌘T's floating field over a page too narrow for it (a wide sidebar in a
+  small window) is the window's, high up, as in a narrow split's pane.
+- A four-page split on one line in a narrow sidebar keeps every icon, each
+  in the middle of its share.
+- Arc mode keeps no empty places beside a row of pinned squares alone, so
+  widening the sidebar never halves a lone pin.
+
+- Settings in a tab too narrow for its section list beside it (a wide
+  sidebar in a small window) has the sections in a menu above the page,
+  beside Find a setting, rather than the list taking the whole tab.
+- Every switch in Settings says its setting's name to VoiceOver.
+- A Spoof Mode website's Subdomains switch keeps the keys when it's
+  flipped with Space: the row lays out by the name's widest, so switching
+  never moves it, and it's the same switch whichever way the row is laid.
+- Widening the sidebar in Arc mode never shrinks the pinned squares: they
+  stop at 2.4 times their height and the room left goes at the row's end.
+- A split on one line in a narrow sidebar shows each page's icon alone,
+  its cross in the icon's place under the pointer, never running under
+  the page.
+
+- Settings' switches are switches to VoiceOver (a toggle, On or Off) and
+  to the keyboard (Space flips one), and the site panel's symbol tiles say
+  what they do.
+- Spoof Mode's websites in a narrow Settings window: the name has its own
+  line and the controls keep together under it, never a word at a time.
+- Arc mode: a private window keeps Search's greys (no raised rows, no live
+  row's edge), pinned squares in a wide column stay squares with the spare
+  room at the rows' end, a split's focused half has the live row's edge
+  and Sidebar sizing's icon size, and Copy Address and Site Settings read
+  at 3:1 on a Vivid wash.
+- Sidebar width in Settings starts at 120, the narrowest the column with
+  its titles is drawn.
+- ⌘T's field over a peek keeps its width when the peek is closed under it.
+
+- Shift-Return over a peek searches in the peek, as Return goes there,
+  rather than in the tab behind it; so does a suggestion clicked there.
+- The field opened from the address bar goes to the bar in sight: after
+  the tabs move to the top or the column to the other side it no longer
+  opens where the bar was. Above the page it stays clear of the window's
+  buttons on either side of it, and where that leaves too little room it
+  opens under them.
+- A click beside that field puts it away, a locked site with it, where
+  Escape lets go of the site first.
+- A blank tab's address bar, clicked, is edited in the bar, not in the
+  field in the middle, with what was typed there, and a locked site shows
+  in the bar too. ⌘L straight after opening a blank tab no longer leaves
+  the keys with the window; they are given back only while the window
+  itself holds them, never taken from a page or another field.
+- ⌘T in a split's pane too narrow for the field opens it over the window,
+  decided as it opens: resizing the window while typing no longer moves it
+  and selects what was typed.
+- ⌘T with a peek in front opens the floating field over the peek, not a
+  blank tab under it. Return opens the new tab and puts the peek away, as
+  choosing another tab does (unless Peek stays with its tab), Shift-Return
+  too, and closing the peek while typing leaves the field and its words
+  where they are. ⌘L after ⌘T there edits the peek, and the field keeps
+  clear of the peek's buttons beside it.
+- The window no longer redraws its content twice per step of a sidebar
+  drag while the field is closed.
+- A site chip in a narrow field no longer leaves the words no room: its
+  name gives way first.
+- The picked suggestion's second line reads on the light selection.
+- The address bar's panel no longer says Secure for a page whose certificate
+  was let through under Advanced, and leaves out its Settings heading when
+  the site has no switch to show.
+- Spoof Mode for This Site no longer takes Spoof Mode off every subdomain of
+  a parent domain's rule: it opens Settings › Spoof Mode, where that rule is.
+- Settings' find field shows Spoof Mode's switches as they stand, not as
+  Always on.
+- ⌘T in a window left empty is the floating field; Escape leaves the window
+  empty rather than with a blank tab.
+- In a narrow column the address keeps its room (Copy Address steps aside;
+  ⇧⌘C still copies), and Sidebar sizing keeps the window's buttons inside the
+  top bar, off back, forward and reload.
+- Typing works on pages Spoof Mode is on for. Text selection hid the caret of
+  the box being typed in too, so editors such as ChatGPT's put each letter at
+  the start and Backspace deleted nothing. A page now sees the caret where you
+  type; text selected elsewhere on the page stays hidden from it
+  (`Tests/savannah/spoof_editing.py`).
+- Failed loads show a full-page error with retry and Back. Eligible insecure connections offer a certificate-specific exception or a one-time HTTP retry under Advanced.
+- The folded sidebar keeps its Liquid Glass surface when it hovers over a page, follows the window's corner radius, and shades the page beneath the glass with a fade past its inner edge.
+- The address bar opens short hosts with a port and IP addresses directly over HTTP. A bare short name such as `lab-02` still searches.
+- YouTube's unread count stays out of the tab bar and sidebar. Instagram uses a compact badge beside its title.
+- The window buttons keep their native shape and shading in gray until the pointer reaches them.
+- Closing the last regular tab selects a pinned tab if one is available, or leaves the window empty when there are no tabs left. Putting away the last open pin leaves the pins available in the sidebar.

@@ -154,6 +154,7 @@ struct Line<Control: View>: View {
     let title: String
     let detail: String?
     @ViewBuilder let control: () -> Control
+    @Environment(\.settingsCompact) private var compact // [savannah]
 
     init(_ title: String, _ detail: String? = nil, @ViewBuilder control: @escaping () -> Control) {
         self.title = title
@@ -176,10 +177,17 @@ struct Line<Control: View>: View {
                 }
             }
             Spacer(minLength: 8)
-            control()
+            if !compact { control() } // [savannah]
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
+        // [savannah] begin: its switch says the line's name; in a narrow
+        // Settings tab the control goes under the words
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if compact { control().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.bottom, 11) }
+        }
+        .environment(\.switchLabel, title)
+        // [savannah] end
     }
 }
 
@@ -242,6 +250,38 @@ struct Nothing: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 18)
+    }
+}
+
+/// Quick as an SF Symbol in place of its word, the word kept as its tooltip
+/// and as its name for VoiceOver. A wash behind it under the pointer.
+struct QuickIcon: View {
+    let symbol: String
+    let title: String
+    var tint: Color = Palette.ink
+    let act: () -> Void
+    @State private var hovering = false
+
+    init(_ symbol: String, _ title: String, tint: Color = Palette.ink, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.title = title
+        self.tint = tint
+        self.act = act
+    }
+
+    var body: some View {
+        Button(action: act) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 24, height: 22)
+                .background(hovering ? Palette.wash : .clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+        .onHover { hovering = $0 }
     }
 }
 

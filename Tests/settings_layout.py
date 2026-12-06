@@ -94,16 +94,18 @@ def case_reachable(t):
     shown = [i for i in drawn if not i["advanced"]]
     # Cut in half on 27 Nov 2026, from 163: a budget, not a rule.
     t.ok("at most half of 163 rows on the pages", 60 <= len(shown) <= 81, len(shown))
-    # Spoof Mode adds two rows and sidebar sizing adds one grouped row.
-    t.ok("about 115 with every Advanced open", len(drawn) <= 115, len(drawn))
+    # Spoof Mode adds two rows and sidebar sizing adds one grouped row. [savannah]
+    t.ok("about 115 with every Advanced open", len(drawn) <= 115, len(drawn)) # [savannah]
     # Under Advanced, or a line of a row of several: still found.
     for words, id in [("middle button", "autoscroll"), ("liquid glass", "tabs.liquid"), ("rename", "tabs.clickRenames"),
                       ("advanced", "bench")]:
         found = settings(find=words)["found"]
         t.ok(f"“{words}” finds {id}", any(i["id"] == id for i in found), [i["id"] for i in found])
-    t.ok("thirteen sections, What's New first, with Themes and Spoof Mode",
+    t.ok("thirteen sections, What's New first, with Themes and Spoof Mode",  # [savannah]
+         # [savannah] begin
          len(every["pages"]) == 13 and every["pages"][0] == "whatsNew"
          and {"themes", "spoof"} <= set(every["pages"]), every["pages"])
+         # [savannah] end
     # Old addresses land in the new sections.
     sv.cmd({"do": "ui", "show": "search://settings/shortcuts"}); time.sleep(0.6)
     t.ok("search://settings/shortcuts opens Keyboard & Mouse", settings()["settingsPage"] == "keyboard",
@@ -207,7 +209,8 @@ def case_merged(t):
     t.ok("after a relaunch the merged values read back", v["arc"] and v["tabs.sleep"] == "later" and v["float.own"] == "tabs" and v["links.peek"] == "shift", v)
 
 
-def case_sidebar_sizes(t):
+def case_sidebar_sizes(t):  # [savannah]
+    # [savannah] begin
     """sidebar dimensions are discoverable, take effect and survive a relaunch"""
     sv.setup(sidebar=True)
     sv.launch()
@@ -229,11 +232,12 @@ def case_sidebar_sizes(t):
     t.ok("custom sizes survive relaunch", all(current[key] == value for key, value in custom.items()), current)
     reset = settings(set="sidebar.size.reset", value=True)["values"]["sidebar.sizes"]
     t.ok("reset restores original sizes", reset == original and read("sidebar.sizes") is None, reset)
+    # [savannah] end
 
 
 def main():
     t = sv.T()
-    cases = [case_reachable, case_defaults, case_explicit, case_merged, case_sidebar_sizes]
+    cases = [case_reachable, case_defaults, case_explicit, case_merged, case_sidebar_sizes]  # [savannah]
     try:
         for case in cases:
             print(case.__doc__)

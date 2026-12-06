@@ -29,8 +29,9 @@ def typed():
     return sv.cmd({"do": "sitesearch", "action": "state"})["typed"]
 
 
+# [savannah] Search's line taken out here
 def close_lone_blank(t, on):
-    st = sv.sp("state")
+    st = sv.sp("state")  # [savannah]
     t.ok("one empty tab in the window", len(st["tabs"]) == 1 and st["tabs"][0]["blank"], st)
     blank = st["activeID"]
     sv.cmd({"do": "field", "text": "abc"})
@@ -48,7 +49,7 @@ def main():
     try:
         sv.setup(); sv.launch()
         close_lone_blank(t, on=False)
-        sv.quit(); sv.setup(**{"tabs.keepWindow": True, "tabs.newAfterLast": True}); sv.launch()
+        sv.quit(); sv.setup(**{"tabs.keepWindow": True, "tabs.newAfterLast": True}); sv.launch()  # [savannah]
         close_lone_blank(t, on=True)
 
         # Only pins put down beside it (#1480): the same.
@@ -58,8 +59,8 @@ def main():
             sv.sp("closeTab", id=id)
         sv.cmd({"do": "select", "id": a})
         st = sv.sp("closeTab", id=a)
-        t.ok("putting the pin down leaves no selected tab", not st["activeID"] and not loose(st), st)
-        blank = sv.sp("newTab")["resultID"]
+        t.ok("putting the pin down leaves no selected tab", not st["activeID"] and not loose(st), st)  # [savannah]
+        blank = sv.sp("newTab")["resultID"] # [savannah]
         sv.cmd({"do": "field", "text": "abc"})
         st = sv.sp("closeTab", id=blank)
         t.ok("⌘W on it beside the pin put down keeps it on screen", st["activeID"] == blank, st)

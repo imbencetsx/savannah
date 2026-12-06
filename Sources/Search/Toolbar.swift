@@ -22,17 +22,17 @@ import SwiftUI
 struct Toolbar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorScheme) private var scheme // [savannah]
     var ground = RowGround.own
     /// The air at its ends: none over a card it stands beside, whose edges
     /// the row lines up with; inside a card or edge to edge, some.
     var air: CGFloat = 10
 
     /// The column's top row's height (Metrics.strip).
-    static let height: CGFloat = Metrics.fullStrip
+    static let height: CGFloat = Metrics.fullStrip // [savannah]
     /// Inside the card, from the card's top down, centred on the lights'
     /// line as the column's top row is.
-    static let inCard: CGFloat = height - 2 * Metrics.cardGap
+    static let inCard: CGFloat = height - 2 * Metrics.cardGap // [savannah]
     /// The address field: a tab's height, as it is in the column.
     private static let field: CGFloat = 28
 
@@ -72,7 +72,7 @@ struct Toolbar: View {
                 if ground == .own { Rectangle().fill(Palette.hairline).frame(height: 1) }
             }
         }
-        .environment(\.greys, .chrome(for: browser, onFrame: ground == .frame, scheme: scheme))
+        .environment(\.greys, .chrome(for: browser, onFrame: ground == .frame, scheme: scheme)) // [savannah]
     }
 }
 
@@ -85,10 +85,11 @@ struct Toolbar: View {
 struct CardHead: View {
     /// The screen's scale, for a hairline one pixel wide (CardEdge).
     let scale: CGFloat
+    var corner: CGFloat = Metrics.cardRadius // [savannah] the card's own (Arc mode's rounder one)
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: Metrics.cardRadius,
-                                           topTrailingRadius: Metrics.cardRadius, style: .continuous)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: corner, // [savannah]
+                                           topTrailingRadius: corner, style: .continuous) // [savannah]
         let line = 1 / max(scale, 1)
         shape
             .fill(Palette.ground)

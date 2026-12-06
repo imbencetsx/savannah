@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CryptoKit
+import OSLog
 import Security
 
 // Knowing when there is a newer one, and having it ready.
@@ -53,9 +54,11 @@ final class Updater: ObservableObject {
         Store.testing && ProcessInfo.processInfo.environment["SEARCH_FEED"] != nil
     }
 
-    static var enabled: Bool {
+    static var enabled: Bool { // [savannah]
+        // [savannah] begin
         overridden || (Bundle.main.infoDictionary?["SearchAllowsUpstreamUpdates"] as? Bool) != false
     }
+        // [savannah] end
 
     struct Release: Equatable {
         let version: String
@@ -135,7 +138,7 @@ final class Updater: ObservableObject {
     /// At launch, then every hour, quietly. A test run, pointed at its own feed,
     /// checks every time.
     func checkIfDue(then say: @escaping (String) -> Void) {
-        guard Updater.enabled else { return }
+        guard Updater.enabled else { return } // [savannah]
         self.say = say
         Swap.sweep()
         // And again every hour for as long as the app is up — a browser that
@@ -162,7 +165,7 @@ final class Updater: ObservableObject {
     /// Search › Check for Updates…: the result is said in the line at the
     /// foot of the window, and an available update is offered in the menu.
     func checkByHand() {
-        guard Updater.enabled else { return }
+        guard Updater.enabled else { return } // [savannah]
         switch stage {
         case .ready(let next):
             say?("Search \(next.version) is ready — relaunch to use it")
@@ -185,7 +188,7 @@ final class Updater: ObservableObject {
     /// names, or nil when this is the latest; what becomes of it after that
     /// is said through the line handed to `checkIfDue`.
     func check(byHand: Bool = false, then done: @escaping (Release?) -> Void) {
-        guard Updater.enabled else { done(nil); return }
+        guard Updater.enabled else { done(nil); return } // [savannah]
         guard !checking else { return }
         checking = true
         Task { [weak self] in
@@ -454,7 +457,89 @@ final class Updater: ObservableObject {
               let requirement = Swap.developerID(team: team, identifier: feedIdentifier),
               SecStaticCodeCheckValidity(code, [], requirement) == errSecSuccess
         else { return nil }
+        // On top of the code signature, never instead of it: a post-quantum
+        // one beside the file, when there is one (idea 1722).
+        let verdict = postQuantum(data, signatureBeside: file)
+        log.notice("feed: post-quantum signature \(String(describing: verdict), privacy: .public)")
+        guard verdict.passes else { return nil }
         return data
+    }
+
+    // MARK: Post-quantum signature (ML-DSA-65), on top of Developer ID
+    //
+    // build.sh signs appcast.json's exact bytes with ML-DSA-65 and puts the
+    // signature in the same ZIP, as appcast.json.mldsa65, when it is handed
+    // the private key (scripts/mldsa). The key never comes near the repo.
+    // It is ADDED to the code signature checked above, never a replacement:
+    // a feed has to pass both. For now a feed with no signature still passes
+    // ("require later"): CryptoKit has ML-DSA only from macOS 26, and Search
+    // runs from 14, where this check is skipped.
+
+    nonisolated static let log = Logger(subsystem: "com.officecommun.search", category: "Updater")
+
+    /// The ML-DSA-65 public key that signs the feed: base64 of its raw
+    /// representation, as `scripts/mldsa-keygen` prints it. EMPTY UNTIL THAT
+    /// IS RUN ONCE: until then the check is skipped (and logged as `noKey`),
+    /// so nothing breaks before there is a key. build.sh and publish.sh read
+    /// this line to check what they sign against it.
+    nonisolated static let postQuantumKey = ""
+    /// Signed with this context, so the signature means "Search's feed" and
+    /// nothing else signed by the same key.
+    nonisolated static let postQuantumContext = Data("com.officecommun.search.appcast".utf8)
+    nonisolated static let postQuantumFile = "appcast.json.mldsa65"
+
+    enum PostQuantum: Equatable {
+        /// Signed, and the signature holds up for the embedded key.
+        case valid
+        /// Signed, and it doesn't: the feed is refused.
+        case invalid
+        /// No signature beside the feed: passes, for now.
+        case unsigned
+        /// No key embedded yet: skipped.
+        case noKey
+        /// Before macOS 26, no ML-DSA in CryptoKit: skipped.
+        case unsupported
+
+        var passes: Bool { self != .invalid }
+    }
+
+    nonisolated static var postQuantumSupported: Bool {
+        if #available(macOS 26, *) { return true }
+        return false
+    }
+
+    /// The verdict on `feed` (the bytes of appcast.json) and the signature
+    /// file next to it, if any. A signature file that is there but isn't a
+    /// plain, small file counts as a bad signature, not as a missing one.
+    nonisolated static func postQuantum(
+        _ feed: Data, signatureBeside file: URL,
+        key: String = postQuantumKey, supported: Bool = postQuantumSupported
+    ) -> PostQuantum {
+        let path = file.deletingLastPathComponent().appendingPathComponent(postQuantumFile).path
+        // attributesOfItem doesn't follow a link: one there is there.
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else {
+            return postQuantum(feed, signature: nil, key: key, supported: supported)
+        }
+        // Size from the listing first: nothing past 16 KB is read at all.
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.intValue, size <= 16 << 10,
+              let signature = FileManager.default.contents(atPath: path), signature.count <= 16 << 10
+        else { return key.isEmpty ? .noKey : (supported ? .invalid : .unsupported) }
+        return postQuantum(feed, signature: signature, key: key, supported: supported)
+    }
+
+    nonisolated static func postQuantum(
+        _ feed: Data, signature: Data?, key: String = postQuantumKey, supported: Bool = postQuantumSupported
+    ) -> PostQuantum {
+        guard !key.isEmpty else { return .noKey }
+        guard supported else { return .unsupported }
+        guard let signature else { return .unsigned }
+        guard #available(macOS 26, *) else { return .unsupported }
+        // A key that doesn't read is a feed that can't be checked: refused,
+        // like a bad signature (publish.sh checks against the same line).
+        guard let raw = Data(base64Encoded: key), let publicKey = try? MLDSA65.PublicKey(rawRepresentation: raw)
+        else { return .invalid }
+        return publicKey.isValidSignature(signature, for: feed, context: postQuantumContext) ? .valid : .invalid
     }
 
     /// An address from the feed: https, unless the feed itself was pointed

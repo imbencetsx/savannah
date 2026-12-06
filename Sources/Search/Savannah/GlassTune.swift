@@ -294,3 +294,11 @@ final class TunedGlassView: NSGlassEffectView {
         retune()
     }
 }
+
+extension Preferences {
+    /// The tuning the glass wears now: none while Glass tuning is off. The
+    /// switch and the tuning are stored in Preferences (Prefs.swift): the
+    /// glass's own blur, saturation, brightness and colour count only while
+    /// it is on; off, the glass is the Mac's, and what was chosen is kept.
+    var activeGlassTune: GlassTune { glassTuning ? glassTune : .standard }
+}

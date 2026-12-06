@@ -1,9 +1,11 @@
 import XCTest
 @testable import Search
 
-/// Links from other apps open as a full tab unless small windows are turned
+/// Links from other apps open as a full tab unless small windows are turned [savannah]
+// [savannah] begin
 /// on, new install or old (Preferences.settleLittleLinks), each in a
 /// settings suite of its own, removed afterwards.
+// [savannah] end
 final class LittleLinksDefaultTests: XCTestCase {
     private var suite = ""
     private var store: UserDefaults!
@@ -22,9 +24,9 @@ final class LittleLinksDefaultTests: XCTestCase {
 
     private var little: Bool? { store.object(forKey: Preferences.littleKey) as? Bool }
 
-    func testANewInstallOpensLinksAsTabs() {
+    func testANewInstallOpensLinksAsTabs() { // [savannah]
         Preferences.settleLittleLinks(in: store)
-        XCTAssertEqual(little, false)
+        XCTAssertEqual(little, false) // [savannah]
     }
 
     func testAnInstallFromBeforeKeepsThemOff() {
@@ -48,10 +50,10 @@ final class LittleLinksDefaultTests: XCTestCase {
         XCTAssertEqual(little, false)
     }
 
-    /// Small windows turned on after the first launch stay on.
+    /// Small windows turned on after the first launch stay on. [savannah]
     func testSettledOnceForANewInstall() {
         Preferences.settleLittleLinks(in: store)
-        store.set(true, forKey: Preferences.littleKey)
+        store.set(true, forKey: Preferences.littleKey) // [savannah]
         Preferences.settleLittleLinks(in: store)
         XCTAssertEqual(little, true)
     }

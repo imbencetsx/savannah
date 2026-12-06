@@ -54,14 +54,18 @@ try:
         over = max(max(f["card"][0] + f["card"][2] - W, f["card"][1] + f["card"][3] - H) for f in tr)
         t.ok(f"{name}: the page never past the window's edge", over <= 0.5, over)
         widths = p["pageWidths"]
-        t.ok(f"{name}: the website resizes over several display frames",
-             len(widths) >= 5 and (widths[0] > widths[-1]) == p["was"], widths)
+        t.ok(f"{name}: the website resizes over several display frames",  # [savannah]
+             len(widths) >= 5 and (widths[0] > widths[-1]) == p["was"], widths) # [savannah]
         rest = max(f["column"] for f in tr)
         lag = max(abs(f["lights"] - (f["column"] - rest)) for f in tr if not f["lightsHidden"])
         t.ok(f"{name}: the buttons ride the column's frames", lag <= 9, lag)
         folded = tr[-1] if name == "away" else tr[0]
-        t.ok(f"{name}: folded, the page is the whole window, square",
-             folded["card"] == [0, 0, W, H] and folded["radius"] == 0, folded)
+        # [savannah] begin: folded, still a card (FoldedCard): its gap all
+        # round and its corners, where Search went edge to edge and square
+        t.ok(f"{name}: folded, the page is still a card, gap and corners",
+             folded["card"][0] == 8 and W - folded["card"][0] - folded["card"][2] == 8
+             and folded["radius"] == 10, folded)
+        # [savannah] end
         out = tr[0] if name == "away" else tr[-1]
         t.ok(f"{name}: out, the card has its gap and corners",
              W - out["card"][0] - out["card"][2] == 8 and out["radius"] == 10, out)
@@ -72,9 +76,13 @@ try:
     from PIL import Image
 
     def corners(tag):
+        # [savannah] changed below
+        # [savannah] begin
         """The card's corner and ground with the column all the way out."""
+        # [savannah] end
         path = f"{os.environ.get('FOLD_CARD_SHOTS', sv.SUPPORT)}/peek-{tag}"
-        # Hold the peek open so the real pointer can't dismiss it mid-slide.
+        # Hold the peek open so the real pointer can't dismiss it mid-slide. [savannah]
+        # [savannah] begin
         sv.cmd({"do": "ui", "extensions": True})
         try:
             shot = sv.cmd({"do": "layershot", "path": path, "wide": True, "stage": True,
@@ -82,6 +90,7 @@ try:
         finally:
             sv.cmd({"do": "ui", "peek": False, "extensions": False})
         time.sleep(0.6)
+        # [savannah] end
         s = shot["scale"]
         found = []
         for f in shot["frames"]:
@@ -89,7 +98,8 @@ try:
             im = Image.open(f["file"]).convert("RGB")
             H = im.size[1] / s
             px = lambda x, y: im.getpixel((int(x * s), int(y * s)))
-            page = px(1200 - 20, H / 2)
+            # [savannah] what shows round the column's corner: the window's ground round the folded card (FoldedCard)
+            page = px(1200 - 2, H - 2) # [savannah]
             edge = px(12, H - 40)       # the column's own left edge, above the corner's curve
             ground = px(48, H - 68)
             gap = px(4, H - 40)         # the gap between the window's edge and the card

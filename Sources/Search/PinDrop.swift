@@ -93,7 +93,7 @@ struct PinGhost: View {
     @ObservedObject var tab: Tab
     let width: CGFloat
     let height: CGFloat
-    let iconSize: CGFloat
+    let iconSize: CGFloat // [savannah]
 
     private var scale: CGFloat { min(width, height) }
 
@@ -103,7 +103,7 @@ struct PinGhost: View {
             .fill(greys.hover)
             .overlay { shape.strokeBorder(Palette.ink.opacity(0.16), lineWidth: 1) }
             .overlay {
-                Mark(icon: tab.icon, letter: tab.pin ?? tab.monogram, size: iconSize)
+                Mark(icon: tab.icon, letter: tab.pin ?? tab.monogram, size: iconSize) // [savannah]
                     .opacity(0.55)
             }
             .frame(width: width, height: height)

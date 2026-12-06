@@ -20,7 +20,7 @@ background there. Measured against 1.0.15 the same way:
   frames longer than three display frames (one press in ten may have one,
   as 1.0.15's did, never past 50 ms), the 95th percentile one frame;
 - the page is never drawn clear while the column moves;
-- the viewport changes size over several display frames in each direction;
+- the viewport changes size over several display frames in each direction; [savannah]
 - and a window made wider still clears its page's ground while WebKit
   catches up (#1250), and one made narrower doesn't, having nothing undrawn.
 """
@@ -43,6 +43,7 @@ def world():
     json.dump({"tabs": tabs, "active": N - 1}, open(f"{sv.SUPPORT}/session.json", "w"))
 
 
+# [savannah] Search's line taken out here
 try:
     sv.setup(sidebar=True)
     world()
@@ -65,8 +66,8 @@ try:
         t.ok(f"{name}: one frame between the column's frames", p95 <= frame + 1, (p95, frame))
         clear = [p["middle"].get("clearPages", 0) for p in presses]
         t.ok(f"{name}: the page is never drawn clear mid-slide", not any(clear), clear)
-        widths = [p["pageWidths"] for p in presses]
-        t.ok(f"{name}: the page resizes with every press", all(len(w) >= 5 for w in widths), widths)
+        widths = [p["pageWidths"] for p in presses]  # [savannah]
+        t.ok(f"{name}: the page resizes with every press", all(len(w) >= 5 for w in widths), widths) # [savannah]
     # #1250 kept: a window made wider still clears its page's own ground
     # while WebKit catches up, and gives it back; made narrower, nothing
     # is left undrawn, so nothing is cleared.

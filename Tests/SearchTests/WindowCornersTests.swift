@@ -32,10 +32,10 @@ final class WindowCornersTests: XCTestCase {
         let window = window()
         let natural = WindowCorners.radius(of: window)
         try XCTSkipIf(natural == 0, "this macOS has no _cornerRadius")
-        XCTAssertEqual(WindowCorners.roundedRadius(of: window), CGFloat(natural))
+        XCTAssertEqual(WindowCorners.roundedRadius(of: window), CGFloat(natural)) // [savannah]
         WindowCorners.set(window, square: true, animated: false)
         XCTAssertLessThan(WindowCorners.radius(of: window), 0.1, "square")
-        XCTAssertEqual(WindowCorners.roundedRadius(of: window), CGFloat(natural))
+        XCTAssertEqual(WindowCorners.roundedRadius(of: window), CGFloat(natural)) // [savannah]
         WindowCorners.set(window, square: true, animated: false)
         XCTAssertLessThan(WindowCorners.radius(of: window), 0.1, "asked again, still square")
         WindowCorners.set(window, square: false, animated: false)

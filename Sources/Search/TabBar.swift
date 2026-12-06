@@ -10,7 +10,7 @@ struct TabBar: View {
     private var lights: CGFloat { browser.lightsAway ? 12 : Metrics.lights }
 
     @ObservedObject var browser: Browser
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorScheme) private var scheme // [savannah] Greys.chrome
 
     @Namespace private var pill
     /// The live tab's glass, when it is glass (LiquidTab.swift). Kept, not
@@ -325,7 +325,7 @@ struct TabBar: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .environment(\.greys, .chrome(for: browser, scheme: scheme))
+        .environment(\.greys, .chrome(for: browser, scheme: scheme)) // [savannah]
         .frame(height: Metrics.strip)
         .onHover { nearby = $0 }
         .onAppear { SpaceSwipe.shared.start(for: browser) }
@@ -811,18 +811,21 @@ struct Helm: View {
     @ObservedObject var browser: Browser
     /// One above the other, for the column of icons.
     var vertical = false
-    var buttonWidth: CGFloat = 26
+    var buttonWidth: CGFloat = 26 // [savannah] Sidebar sizing
 
     var body: some View {
         if let tab = browser.active {
-            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, buttonWidth: buttonWidth)
+            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, buttonWidth: buttonWidth) // [savannah]
         } else {
             // Nowhere to go and nothing to reload: the doors stay in place,
             // greyed, so the row doesn't shift when a tab arrives.
             Helm.stack(vertical) {
+                // [savannah] arrows, not chevrons, at Sidebar sizing's width
+                // [savannah] begin
                 if !browser.prefs.hidesBack { Door(icon: "arrow.left", width: buttonWidth) {} }
                 if !browser.prefs.hidesForward { Door(icon: "arrow.right", width: buttonWidth) {} }
                 if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise", width: buttonWidth) {} }
+                // [savannah] end
             }
             .opacity(Helm.dimmed)
             .allowsHitTesting(false)
@@ -838,8 +841,8 @@ struct Helm: View {
         let browser: Browser
         @ObservedObject var tab: Tab
         @ObservedObject var nav: Navigation
-        let vertical: Bool
-        let buttonWidth: CGFloat
+        let vertical: Bool // [savannah] Search: var vertical = false
+        let buttonWidth: CGFloat // [savannah]
 
         var body: some View {
             let back = !tab.isBlank && nav.canGoBack
@@ -847,7 +850,7 @@ struct Helm: View {
             Helm.stack(vertical) {
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
-                    Door(icon: "arrow.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth) {
+                    Door(icon: "arrow.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth) { // [savannah]
                         browser.backClick(from: tab)
                     }
                     .overlay {
@@ -861,7 +864,7 @@ struct Helm: View {
                     .opacity(back ? 1 : Helm.dimmed)
                 }
                 if !browser.prefs.hidesForward {
-                    Door(icon: "arrow.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth) {
+                    Door(icon: "arrow.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth) { // [savannah]
                         browser.forwardClick(from: tab)
                     }
                     .overlay {
@@ -880,8 +883,8 @@ struct Helm: View {
                     icon: nav.loading ? "xmark" : "arrow.clockwise",
                     // Stop's ⌘. is the Mac's own, not one of Settings › Shortcuts.
                     help: nav.loading ? "Stop   ⌘." : "Reload",
-                    shortcut: nav.loading ? nil : "view.reload",
-                    width: buttonWidth
+                    shortcut: nav.loading ? nil : "view.reload", // [savannah]
+                    width: buttonWidth // [savannah]
                 ) {
                     if nav.loading { tab.stop() } else { browser.reload() }
                 }
@@ -1045,6 +1048,7 @@ private struct TabPill: View, Equatable {
         if tab.bench && !tab.agent { room -= Metrics.tabGlyph + Metrics.tabSpacing }
         if tab.shy { room -= Metrics.tabGlyph + Metrics.tabSpacing }
         if tab.recording { room -= Metrics.tabGlyph + Metrics.tabSpacing }
+        room -= CGFloat(CaptureSign.count(tab)) * (Metrics.tabGlyph + Metrics.tabSpacing)
         if !tab.blockedPopups.isEmpty { room -= Metrics.tabSign + Metrics.tabSpacing }
         if tab.translation != nil { room -= Metrics.tabSign + Metrics.tabSpacing }
         return room
@@ -1066,7 +1070,7 @@ private struct TabPill: View, Equatable {
     /// whatever Dim sleeping tabs says, as its row in the column is, so a
     /// press on its minus is seen to have done something (idea 950).
     private var dim: Bool {
-        (prefs.dimsSleepingTabs || tab.manuallyUnloaded || browser.group(of: tab) != nil) && tab.looksAsleep && !live && !hovering
+        (prefs.dimsSleepingTabs || tab.manuallyUnloaded || browser.group(of: tab) != nil) && tab.looksAsleep && !live && !hovering // [savannah] unloaded by hand
     }
     /// Its cross closes it, in a group as anywhere (idea 1412); putting a
     /// grouped tab's page away is ⌘W and the tab's menu.
@@ -1094,7 +1098,7 @@ private struct TabPill: View, Equatable {
                         Ring(size: 11)
                     } else if prefs.glyph == .icons, let icon = tab.icon {
                         Mark(icon: icon, letter: tab.pin ?? "", size: 16, dim: tab.looksAsleep,
-                             contrast: prefs.highContrastText, backdrop: true, desaturated: tab.manuallyUnloaded)
+                             contrast: prefs.highContrastText, backdrop: true, desaturated: tab.manuallyUnloaded) // [savannah]
                     } else {
                         Text(tab.pin ?? "")
                             .font(.system(size: 12, weight: .medium))
@@ -1206,7 +1210,7 @@ private struct TabPill: View, Equatable {
                     Ring()
                 } else {
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, size: 15, dim: tab.looksAsleep,
-                         contrast: prefs.highContrastText, desaturated: tab.manuallyUnloaded)
+                         contrast: prefs.highContrastText, desaturated: tab.manuallyUnloaded) // [savannah]
                         .overlay(alignment: .bottomTrailing) { AgentMark(tab: tab) }
                 }
             }
@@ -1233,7 +1237,7 @@ private struct TabPill: View, Equatable {
             } else {
                 if !tab.isBlank {
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, size: Metrics.tabMark, dim: dim,
-                         contrast: prefs.highContrastText, desaturated: tab.manuallyUnloaded)
+                         contrast: prefs.highContrastText, desaturated: tab.manuallyUnloaded) // [savannah]
                         .overlay(alignment: .bottomTrailing) { AgentMark(tab: tab) }
                 }
                 if tab.bench, !tab.agent {
@@ -1256,13 +1260,16 @@ private struct TabPill: View, Equatable {
                         .foregroundStyle(colour.opacity(0.8))
                         .help("Recording")
                 }
+                // The camera and the microphone the page has, each to pause
+                // (CaptureSign.swift).
+                CaptureSign(tab: tab, colour: colour)
                 // A window the page asked for was refused (BlockedPopups).
                 PopupSign(browser: browser, tab: tab, colour: colour)
                 // The page is translated (Translate.swift).
                 TranslateSign(tab: tab, colour: colour)
                 TitleAtRest(label: tab.label, rest: rest, shown: atRest, hovering: hovering,
-                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint,
-                            unread: tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil)
+                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint, // [savannah]
+                            unread: tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil) // [savannah] unread count by the title
             }
 
             Spacer(minLength: Metrics.tabSpring)
@@ -1335,7 +1342,9 @@ private struct TabPill: View, Equatable {
                 // A pinned square among the faint grey of the others: the
                 // darker grey the column's live pin wears too. Under a pane
                 // of Liquid Glass, the glass is a tab's ground.
-                Rectangle().fill(pinned ? greys.pinLive : (liquid ? Color.clear : greys.wash))
+                // A tab down to its mark is a square among squares too:
+                // in a dark window it takes that darker grey (Greys.markLive).
+                Rectangle().fill(pinned ? greys.pinLive : (liquid ? Color.clear : compact ? greys.markLive : greys.wash))
                 // Not on a pinned square, nor a tab down to its mark. Thirty
                 // points of grey filling from the left behind a single letter
                 // says nothing about anything — it needs the width of a title
@@ -1413,8 +1422,9 @@ struct Carried: ViewModifier {
     /// Given to a tab in no group: where it is drawn is kept there, for a
     /// tab carried out of a group to land beside it (#1009).
     var loose: LooseFrames? = nil
-    /// Let go outside the window, or lifted off the row across the top
-    /// (true) and let go over the page: true when the tab was taken
+    /// Let go outside the window, or lifted off the row (true: out of the
+    /// row across the top, or out to the side of the column) and let go
+    /// over the page: true when the tab was taken
     /// elsewhere — another window, or a new one (see Browser.dragOut).
     var outside: ((_ lifted: Bool) -> Bool)? = nil
     var browser: Browser? = nil
@@ -1496,8 +1506,8 @@ struct Carried: ViewModifier {
                         // Asked every move, so the block it left lets go
                         // of it as soon as it is elsewhere.
                         let crossed = !overPage && cross?(value.location) == true
-                        if !overPage, vertical, let browser,
-                           value.location.x < -browser.prefs.sideInset || value.location.x > browser.prefs.columnWidth - browser.prefs.sideInset {
+                        if !overPage, vertical, let browser, // [savannah] Sidebar sizing's inset; Search: 10
+                           value.location.x < -browser.prefs.sideInset || value.location.x > browser.prefs.columnWidth - browser.prefs.sideInset { // [savannah]
                             overPage = true
                             travel = Carried.leading(of: index, in: steps) - start
                         }
@@ -1562,7 +1572,7 @@ struct Carried: ViewModifier {
                                     }
                                 case .outside:
                                     catchUp(browser: browser, at: value.location)
-                                    if !browser.dragOut(source, at: finished.point, tearing: lifted && !vertical) {
+                                    if !browser.dragOut(source, at: finished.point, tearing: lifted) {
                                         if let onDropTab { onDropTab(source, value.location) }
                                         else if source.id == tab.id { onDrop?(value.location) }
                                     }
@@ -1570,7 +1580,7 @@ struct Carried: ViewModifier {
                                     if reordered { move(from) }
                                 }
                             }
-                        } else if land?(value.location) != true, outside?(lifted && !vertical) != true {
+                        } else if land?(value.location) != true, outside?(lifted) != true {
                             if let onDropTab, let tab { onDropTab(tab, value.location) }
                             else { onDrop?(value.location) }
                         }
@@ -1742,9 +1752,10 @@ struct Carried: ViewModifier {
         guard carried.pin == nil else { return }
         let slack: CGFloat = 8
         let point = TabDrag.shared.pointer(in: browser)
-        let inset = browser.prefs.sideInset
+        // The column's rows are measured from 10 inside its edges.
+        let inset = browser.prefs.sideInset // [savannah] Sidebar sizing; Search: 10
         let off = browser.isPastEdge(point) || (vertical
-            ? location.x < -inset - slack || location.x > browser.prefs.columnWidth - inset + slack
+            ? location.x < -inset - slack || location.x > browser.prefs.columnWidth - inset + slack // [savannah]
             : location.y < -slack || location.y > Metrics.strip + slack)
         if off != lifted { lifted = off }
         if off {
@@ -1853,6 +1864,11 @@ struct TabAddressField: NSViewRepresentable {
             }
             addressField.pasteAndGo = { [weak coordinator = context.coordinator] url in
                 coordinator?.browser.commitTabEdit(address: url)
+            }
+            addressField.copyExpandedAddress = { [weak coordinator = context.coordinator] text, selection in
+                guard let coordinator, let id = coordinator.tab,
+                      let page = coordinator.browser.tabs.first(where: { $0.id == id })?.address else { return nil }
+                return Address.copied(text, selection: selection, from: page)
             }
         }
         field.isBordered = false
@@ -2295,10 +2311,7 @@ struct TabMenu: View {
         }
         Divider()
         Button("Rename") { browser.beginTabRename(tab) }
-        Button("Duplicate") {
-            browser.select(tab)
-            browser.duplicate()
-        }
+        Button("Duplicate") { browser.duplicate(tab) }
         .disabled(!tab.isWeb)
         // Settings › Bookmarks from the right-click menu: this tab's page,
         // as ⇧⌘B does for the tab in front, or its card once it is kept.
@@ -2334,8 +2347,17 @@ struct TabMenu: View {
                 .disabled(!tab.isWeb || tab.shy)
         }
         Button(tab.muted ? "Unmute Tab" : "Mute Tab") { tab.toggleMute() }
+        CaptureMenuItems(tab: tab)
+        // Its page let go of now, as it would be after half an hour unseen:
+        // the row keeps its title and picture, and it loads again when gone
+        // to. Not the tab on screen, nor one that has to stay awake (#310).
+        // Something typed asks first (idea 1654).
+        // [savannah] Unload Tab in place of Search's Put to Sleep (sleepByHand):
+        // [savannah] begin
+        // a pin too, marked unloaded by hand, and kept so across launches.
         Button("Unload Tab") { browser.unload(tab) }
             .disabled(browser.unloadReason(tab) != nil)
+        // [savannah] end
         Divider()
         if browser.putsAway(tab) {
             // A grouped tab's page: put away, as its minus does, or closed

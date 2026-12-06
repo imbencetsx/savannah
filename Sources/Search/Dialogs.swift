@@ -263,8 +263,8 @@ extension Browser {
     /// so the certificate is checked first and the system is left to it when
     /// it holds up. When it doesn't: this Mac itself — localhost and its
     /// loopback addresses, which nothing on the network can stand in for —
-    /// is taken on trust. Other failures are shown for the page itself,
-    /// with an exception available for the exact certificate shown.
+    /// is taken on trust. Other failures are shown for the page itself, [savannah]
+    /// with an exception available for the exact certificate shown. // [savannah]
     private func trust(
         _ webView: WKWebView,
         _ challenge: URLAuthenticationChallenge,
@@ -278,12 +278,14 @@ extension Browser {
         // (a missing intermediate, revocation) and wait on trustd, and a page
         // like Gmail or YouTube opens dozens of connections as it loads, each
         // one asking. On the main thread every wait was the window's.
-        let tab = certificateTab(for: webView)
+        let tab = certificateTab(for: webView) // [savannah]
+        // [savannah] begin
         let attempt = tab?.navigationAttempt
         Dialogs.evaluate(trust) { [weak self, weak tab] trusted in
+        // [savannah] end
             if trusted { return completionHandler(.performDefaultHandling, nil) }
             guard let self else { return completionHandler(.cancelAuthenticationChallenge, nil) }
-            self.untrusted(webView, challenge, trust, tab: tab, attempt: attempt, completionHandler)
+            self.untrusted(webView, challenge, trust, tab: tab, attempt: attempt, completionHandler) // [savannah]
         }
     }
 
@@ -292,23 +294,25 @@ extension Browser {
         _ webView: WKWebView,
         _ challenge: URLAuthenticationChallenge,
         _ trust: SecTrust,
-        tab: Tab?,
-        attempt: Tab.NavigationAttempt?,
+        tab: Tab?, // [savannah]
+        attempt: Tab.NavigationAttempt?, // [savannah]
         _ completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
         let host = challenge.protectionSpace.host.lowercased()
         // The exact certificate that was shown, not the site: another bad one
         // on the same name asks again.
         let excuse = Dialogs.excuse(host, trust)
-        if Dialogs.isLoopback(host) || excuse.map(Dialogs.excused.contains) == true {
+        if Dialogs.isLoopback(host) || excuse.map(Dialogs.excused.contains) == true { // [savannah]
             completionHandler(.useCredential, URLCredential(trust: trust))
             return
         }
         // A picture, a script, a font from a site with a bad certificate is
         // simply not loaded. Only the page you asked for is worth a question.
-        guard let excuse, let tab, tab.built === webView, let attempt, tab.navigationAttempt == attempt,
+        guard let excuse, let tab, tab.built === webView, let attempt, tab.navigationAttempt == attempt, // [savannah]
+              // [savannah] begin
               attempt.url.scheme == "https", attempt.url.host()?.lowercased() == host,
               (attempt.url.port ?? 443) == (challenge.protectionSpace.port == 0 ? 443 : challenge.protectionSpace.port)
+              // [savannah] end
         else {
             completionHandler(.performDefaultHandling, nil)
             return
@@ -318,7 +322,8 @@ extension Browser {
         // be told to soften the wording for is a name a network in the
         // middle chooses, so none is (#1990).
         func question() {
-            // A page asked for plainly is let go, and the tab's own error
+            // A page asked for plainly is let go, and the tab's own error [savannah]
+            // [savannah] begin
             // page says so, with Continue for this certificate (savannah).
             if attempt.isGET {
                 tab.failed(at: attempt.url)
@@ -330,6 +335,7 @@ extension Browser {
             }
             // A form needs its original request. Keep the challenge open so
             // continuing does not replay the form or turn it into a GET.
+            // [savannah] end
             ask(from: webView, show: {
                 let alert = NSAlert()
                 alert.messageText = "\(host) can't prove who it is"
@@ -338,7 +344,7 @@ extension Browser {
                 alert.addButton(withTitle: "Go Back")
                 alert.addButton(withTitle: "Continue Anyway")
                 Dialogs.show(alert, over: webView) { answer in
-                    guard answer == .alertSecondButtonReturn, tab.navigationAttempt == attempt else {
+                    guard answer == .alertSecondButtonReturn, tab.navigationAttempt == attempt else { // [savannah]
                         completionHandler(.cancelAuthenticationChallenge, nil)
                         return
                     }
@@ -358,7 +364,8 @@ extension Browser {
             return
         }
         Task { @MainActor in
-            let behindPortal = await CaptivePortal.shared.confirm()
+            let behindPortal = await CaptivePortal.shared.confirm() // [savannah]
+            // [savannah] begin
             // The check can take a while: a page gone elsewhere meanwhile
             // gets no error page or question for the one it left.
             guard tab.built === webView, tab.navigationAttempt == attempt else {
@@ -366,6 +373,7 @@ extension Browser {
                 return
             }
             if behindPortal {
+            // [savannah] end
                 tab.failure = "This Wi-Fi needs you to sign in first."
                 completionHandler(.cancelAuthenticationChallenge, nil)
             } else {
@@ -535,9 +543,11 @@ enum Dialogs {
     }
 
     /// A site and the SHA-256 of the leaf certificate it showed.
-    static func excuse(_ host: String, _ trust: SecTrust) -> String? {
+    static func excuse(_ host: String, _ trust: SecTrust) -> String? { // [savannah]
+        // [savannah] begin
         guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else { return nil }
         let der = SecCertificateCopyData(leaf) as Data
+        // [savannah] end
         return host + "|" + SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
     }
 

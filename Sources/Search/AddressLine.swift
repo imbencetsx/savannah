@@ -55,7 +55,7 @@ struct AddressLine: View {
     @ObservedObject var browser: Browser
     /// A tab's height in the column; the row's across the top.
     var height: CGFloat = 28
-    var inSidebar = false
+    var inSidebar = false // [savannah] Sidebar sizing's address sizes
     var trailing: AnyView? = nil
     /// The site card under the button's end of the line rather than its
     /// start: across the top, where the line is a row's width (#1967).
@@ -66,37 +66,52 @@ struct AddressLine: View {
 
     var body: some View {
         // The tab says when its address changes; the browser only which tab.
-        if let tab = browser.active {
-            Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id)
+        // [savannah] begin: where Zen's field opens, this bar's place, kept
+        // across tabs and let go of when the bar goes
+        Group {
+            if let tab = browser.active {
+                Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id)
+            }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { FloatingAddress.place(browser, $0, at: bar) }
+        .onDisappear { FloatingAddress.forget(browser, at: bar) }
+        // [savannah] end
     }
+
+    /// Which of Search's three bars this is. [savannah]
+    private var bar: FloatingAddress.Bar { inSidebar ? .side : cardAtEnd ? .top : .toolbar } // [savannah]
 
     private struct Shown: View {
         @ObservedObject var browser: Browser
         @ObservedObject var tab: Tab
         let height: CGFloat
-        let inSidebar: Bool
+        let inSidebar: Bool // [savannah]
         let trailing: AnyView?
         let cardAtEnd: Bool
         @Environment(\.greys) private var greys
         @State private var frame: CGRect = .zero
         @State private var clicks: Any?
-        /// The site settings button, for the popover to hang from.
+        // [savannah] No `line` anchor: SiteHub's popover hangs from the button.
+        /// The site settings button, for the popover to hang from. // [savannah]
         @State private var options = ViewAnchor.Box()
 
         private var address: String { tab.page?.url.absoluteString ?? tab.address?.absoluteString ?? "" }
+        // [savannah] begin: the site alone at rest (oasis)
         /// At rest, a web page reads as its site alone, as the address bar's
         /// panel is about the site (oasis): twitch.tv, not the whole address.
         private var site: String {
             guard tab.isWeb, let url = tab.page?.url ?? tab.address, let host = url.host(), !host.isEmpty else { return address }
             return Address.withoutWWW(host)
         }
+        // [savannah] end
 
         var body: some View {
             HStack(spacing: 6) {
                 if browser.editingInline {
-                    AddressField(browser: browser, size: inSidebar ? browser.prefs.sidebarSize(.addressText) - 1 : 12)
+                    if let site = browser.siteChip { SiteChipInline(site: site) } // [savannah] the site searched, in sight
+                    AddressField(browser: browser, size: inSidebar ? browser.prefs.sidebarSize(.addressText) - 1 : 12) // [savannah]
                 } else {
+                    // [savannah] begin: the site, in ink, sized, with the address as help
                     Text(site.isEmpty ? "Search or enter address" : site)
                         .font(.system(size: inSidebar ? browser.prefs.sidebarSize(.addressText) : 13, weight: .medium))
                         // The column's own faint ink, as New tab's: see-through,
@@ -105,47 +120,55 @@ struct AddressLine: View {
                         .foregroundStyle(site.isEmpty ? greys.faint : Palette.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .layoutPriority(1) // the host before the buttons, in a narrow column
                         .help(address)
+                    // [savannah] end
                     Spacer(minLength: 0)
                     if let trailing { trailing }
-                    // Copy the page's address.
-                    if tab.isWeb {
+                    // [savannah] begin: copy the page's address; in a narrow
+                    // column the host keeps the room, and ⇧⌘C still copies
+                    if tab.isWeb, !inSidebar || frame.width >= Self.roomForCopy {
                         button("link", help: "Copy Address") { browser.copyAddress() }
                     }
+                    // [savannah] end
                     // The site card (#1240), for a page on the web.
                     if tab.isWeb {
+                        // [savannah] begin: SiteHub's popover in place of the site card
                         button("switch.2", help: "Site Settings, Extensions and More") {
                             guard let button = options.view else { return }
-                            SiteCardPanel.toggleHub(for: tab, in: browser, from: button)
+                            SiteHubPanel.toggle(for: tab, in: browser, from: button)
                         }
                         .background(ViewAnchor(box: options))
                         .accessibilityLabel("Site Settings, Extensions and More")
                         .onDisappear {
-                            if let button = options.view, SiteCardPanel.hubButton === button {
+                            if let button = options.view, SiteHubPanel.button === button {
                                 SiteCardPanel.hide()
                             }
                         }
+                        // [savannah] end
                     }
                 }
             }
+            .opacity(FloatingAddress.covers(browser) ? 0 : 1) // [savannah] under Zen's field, the field's words alone
             .font(.system(size: 12))
             .padding(.leading, 10)
             .padding(.trailing, browser.editingInline || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
-            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = true } }
+            .onTapGesture { FloatingAddress.click(browser, blank: tab.isBlank) } // [savannah] Zen's floating address
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {
                 if browser.editingInline {
-                    Omnibox(browser: browser, over: false, listOnly: frame.width)
+                    OasisOmnibox(browser: browser, over: false, listOnly: frame.width) // [savannah]
                         .offset(y: height + 4)
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .onChange(of: browser.editingInline, initial: true) { _, on in watch(on) }
+            .onChange(of: browser.editingInline, initial: true) { _, on in watch(on); if on { FloatingAddress.settleKeys(browser) } } // [savannah]
             .onDisappear { watch(false) }
         }
 
@@ -172,12 +195,15 @@ struct AddressLine: View {
             }
         }
 
+        /// The line's width under which Copy Address steps aside. [savannah]
+        static let roomForCopy: CGFloat = 170 // [savannah]
+
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12, weight: .medium)) // [savannah] begin
                     .foregroundStyle(greys.controlInk)
-                    .frame(width: inSidebar ? browser.prefs.sidebarSize(.addressButton) : 22, height: 22)
+                    .frame(width: inSidebar ? browser.prefs.sidebarSize(.addressButton) : 22, height: 22) // [savannah] end
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

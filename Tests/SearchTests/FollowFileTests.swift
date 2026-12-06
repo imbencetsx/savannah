@@ -32,6 +32,8 @@ final class FollowFileTests: XCTestCase {
             // Liquid Glass tab, the bounce, and ⌘1–⌘9 for spaces.
             "slidesColumn", "doorsUp", "cardsInFullScreen", "squareFolded", "addressLine", "scrollbarsFade", "addressWidth", "glass", "glassGrain",
             "glassClear", "glassStyle", "liquidTabs", "bounces", "spacesOnCommand",
+            // The Liquid Glass tab on the live pinned square too (#2060).
+            "liquidPins",
             // Themes: the empty tab's background is part of the look.
             "homeTheme", "homeThemeImage", "homeTuning", "homeThemeBehindSidebar",
             // The column narrowed to icons, and the sidebar button beside the
@@ -62,20 +64,25 @@ final class FollowFileTests: XCTestCase {
             "tabRowDoubleClickLikeTitleBar",
             // The window's buttons beside the tabs in full screen (idea 1679).
             "lightsInFullScreen",
+            // The menu bar over the page in full screen (#2112).
+            "menuBarOverPage",
             // The hidden column floats as a card edge to edge (#1952).
             "floatingColumn",
             // Clear keeps the tab you're on (#1976).
             "clearKeepsFront",
             // Pinned extensions at the address (#1793).
             "extensionsAtAddress",
-            // The sidebar's own sizes: rows, gaps and icons (savannah).
+            // The sidebar's own sizes: rows, gaps and icons (savannah). [savannah]
+            // [savannah] begin
             "sidebarSizes",
             // Sidebar sizing switched on or off (experimental).
             "sidebarSizing",
             // Glass tuning, switched on or off, and what it is tuned to (experimental).
             "glassTuning", "glassTune",
+            // [savannah] end
             // Bigger pinned squares with Roomier tabs (idea 1484).
             "roomySquares",
+            "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
         ])
     }
 

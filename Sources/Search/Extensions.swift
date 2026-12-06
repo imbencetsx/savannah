@@ -510,14 +510,16 @@ final class Extensions: NSObject, ObservableObject {
     /// one it may not see: the window's last one it may, as Chrome answers,
     /// rather than none — with none, WebKit dropped the whole window, and
     /// tabs.query({}) came back empty (found by Security).
-    func activeAdapter(of browser: Browser, for context: WKWebExtensionContext,
-                       allowingPrivateFallback: Bool = true) -> ExtensionTab? {
+    func activeAdapter(of browser: Browser, for context: WKWebExtensionContext, // [savannah]
+                       allowingPrivateFallback: Bool = true) -> ExtensionTab? { // [savannah]
         if let peek = shownPeek(of: browser, for: context) { return adapter(for: peek) }
-        guard let tab = browser.active else { return nil }
+        guard let tab = browser.active else { return nil } // [savannah]
+        // [savannah] begin
         if seen(tab, for: context) {
             return tab.pin != nil && tab.asleep ? nil : adapter(for: tab)
         }
         guard allowingPrivateFallback, tab.shy else { return nil }
+        // [savannah] end
         let last = visibleTabs(of: browser, for: context).max { $0.touched < $1.touched }
         return last.map(adapter(for:))
     }
@@ -1826,20 +1828,53 @@ final class Extensions: NSObject, ObservableObject {
     /// extension pages, another's or all of them, nor for files on this Mac
     /// (see `fence`, which is set after).
     static func grantSites(_ context: WKWebExtensionContext) {
-        let patterns = context.webExtension.allRequestedMatchPatterns.filter { !withheld($0) }
-        for pattern in patterns {
-            // WebKit copies injected scripts per granted pattern. A wildcard
-            // already covers its named hosts, and a site's /* its narrower
-            // paths (Enhancer for YouTube's /embed/*, /live_chat*, /shorts/*
-            // had its scripts run four times on every YouTube page, #1465);
-            // keep schemes unchanged.
-            let covered = patterns.contains { other in
-                other.string != pattern.string && other.scheme == pattern.scheme
-                    && other.matches(pattern) && (!pattern.matches(other) || other.string < pattern.string)
-            }
-            guard !covered else { continue }
+        for pattern in fewest(context.webExtension.allRequestedMatchPatterns.filter { !withheld($0) }) {
             context.setPermissionStatus(.grantedExplicitly, for: pattern)
         }
+    }
+
+    /// The same sites in as few patterns as it takes. WebKit builds a copy
+    /// of an extension's content scripts for every granted pattern (every
+    /// one whose host meets a script's, paths aside), and hands each copy to
+    /// every page: a wildcard already covers its named hosts, and a site's
+    /// /* its narrower paths (Enhancer for YouTube's /embed/*, /live_chat*,
+    /// /shorts/* had its scripts run four times on every YouTube page,
+    /// #1465; Augmented Steam's hundreds of Steam paths on "Some sites" made
+    /// gigabytes, #2066). Only a pattern another one fully covers is left
+    /// out, so nothing is reached that wasn't; schemes are kept as written.
+    nonisolated static func fewest(_ patterns: [WKWebExtension.MatchPattern]) -> [WKWebExtension.MatchPattern] {
+        var seen = Set<String>()
+        let unique = patterns.filter { seen.insert($0.string).inserted }
+        return unique.filter { pattern in
+            !unique.contains { other in
+                other.string != pattern.string && covers(other, pattern)
+                    && (!covers(pattern, other) || other.string < pattern.string)
+            }
+        }
+    }
+
+    /// Whether every address `inner` reaches, `outer` reaches too, with the
+    /// same scheme as written. WebKit's own `matches` is used for the path
+    /// (a glob where only * is a wildcard) but not the host: it compares
+    /// hosts without their "*.", so to it https://example.com/* covers
+    /// https://*.example.com/news/*, which reaches news.example.com.
+    nonisolated static func covers(_ outer: WKWebExtension.MatchPattern, _ inner: WKWebExtension.MatchPattern) -> Bool {
+        if outer.string == inner.string { return true }
+        guard !outer.matchesAllURLs, !inner.matchesAllURLs,
+              let scheme = outer.scheme?.lowercased(), scheme == inner.scheme?.lowercased(),
+              let host = outer.host?.lowercased(), let other = inner.host?.lowercased()
+        else { return false }
+        let hostCovered: Bool
+        if host == "*" {
+            hostCovered = true
+        } else if host.hasPrefix("*.") {
+            let base = host.dropFirst(2)
+            let under = other.hasPrefix("*.") ? other.dropFirst(2) : Substring(other)
+            hostCovered = other != "*" && (under == base || under.hasSuffix("." + base))
+        } else {
+            hostCovered = other == host
+        }
+        return hostCovered && outer.matches(inner)
     }
 
     /// Other extensions' pages are never among "all sites" either: with
@@ -2051,7 +2086,7 @@ final class Extensions: NSObject, ObservableObject {
     func ask(install name: String, wants: [String], icon: NSImage?, updating: Bool = false, fromApp: String? = nil,
              twin: Installed? = nil) async -> Bool {
         await ask(
-            "Add “\(name)” to \(BrowserBrand.name)?",
+            "Add “\(name)” to \(BrowserBrand.name)?", // [savannah]
             detail: (fromApp.map { "From the Safari extension in “\($0)”.\n\n" } ?? "")
                 + (twin.map { SafariApps.twinLine($0) + "\n\n" } ?? "")
                 + (wants.isEmpty ? "It doesn't ask for anything special." : "It will be able to:\n• " + wants.joined(separator: "\n• ")),
@@ -2071,7 +2106,7 @@ final class Extensions: NSObject, ObservableObject {
         let name = context.webExtension.displayName ?? "An extension"
         return await ask(
             "“\(name)” wants to record your screen or a window.",
-            detail: "macOS will ask what to share. \(BrowserBrand.name) remembers your answer for \(name); Settings › Extensions takes it back.",
+            detail: "macOS will ask what to share. \(BrowserBrand.name) remembers your answer for \(name); Settings › Extensions takes it back.", // [savannah]
             icon: context.webExtension.icon(for: CGSize(width: 64, height: 64)), yes: "Continue", no: "Don't Allow")
     }
 
@@ -2239,7 +2274,7 @@ final class Extensions: NSObject, ObservableObject {
         Extensions.clicked[id] = Date()
         Extensions.pressed[id] = Date()
         let activeBrowser = targetBrowser ?? browser
-        let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context, allowingPrivateFallback: false) }
+        let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context, allowingPrivateFallback: false) } // [savannah]
         // "Runs on" a click: this tab's site, before the extension hears of it.
         if let page = tab?.tab { grantClick(context, on: page) }
         if let tab { context.userGesturePerformed(in: tab) }
@@ -2252,7 +2287,7 @@ final class Extensions: NSObject, ObservableObject {
         // A popup is opened here, straight away. Left to WebKit, it builds
         // a popup of its own first, and closing that one in favour of
         // Search's lost the new popup's first messages to its worker.
-        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context, active: tab) {
+        if context.action(for: tab)?.presentsPopup == true, let url = popupURL(for: context, active: tab) { // [savannah]
             ExtensionPopup.shared.show(url, for: context, from: anchor(for: id, in: activeBrowser), in: activeBrowser)
             return
         }
@@ -2304,12 +2339,15 @@ final class Extensions: NSObject, ObservableObject {
     /// The page the button's popup is now: one the extension set for this
     /// tab or for all of them, else its manifest's.
     private func popupURL(for context: WKWebExtensionContext, in targetBrowser: Browser? = nil) -> URL? {
-        let active = (targetBrowser ?? browser).flatMap { activeAdapter(of: $0, for: context) }
+        let active = (targetBrowser ?? browser).flatMap { activeAdapter(of: $0, for: context) } // [savannah]
+        // [savannah] begin
         return popupURL(for: context, active: active)
     }
+        // [savannah] end
 
-    private func popupURL(for context: WKWebExtensionContext, active: ExtensionTab?) -> URL? {
+    private func popupURL(for context: WKWebExtensionContext, active: ExtensionTab?) -> URL? { // [savannah]
         let set = ExtensionShims.popups[context.uniqueIdentifier] ?? [:]
+        // [savannah] Search's line taken out here
         let path = active?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
         guard let path else { return Extensions.popupURL(for: context) }
         guard !path.isEmpty else { return nil }
@@ -2712,7 +2750,7 @@ final class ExtensionTab: NSObject, WKWebExtensionTab {
     func close(for context: WKWebExtensionContext) async throws {
         try checkAccess(context)
         guard let tab else { return }
-        browser?.close(tab, wakingPins: false)
+        browser?.close(tab, wakingPins: false) // [savannah]
     }
 
     func takeSnapshot(using configuration: WKSnapshotConfiguration, for context: WKWebExtensionContext) async throws -> NSImage? {
@@ -3010,13 +3048,15 @@ private struct ExtensionButtons: View {
     }
 }
 
-/// An extension's icon with its badge, for the address bar's panel (SiteHub).
+/// An extension's icon with its badge, for the address bar's panel (SiteHub). [savannah]
+// [savannah] begin
 @available(macOS 15.4, *)
 struct ExtensionTileIcon: View {
     let button: Extensions.Button
     let size: CGFloat
     var body: some View { ExtensionIcon(button: button, size: size) }
 }
+// [savannah] end
 
 /// An extension's icon with its badge in the corner.
 @available(macOS 15.4, *)

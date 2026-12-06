@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Security
 
 /// The address bar's panel (oasis): what you do with the page in front, in
 /// one glass card under the address. A row of quick actions, the extensions
@@ -13,6 +14,13 @@ struct SiteHub: View {
     @ObservedObject private var shield = Shield.shared
     /// The full site card in place of the hub (… and the connection pill).
     @State private var card: Card?
+    /// Whether this Mac trusts the page's certificate, asked as the hub opens
+    /// as the site card asks it: nil until it answers. A certificate let
+    /// through under Advanced (Dialogs.excused) is never Secure.
+    @State private var certified: Bool?
+    /// The server trust `certified` answers for: another page's (one gone
+    /// to while the hub stays open) is asked about afresh.
+    @State private var certifiedFor: SecTrust?
     let close: () -> Void
 
     enum Card { case all, connection }
@@ -38,11 +46,16 @@ struct SiteHub: View {
             } else {
                 tiles
             }
-            settings
+            if hasSettings { settings }
             foot
         }
         .padding(9)
         .frame(width: Self.width)
+        .onAppear(perform: certify)
+        // The trust comes with the load, after the hub may have opened, and
+        // is another one on another page.
+        .onChange(of: tab.pageAddress) { _, _ in certify() }
+        .onReceive(tab.nav.$loading) { _ in certify() }
     }
 
     private var tiles: some View {
@@ -100,6 +113,11 @@ struct SiteHub: View {
 
     // MARK: - the site's switches
 
+    /// Whether the site has a switch to show: no heading over nothing.
+    private var hasSettings: Bool {
+        SiteCard.blockerHost(tab, browser) != nil || browser.canDusk(tab)
+    }
+
     @ViewBuilder private var settings: some View {
         VStack(alignment: .leading, spacing: 4) {
             Heading("Settings")
@@ -124,8 +142,31 @@ struct SiteHub: View {
 
     // MARK: - the foot
 
-    private var secure: Bool {
-        tab.pageAddress?.scheme?.lowercased() == "https" && tab.built?.hasOnlySecureContent != false
+    private enum Trust { case secure, checking, unsafe }
+
+    /// The connection as the site card judges it: https with nothing over
+    /// plain http and a certificate this Mac trusts. Until the Mac answers,
+    /// neither Secure nor Not Secure.
+    private var trust: Trust {
+        guard tab.pageAddress?.scheme?.lowercased() == "https", tab.built?.hasOnlySecureContent != false,
+              certified != false else { return .unsafe }
+        return certified == true ? .secure : .checking
+    }
+
+    /// As SiteCard.certify: off the main thread, a revocation check can take a moment.
+    private func certify() {
+        let trust = tab.built?.serverTrust
+        guard trust == nil || trust !== certifiedFor else { return }
+        // Another page's trust, or none yet: checking until it answers.
+        certifiedFor = trust
+        certified = nil
+        guard let trust else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = SecTrustEvaluateWithError(trust, nil)
+            // Only for the trust it was asked about: a late answer for a
+            // page since left changes nothing.
+            DispatchQueue.main.async { if certifiedFor === trust { certified = ok } }
+        }
     }
 
     private var foot: some View {
@@ -133,12 +174,12 @@ struct SiteHub: View {
             if tab.isWeb {
                 Button { card = .connection } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: secure ? "lock.fill" : "lock.open")
+                        Image(systemName: trust == .secure ? "lock.fill" : trust == .checking ? "lock" : "lock.open")
                             .font(.system(size: 11, weight: .semibold))
-                        Text(secure ? "Secure" : "Not Secure")
+                        Text(trust == .secure ? "Secure" : trust == .checking ? "Connection" : "Not Secure")
                             .font(.system(size: 11, weight: .medium))
                     }
-                    .foregroundStyle(secure ? Palette.ink : Palette.unsafe)
+                    .foregroundStyle(trust == .unsafe ? Palette.unsafe : trust == .checking ? Palette.muted : Palette.ink)
                     .padding(.horizontal, 8)
                     .frame(height: 24)
                     .background(Capsule().fill(Palette.ink.opacity(0.08)))
@@ -158,6 +199,7 @@ struct SiteHub: View {
             }
             .buttonStyle(.plain)
             .help("Everything for this site: zoom, permissions, sound…")
+            .accessibilityLabel("More Site Settings")
         }
     }
 
@@ -200,6 +242,9 @@ struct SiteHub: View {
             .opacity(enabled ? 1 : 0.4)
             .onHover { hovering = $0 }
             .help(help)
+            // Symbols only: what the tile does, said, and whether it is on.
+            .accessibilityLabel(help)
+            .accessibilityAddTraits(on ? .isSelected : [])
             .animation(Motion.quick, value: hovering)
         }
 
@@ -310,7 +355,7 @@ private struct HubExtensions: View {
     }
 
     private func press(_ id: String) {
-        let anchor = SiteCardPanel.hubButton
+        let anchor = SiteHubPanel.button
         close()
         if let anchor, anchor.window != nil { extensions.registerAnchor(anchor, for: id, in: browser) }
         extensions.press(id, in: browser)

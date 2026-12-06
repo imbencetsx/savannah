@@ -93,11 +93,13 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: NSApp.applicationIconImage) // [savannah]
+                // [savannah] begin
                 .resizable()
                 .frame(width: 72, height: 72)
+                // [savannah] end
             VStack(spacing: 10) {
-                Text(BrowserBrand.name)
+                Text(BrowserBrand.name) // [savannah]
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(Palette.ink)
                 Text("A browser with nothing in the way. Four megabytes, the engine already in your Mac, and as little around the page as we could manage.")
@@ -264,12 +266,12 @@ struct WelcomePanel: View {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .medium))
-                        Text("\(BrowserBrand.name) is the default browser")
+                        Text("\(BrowserBrand.name) is the default browser") // [savannah]
                     }
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.ink)
                 } else {
-                    Big("Make \(BrowserBrand.name) the default", filled: true) {
+                    Big("Make \(BrowserBrand.name) the default", filled: true) { // [savannah]
                         asked = true
                         Links.becomeDefault { _ in isDefault = Links.isDefault }
                     }
@@ -294,14 +296,14 @@ struct WelcomePanel: View {
                 Key("⌘,", "Settings, including passwords and updates. ⌘F there finds any setting.")
                 Key("⌃1", "Spaces: separate tabs and sign-ins. Turn them on in Settings › Spaces & Pins, or Set Up Like Arc there.")
                 Key("⌥⌘N", "Split a page in two, ⌥-click a tab to put it beside the page, or drag a tab onto a page; ⌃⌘← and ⌃⌘→ go from one page to the other, and ⌥⌘N again puts them apart.")
-                Key("⌘O", "Links from other apps open as a tab where you were. Turn on small windows for them in Settings › Browsing, and ⌘O keeps one as a tab.")
+                Key("⌘O", "Links from other apps open as a tab where you were. Turn on small windows for them in Settings › Browsing, and ⌘O keeps one as a tab.") // [savannah]
                 Key("⌘L", "Suggestions from your search engine as you type — off until you turn them on in Settings › Browsing.")
                 Key("⌘", "Held, it can show each tab's number for ⌘1–9. Settings › Tabs.")
                 Key("⌘,", "A painted wall behind the blank tab, if you want one — Settings › Themes. Off until you choose.")
                 Key("⌘1", "Pressed again on its pin, back to where you were.")
-                Key("⇧⌘P", "Float a video in \(BrowserBrand.name)'s window, or in macOS's picture in picture. Settings › Browsing.")
+                Key("⇧⌘P", "Float a video in \(BrowserBrand.name)'s window, or in macOS's picture in picture. Settings › Browsing.") // [savannah]
                 Key("⌃-click", "Claude or ChatGPT in a side panel beside the page: right-click a tab › Open in Side Panel, or View › Side Panel.")
-                Key("⌘Q", "\(BrowserBrand.name) can ask before it quits. Settings › General.")
+                Key("⌘Q", "\(BrowserBrand.name) can ask before it quits. Settings › General.") // [savannah]
                 Key("⌘,", "Your Apple passwords, under the sign-in field — Settings › Passwords.")
                 if PageTranslator.available {
                     Key("⌃-click", "Translate a page into your language, on this Mac — nothing is sent anywhere. Right-click the page › Translate Page.")

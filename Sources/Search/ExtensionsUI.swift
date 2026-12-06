@@ -57,7 +57,7 @@ struct ExtensionsPage: View {
                                     .disabled(Crx.id(in: link) == nil)
                             }
                         }
-                        Text("Or find it in the store and press Add to \(BrowserBrand.name) on its page.")
+                        Text("Or find it in the store and press Add to \(BrowserBrand.name) on its page.") // [savannah]
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -231,6 +231,7 @@ struct ExtensionsPage: View {
                                 .textSelection(.enabled)
                         }
                     }
+                    .layoutPriority(1) // [savannah] a narrow tab squeezed the name out first
                     Spacer(minLength: 8)
                     if sites {
                         RunsOn(item: item, extensions: extensions)
@@ -251,6 +252,7 @@ struct ExtensionsPage: View {
                     .accessibilityLabel("More for \(item.name)")
                     .help("More for \(item.name)")
                     Switch(on: Binding(get: { item.enabled }, set: { extensions.setEnabled(item.id, $0) }))
+                        .environment(\.switchLabel, item.name) // [savannah]
                 }
                 if sites, extensions.siteAccess(item.id).restricted {
                     SiteList(item: item, extensions: extensions)
@@ -466,7 +468,7 @@ struct StoreOffer: View {
                     Image(systemName: "puzzlepiece.extension")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Palette.muted)
-                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to \(BrowserBrand.name)")
+                    Text(extensions.busy.contains(id) ? "Adding…" : "Add this extension to \(BrowserBrand.name)") // [savannah]
                         .font(.system(size: 12.5))
                         .foregroundStyle(Palette.ink)
                     if extensions.busy.contains(id) {

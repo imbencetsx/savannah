@@ -46,9 +46,9 @@ enum Session {
         /// and so not written, for every other tab and in older sessions.
         var unseen: Bool? = nil
 
-        var manuallyUnloaded: Bool? = nil
+        var manuallyUnloaded: Bool? = nil // [savannah]
 
-        enum CodingKeys: String, CodingKey { case url, title, pin, name, home, groupID, pinID, touched, letGo, listed, muted, twinID, lifted, unseen, manuallyUnloaded }
+        enum CodingKeys: String, CodingKey { case url, title, pin, name, home, groupID, pinID, touched, letGo, listed, muted, twinID, lifted, unseen, manuallyUnloaded } // [savannah]
     }
 
     struct Shape: Codable {
@@ -158,8 +158,9 @@ enum Session {
 // key it isn't asked for. In extensions, so the memberwise initialisers stay.
 
 extension Session.Entry {
+    // [savannah] Search's line taken out here
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self) // [savannah]
         url = try c.decode(String.self, forKey: .url)
         title = try c.decode(String.self, forKey: .title)
         pin = try c.decodeIfPresent(String.self, forKey: .pin)
@@ -174,7 +175,7 @@ extension Session.Entry {
         twinID = try? c.decodeIfPresent(UUID.self, forKey: .twinID)
         lifted = try? c.decodeIfPresent(UUID.self, forKey: .lifted)
         unseen = try? c.decodeIfPresent(Bool.self, forKey: .unseen)
-        manuallyUnloaded = try? c.decodeIfPresent(Bool.self, forKey: .manuallyUnloaded)
+        manuallyUnloaded = try? c.decodeIfPresent(Bool.self, forKey: .manuallyUnloaded) // [savannah]
     }
 }
 

@@ -5,9 +5,11 @@ import SwiftUI
 // site, Open in Search and nothing else — to read and close, or to keep.
 // Arc calls it Little Arc; the idea came to Search as #227.
 //
-// Off unless turned on, in Settings › General: until then a link from Mail
+// Off unless turned on, in Settings › General: until then a link from Mail [savannah]
+// [savannah] begin
 // opens as a tab in the browser's window last used, in the space it shows
 // (see Preferences.settleLittleLinks).
+// [savannah] end
 //
 // The page is a tab of its own, as a peek is (see Peek.swift), only in a
 // window of its own: Open in Search moves it into the browser's row, where
@@ -667,36 +669,49 @@ struct LittleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                // Room for the window's own buttons, which sit on this line.
-                Spacer().frame(width: 64)
-                Spacer(minLength: 0)
-                Text(site)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Palette.muted)
-                    .lineLimit(1)
-                    // The end of a long name is the part that counts: the
-                    // registrable domain, which a cut tail would lose.
-                    .truncationMode(.head)
-                Spacer(minLength: 0)
-                if let keep, let spaces, keepIn != nil {
-                    OpenInPill(keep: keep, home: home(), spaces: spaces)
-                } else if let keep {
-                    Pill("Open in \(BrowserBrand.name)", action: keep)
-                        .help("Open in \(BrowserBrand.name)   ⌘O")
-                } else {
+            HStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    // Room for the window's own buttons, which sit on this line.
                     Spacer().frame(width: 64)
+                    Spacer(minLength: 0)
+                    Text(site)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        // The end of a long name is the part that counts: the
+                        // registrable domain, which a cut tail would lose.
+                        .truncationMode(.head)
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 10)
+                .frame(maxHeight: .infinity)
+                // The line is the window's title bar: a press there moves
+                // the window and a double-click does what a title bar's does
+                // (fills the screen and back, as System Settings says). The
+                // page's view took the clicks a title bar would have had, and
+                // a double-click did nothing. Not under Open in, which is a
+                // real view's to press, as a strip lying over it would be.
+                .background(LittleTitleStrip(spaces: spaces))
+                Group {
+                    if let keep, let spaces, keepIn != nil {
+                        OpenInPill(keep: keep, home: home(), spaces: spaces)
+                    } else if let keep {
+                        Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
+                            .help("Open in \(BrowserBrand.name)   ⌘O") // [savannah]
+                    } else {
+                        Spacer().frame(width: 64)
+                    }
+                }
+                .padding(.trailing, 10)
             }
-            .padding(.horizontal, 10)
             .frame(height: 34)
             ZStack {
                 WebStage(page: tab.built ?? tab.web)
                 if let cards { CardsOverPage(browser: cards, tab: tab.id) }
                 // A page that never came says so, with Try again, as in a tab.
                 if let failure = tab.failure {
-                    Trouble(tab: tab, message: failure)
-                        .id(tab.failedAt)
+                    ConnectionErrorPage(tab: tab, message: failure) // [savannah]
+                        .id(tab.failedAt) // [savannah]
                         .transition(.opacity)
                 }
                 Swiping(pulling: tab.pulling)
@@ -735,6 +750,25 @@ struct LittleView: View {
     }
 }
 
+/// The small window's line as title bar (DragStrip), but not while the
+/// spaces menu is open: the strip is a real view, and would take the click
+/// on the line that closes the menu, as a click anywhere off it does.
+private struct LittleTitleStrip: View {
+    let spaces: LittleSpaces?
+
+    var body: some View {
+        if let spaces { Watching(spaces: spaces) } else { DragStrip() }
+    }
+
+    private struct Watching: View {
+        @ObservedObject var spaces: LittleSpaces
+
+        var body: some View {
+            if !spaces.open { DragStrip() }
+        }
+    }
+}
+
 /// Open in Search, named for the space it opens in when there is more
 /// than one, with a chevron beside it for the others: a page from a link
 /// can go to another space than the one picked for it, without closing it
@@ -753,9 +787,9 @@ struct OpenInPill: View {
     /// menu with one space, or spaces off: Open in Search.
     @MainActor static func choices(home: UUID?) -> (label: String, others: [LinkChooser.Row]) {
         let all = Shared.prefs.usesSpaces ? LinkChooserPanel.allRows : []
-        guard all.count > 1 else { return ("Open in \(BrowserBrand.name)", []) }
+        guard all.count > 1 else { return ("Open in \(BrowserBrand.name)", []) } // [savannah]
         let here = all.first { $0.space == home }
-        return ("Open in \(here?.name ?? BrowserBrand.name)", all.filter { $0.space != here?.space })
+        return ("Open in \(here?.name ?? BrowserBrand.name)", all.filter { $0.space != here?.space }) // [savannah]
     }
 
     static let font = Font.system(size: 11.5)
@@ -809,8 +843,8 @@ struct OpenInPill: View {
             .animation(Motion.quick, value: hovering)
             .animation(Motion.quick, value: spaces.open)
         } else {
-            Pill("Open in \(BrowserBrand.name)", action: keep)
-                .help("Open in \(BrowserBrand.name)   ⌘O")
+            Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
+                .help("Open in \(BrowserBrand.name)   ⌘O") // [savannah]
         }
     }
 }

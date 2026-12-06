@@ -377,7 +377,7 @@ struct HomeTiles: View {
     }
 
     /// How tall they stand in `width`, nought when not drawn.
-    @MainActor static func height(_ browser: Browser, width: CGFloat = Omnibox.maximumWidth) -> CGFloat {
+    @MainActor static func height(_ browser: Browser, width: CGFloat = OasisOmnibox.maximumWidth) -> CGFloat { // [savannah]
         guard showing(browser), count(browser) > 0 else { return 0 }
         let lines = CGFloat(lines(widths(browser), in: width))
         return lines * chipHeight + (lines - 1) * gap
@@ -406,8 +406,8 @@ struct HomeTiles: View {
             }
         } else if prefs.homeTiles, browser.active?.isBlank == true, typing.typed.isEmpty {
             GeometryReader { page in
-                let width = Omnibox.fieldWidth(in: page.size.width)
-                let top = Omnibox.fieldBottom(in: page.size.height) + 14
+                let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
+                let top = OasisOmnibox.fieldBottom(in: page.size.height) + 14 // [savannah]
                 // Lines that don't fit under the field are cut off: a short
                 // window keeps what fits, rather than chips under its edge.
                 let room = max(0, page.size.height - top - 16)

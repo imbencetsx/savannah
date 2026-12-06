@@ -1,5 +1,5 @@
 import AppKit
-import UniformTypeIdentifiers
+import UniformTypeIdentifiers // [savannah]
 
 // Links from elsewhere. A click in Mail, in Slack, in a PDF — macOS hands the
 // address to whichever app owns http, and this is how that app takes it.
@@ -51,7 +51,7 @@ final class Links: NSObject, NSApplicationDelegate {
         askingToQuit = true
         defer { askingToQuit = false }
         let alert = NSAlert()
-        alert.messageText = "Quit \(BrowserBrand.name)?"
+        alert.messageText = "Quit \(BrowserBrand.name)?" // [savannah]
         if activeDownloads == 1 {
             alert.informativeText = "A download is still in progress. Quitting now will stop it."
         } else if activeDownloads > 1 {
@@ -560,7 +560,7 @@ final class Links: NSObject, NSApplicationDelegate {
         let prefs = Shared.prefs
         // A site sent to a space opens there, with that space's sign-ins.
         if SpaceRoutes.space(for: url) != nil { return false }
-        if prefs.linksFindTabs, goToOpen(url) { return true }
+        if prefs.linksFindTabs, goToOpen(url, includingSmallWindows: prefs.littleLinks) { return true }
         if asksSpace(for: url) {
             keepWindowsAway()
             LinkChooserPanel.shared.ask(url, sender: sender, pid: pid)
@@ -605,15 +605,12 @@ final class Links: NSObject, NSApplicationDelegate {
         Browsers.putAway()
     }
 
-    /// The page already open, for whoever asked for that in Settings, with
-    /// links opening in tabs or in small windows: a small window that has
-    /// it comes forward, or a tab that has it, in its window, the window in
-    /// front looked in first. Only each window's
-    /// space on screen, as the address field's open pages are. False when
-    /// none has it.
+    /// Reuse a small window only when external links are allowed there.
+    /// Then look for the page in each browser window's current space,
+    /// starting with the window in front. False when none has it.
     @MainActor
-    private static func goToOpen(_ url: URL) -> Bool {
-        if let little = LittleWindow.all.last(where: { Browser.samePage(url, $0.tab.address) }) {
+    private static func goToOpen(_ url: URL, includingSmallWindows: Bool) -> Bool {
+        if includingSmallWindows, let little = LittleWindow.all.last(where: { Browser.samePage(url, $0.tab.address) }) {
             little.front()
             return true
         }
@@ -688,8 +685,8 @@ final class Links: NSObject, NSApplicationDelegate {
         text.scheme = "mailto"
         text.path = "hello@searchbrowser.app"
         text.queryItems = [
-            URLQueryItem(name: "subject", value: "\(BrowserBrand.name) feedback — \(Updater.version) (\(Updater.build))"),
-            URLQueryItem(name: "body", value: "\n\n—\n\(BrowserBrand.name) \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"),
+            URLQueryItem(name: "subject", value: "\(BrowserBrand.name) feedback — \(Updater.version) (\(Updater.build))"), // [savannah]
+            URLQueryItem(name: "body", value: "\n\n—\n\(BrowserBrand.name) \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"), // [savannah]
         ]
         guard let url = text.url else { return }
         // With a webmail chosen, its compose page, in a tab of the window in
@@ -713,20 +710,24 @@ final class Links: NSObject, NSApplicationDelegate {
 
     private static let probe = URL(string: "https://example.com")!
 
-    /// True when this app is where links from other apps go. Any copy of
+    /// True when this app is where links from other apps go. Any copy of [savannah]
+    // [savannah] begin
     /// it counts: macOS names the default by its identifier, and with a
     /// build lying elsewhere on the disk it may answer with that copy.
+    // [savannah] end
     static var isDefault: Bool {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return false }
-        return DefaultApp.isOurs(handler)
+        return DefaultApp.isOurs(handler) // [savannah]
     }
 
-    /// Asks macOS to send http and https here, and web pages opened from
+    /// Asks macOS to send http and https here, and web pages opened from [savannah]
+    // [savannah] begin
     /// Finder. The system puts up its own confirmation; the answer arrives
     /// through `done`, on the main thread.
+    // [savannah] end
     static func becomeDefault(_ done: @escaping (Bool) -> Void) {
         let app = Bundle.main.bundleURL
-        DefaultApp.claim()
+        DefaultApp.claim() // [savannah]
         let group = DispatchGroup()
         var worked = true
         for scheme in ["http", "https"] {
@@ -736,25 +737,30 @@ final class Links: NSObject, NSApplicationDelegate {
                 group.leave()
             }
         }
-        // As Safari and Chrome take them when made the default: a page
+        // As Safari and Chrome take them when made the default: a page [savannah]
+        // [savannah] begin
         // double-clicked in Finder opens here too. Not asked about, and not
         // part of the answer.
         for type in [UTType.html, UTType(importedAs: "public.xhtml")] {
             group.enter()
             NSWorkspace.shared.setDefaultApplication(at: app, toOpen: type) { _ in group.leave() }
         }
+        // [savannah] end
         group.notify(queue: .main) { done(worked) }
     }
 }
 
-/// This copy of the app as the Mac's default for something.
+/// This copy of the app as the Mac's default for something. [savannah]
+// [savannah] begin
 enum DefaultApp {
     /// An app that is this one: this copy, or another with its identifier.
     static func isOurs(_ app: URL) -> Bool {
         app.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL
             || (Bundle(url: app)?.bundleIdentifier).map { $0 == Bundle.main.bundleIdentifier } == true
     }
+// [savannah] end
 
+    // [savannah] begin
     /// Before asking to be the default: this copy registered afresh, so
     /// that macOS, naming the default by its identifier, sends links to the
     /// copy that asked rather than to a build lying elsewhere on the disk.
@@ -762,3 +768,4 @@ enum DefaultApp {
         LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
     }
 }
+    // [savannah] end

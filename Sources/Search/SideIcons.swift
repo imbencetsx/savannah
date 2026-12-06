@@ -80,6 +80,7 @@ enum IconTiles {
         var marks: [String] = []
         if tab.shy { marks.append("Private") }
         if tab.recording { marks.append("Recording") }
+        marks += CaptureSign.words(tab)
         if !tab.nav.loading && tab.muted { marks.append("Muted") } else if !tab.nav.loading && tab.noisy { marks.append("Playing sound") }
         if !marks.isEmpty { lines.append(marks.joined(separator: " · ")) }
         return lines.joined(separator: "\n")
@@ -89,8 +90,8 @@ enum IconTiles {
 /// One tab as a tile of the column of icons.
 struct IconTile: View {
     @Environment(\.greys) private var greys
-    @Environment(\.liquidTabs) private var liquid
-    @Environment(\.inSpaceMap) private var inMap
+    @Environment(\.liquidTabs) private var liquid // [savannah]
+    @Environment(\.inSpaceMap) private var inMap // [savannah]
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
@@ -121,6 +122,9 @@ struct IconTile: View {
     /// trades its mark for a big × the moment the pointer is over it, and a
     /// click there closes it, as before idea 1312. Off unless turned on.
     private var middle: Bool { prefs.iconCrossInMiddle }
+    /// Whether resting on it shows its page's card (PinPreview.swift): a
+    /// pin's, or any tab's with Preview every tab on hover on (#2057).
+    private var glances: Bool { prefs.pinPreviews && (tab.pin != nil || prefs.tabPreviews) }
     private var middleCrossShows: Bool { middle && closable && hovering }
 
     /// How long the pointer stays on the tab you're on before its cross
@@ -153,7 +157,7 @@ struct IconTile: View {
                 // The strip shows what the rows with titles would, letters
                 // or icons; icons only has always shown icons.
                 Mark(icon: prefs.narrowStrip && prefs.glyph == .letters ? nil : tab.icon, letter: tab.monogram, size: 16, dim: tab.looksAsleep,
-                     backdrop: tab.pin != nil, desaturated: tab.manuallyUnloaded)
+                     backdrop: tab.pin != nil, desaturated: tab.manuallyUnloaded) // [savannah]
                     .opacity(live || hovering ? 1 : 0.85)
             }
         }
@@ -178,6 +182,9 @@ struct IconTile: View {
                     .overlay(Circle().strokeBorder(Palette.ground, lineWidth: 1))
                     .padding(4)
                     .allowsHitTesting(false)
+            } else if tab.capture.camera == .active || tab.capture.microphone == .active {
+                // The camera or the microphone live (CaptureSign.swift).
+                CaptureDot(tab: tab)
             } else if browser.peekFrom == tab.id, let page = browser.peekTab {
                 PeekBadge(page: page, size: 12).padding(1)
             }
@@ -209,7 +216,11 @@ struct IconTile: View {
         .modifier(ModifiedTabClick { if interactive { browser.extendTabSelection(to: tab, modifiers: $0) } })
         .modifier(OptionClick { if interactive { browser.optionClick(tab) } })
         .overlay { if interactive { MiddleClick(act: close) } }
-        .onHover { over in hovering = over }
+        .onHover { over in
+            hovering = over
+            // A glance at its page, as a row in the column has (PinPreview.swift).
+            if interactive, glances { PinPreview.hover(over, tab: tab, in: browser) }
+        }
         .task(id: closable && !middle && (hovering || overCross)) {
             guard closable && !middle && (hovering || overCross) else { dwelled = false; return }
             try? await Task.sleep(for: Self.crossDwell)
@@ -252,7 +263,8 @@ struct IconTile: View {
         }
         // The title, after the system's tooltip delay. Nothing else comes
         // out under the pointer: no title sliding out, no column widening.
-        .help(tip)
+        // The glance says its name; the tab in front has none, so it keeps its tip.
+        .help(glances && !live ? "" : tip)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tip)
         .accessibilityAddTraits(.isButton)
@@ -282,12 +294,14 @@ struct IconTile: View {
     @ViewBuilder
     private var ground: some View {
         if live {
-            // With the Liquid Glass tab on, the glass the rows have, gliding
+            // With the Liquid Glass tab on, the glass the rows have, gliding [savannah]
+            // [savannah] begin
             // from tile to tile, is its ground (LiquidTab.swift); in the map
             // of the spaces beside the column, where no glass is laid, the grey.
+            // [savannah] end
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(liquid && !inMap ? Color.clear : greys.pinLive)
-                .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil))
+                .fill(liquid && !inMap ? Color.clear : greys.pinLive) // [savannah]
+                .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil)) // [savannah]
         } else if browser.selectedTabIDs.contains(tab.id) {
             RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.wash)
         } else if hovering {
@@ -296,14 +310,16 @@ struct IconTile: View {
     }
 }
 
-/// A button that mutes or unmutes the tab. Essentials place a high-contrast
-/// badge over the favicon. Other tiles place it on the tile's corner.
+/// A button that mutes or unmutes the tab. Essentials place a high-contrast [savannah]
+/// badge over the favicon. Other tiles place it on the tile's corner. // [savannah]
 struct CornerSpeaker: View {
     @ObservedObject var tab: Tab
-    var iconBadgeSize: CGFloat? = nil
+    var iconBadgeSize: CGFloat? = nil // [savannah]
 
+    // [savannah] begin
     private var size: CGFloat { iconBadgeSize ?? 13 }
     private var actionTitle: String { tab.muted ? "Unmute Tab" : "Mute Tab" }
+    // [savannah] end
 
     /// Whether a tile or a square of `tab` wears it: its page plays sound,
     /// or was muted, and isn't on its way (the ring has the place then).
@@ -312,17 +328,21 @@ struct CornerSpeaker: View {
     var body: some View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5))
+                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5)) // [savannah]
+                // [savannah] begin
                 .foregroundStyle(iconBadgeSize == nil ? Palette.muted : Color.white)
                 .frame(width: size, height: size)
                 .background(iconBadgeSize == nil ? Palette.ground : Color(white: 0.24), in: Circle())
+                // [savannah] end
                 .overlay(Circle().strokeBorder(Palette.hairline, lineWidth: 0.5))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(actionTitle)
+        .accessibilityLabel(actionTitle) // [savannah]
+        // [savannah] begin
         .help(actionTitle)
         .offset(x: iconBadgeSize == nil ? 3 : 0, y: iconBadgeSize == nil ? 3 : 0)
+        // [savannah] end
     }
 }
 

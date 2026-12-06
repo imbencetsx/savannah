@@ -402,6 +402,8 @@ final class Bench {
             }
         }
 
+        // Spoof Mode, Unload Tab, connection warnings and Glass tuning (SavannahBench). // [savannah]
+        if SavannahBench.handles(verb, request, browser, answer, find: { find($0, in: $1) }, missing: missing) { return } // [savannah]
         switch verb {
         case "layouts":
             // Test runs only: every frame the pages on screen take, looked at
@@ -554,6 +556,20 @@ final class Bench {
                 answer(["positions": seen, "last": seen.last?[1] ?? -1, "smooth": WheelGlide.on])
             }
 
+        case "pause-capture":
+            // A tab's camera or microphone mark pressed, or its menu item
+            // chosen (CaptureSign.swift): "device" camera or microphone,
+            // "paused" true or false. Only on a SEARCH_PROBE run.
+            guard Store.testing else { answer(["error": "pause-capture only works on a --test run"]); return }
+            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
+            let paused = request["paused"] as? Bool ?? true
+            switch request["device"] as? String {
+            case "camera": tab.pauseCamera(paused)
+            case "microphone": tab.pauseMicrophone(paused)
+            default: answer(["error": "pause-capture needs a device: camera or microphone"]); return
+            }
+            answer(["ok": true])
+
         case "mute":
             // The tab's speaker turned off, as its button would: for probes,
             // whose media must never be heard. Only on a SEARCH_PROBE run.
@@ -568,26 +584,6 @@ final class Bench {
             guard let tab = find(request, in: browser) else { answer(missing(request)); return }
             // With "hand", as Put to Sleep asks: a pin on screen's space too (#1900).
             browser.sleep(tab, byHand: request["hand"] as? Bool == true) { said in answer(["said": said, "asleep": tab.asleep]) }
-
-        case "unload":
-            guard Store.testing else { answer(["error": "unload is for test runs"]); return }
-            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
-            browser.unload(tab) { said in answer(["said": said, "asleep": tab.asleep, "unloaded": tab.manuallyUnloaded]) }
-
-        case "connectionfailure":
-            guard Store.testing else { answer(["error": "connectionfailure is for test runs"]); return }
-            guard let tab = find(request, in: browser) else { answer(missing(request)); return }
-            let warning = tab.connectionWarning
-            let kind: String
-            switch warning {
-            case .certificate: kind = "certificate"
-            case .http: kind = "http"
-            case nil: kind = ""
-            }
-            if request["proceed"] as? Bool == true {
-                tab.proceedPastConnectionFailure(warning, at: tab.failedAt)
-            }
-            answer(["failure": tab.failure ?? "", "warning": kind])
 
         case "reload":
             // Every tab the bench opened, reloaded at once, as a run of ⌘R
@@ -1057,63 +1053,6 @@ final class Bench {
             answer(["tab": tab.map { Bench.short($0) } ?? "", "tabs": browser.players.map { Bench.short($0) },
                     "stilled": tab?.stilled ?? false,
                     "noisy": tab?.noisy ?? false, "sounding": browser.sounding.count])
-
-        case "spoof":
-            // Spoof Mode (Spoof.swift): {"site": HOST, "on": BOOL, "subdomains": BOOL}
-            // turns it on or off for a website (its tabs reload, as the switch
-            // does); {"settings": {...}} merges feature switches and identity.
-            // Answers with the websites and the settings as they now stand.
-            let store = SpoofStore.shared
-            // "id" with "occlusion": false — test runs only: the tab's page
-            // counts as on screen in a hidden probe (after `pages on`), so
-            // it draws frames as a page in a visible window does.
-            if Store.testing, request["occlusion"] as? Bool == false, let tab = find(request, in: browser) {
-                NativePiP.setOcclusionDetection(tab.web, enabled: false)
-            }
-            // "share": "browser" or "monitor" — test runs only: the share
-            // sheet answers itself with this tab, reported as that surface;
-            // "none" puts the sheet back.
-            if Store.testing, let surface = request["share"] as? String {
-                ShareConsent.automaticAnswer = surface == "none" ? nil : ShareChoice(display: nil, surface: surface)
-            }
-            // Stay active (SpoofPresence), test runs only: "nudgeEvery" (ms)
-            // for the page's own moves from its next script, and "nudge":
-            // true for the app's real move into the tab now.
-            if Store.testing, let every = request["nudgeEvery"] as? Int { SpoofPresence.scriptEvery = max(200, every) }
-            var nudged: Bool?
-            var nudgedKey: Bool?
-            if Store.testing, request["nudge"] as? Bool == true, let web = find(request, in: browser)?.built {
-                nudged = SpoofPresence.nudge(web)
-                nudgedKey = web.window?.isKeyWindow ?? false
-            }
-            if let host = request["site"] as? String {
-                let on = request["on"] as? Bool ?? true
-                if on {
-                    store.add(SpoofSite(host: host, includeSubdomains: request["subdomains"] as? Bool ?? false))
-                } else if let site = store.sites.first(where: { $0.host == host }) {
-                    store.remove(site)
-                }
-            }
-            if let changes = request["settings"] as? [String: Any],
-               var current = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) as? [String: Any] {
-                current.merge(changes) { $1 }
-                if let data = try? JSONSerialization.data(withJSONObject: current),
-                   let settings = try? JSONDecoder().decode(SpoofSettings.self, from: data) {
-                    store.settings = settings
-                }
-            }
-            let settings = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(store.settings))) ?? [:]
-            let sharing = SpoofStore.openTabs().filter { $0.spoof.sharing.isSharing }.map { String($0.id.uuidString.prefix(8)).lowercased() }
-            let locked = SpoofStore.openTabs().compactMap { tab -> [String: Any]? in
-                guard let web = tab.built, web.spoofLocked else { return nil }
-                return ["id": String(tab.id.uuidString.prefix(8)).lowercased(), "zoom": Double(web.pageZoom),
-                        "frame": [web.frame.minX, web.frame.minY, web.frame.width, web.frame.height].map(Double.init),
-                        "space": web.superview.map { [Double($0.bounds.width), Double($0.bounds.height)] } ?? [],
-                        "size": [Double(web.lockedSize.width), Double(web.lockedSize.height)]]
-            }
-            answer(["sharing": sharing, "locked": locked, "nudged": nudged as Any, "key": nudgedKey as Any,
-                    "sites": store.sites.map { ["host": $0.host, "subdomains": $0.includeSubdomains] },
-                    "settings": settings, "userAgent": store.settings.identity?.userAgent ?? ""])
 
         case "eval":
             // "little": true, in the newest small window's page.
@@ -1937,7 +1876,8 @@ final class Bench {
             else { answer(["error": "resize needs a width and a height"]); return }
             let steps = max(1, request["steps"] as? Int ?? 12)
             let from = window.frame
-            // Animated, as AppKit animates it: a live resize, start to end,
+            // Animated, as AppKit animates it: a live resize, start to end, [savannah]
+            // [savannah] begin
             // as a hand dragging the corner has (Glass tuning, GlassTune.swift).
             if request["animate"] as? Bool == true {
                 var frame = from
@@ -1949,6 +1889,7 @@ final class Bench {
                 }
                 return
             }
+            // [savannah] end
             func step(_ n: Int) {
                 let t = CGFloat(n) / CGFloat(steps)
                 var frame = from
@@ -1982,7 +1923,7 @@ final class Bench {
             }
             let prefs = browser.prefs
             // The rows on screen, top to bottom.
-            let fit = Int((Double(window.frame.height) - Double(Metrics.strip) - 60) / (Double(prefs.sideRow + prefs.sideRowGap)))
+            let fit = Int((Double(window.frame.height) - Double(Metrics.strip) - 60) / (Double(prefs.sideRow + prefs.sideRowGap))) // [savannah]
             let order = browser.displayedTabs.map(\.id).filter { Bench.hoverRows[$0] != nil }
             let rows = max(1, min(request["rows"] as? Int ?? fit, fit, order.count))
             let interval = request["interval"] as? Double ?? 1.0 / 60
@@ -2025,12 +1966,6 @@ final class Bench {
         case "foldframes":
             guard Store.testing else { answer(["error": "foldframes is for test runs"]); return }
             FoldFrames.run(browser, request, answer)
-
-        case "glasstune":
-            // Glass tuning (GlassTune.swift): the window's glass panes, with
-            // each one's backdrop blur and saturation as it is drawn.
-            answer(["glass": GlassPanes.report(browser.window),
-                    "window": browser.window?.contentView?.superview.map { GlassTuner.report($0) } ?? []])
 
         case "scrollframes":
             // A page flung up and down, frame by frame, in the staged window
@@ -2919,6 +2854,7 @@ final class Bench {
             func state(_ extra: [String: Any] = [:]) -> [String: Any] {
                 var out: [String: Any] = [
                     "typed": browser.typed, "editing": browser.editing,
+                    "inline": browser.editingInline, // [savannah] in place, or the floating field
                     "offers": browser.offers.map { [$0.key, kind($0), $0.url.absoluteString] },
                     // The grey rest of an address the field would finish to.
                     "ending": browser.ending ?? "",
@@ -4532,6 +4468,7 @@ final class Bench {
                 if let id = browser.activeID, let live = SideBar.liveRows[id] {
                     out["live"] = [Double(live.minY), Double(live.maxY)]
                 }
+                if let row = SideBar.newTabRow { out["newTab"] = [Double(row.minY), Double(row.maxY)] }
                 answer(out)
             }
             // "peek": the column folded away (⌘S) and out over the page, as
@@ -4695,7 +4632,7 @@ final class Bench {
                 return
             }
             let items = NSApp.mainMenu?.items.first { $0.submenu?.title == "Window" }?.submenu?.items ?? []
-            guard let item = items.first(where: { $0.title == BrowserBrand.name }), let action = item.action else {
+            guard let item = items.first(where: { $0.title == BrowserBrand.name }), let action = item.action else { // [savannah]
                 answer(["error": "no Search item in the Window menu", "items": items.map(\.title)])
                 return
             }
@@ -6294,11 +6231,13 @@ final class Bench {
             guard let tab = browser.active, !tab.isBlank else { answer(["error": "no page on screen"]); return }
             let deeper = request["security"] as? Bool == true
             // On the ground: off screen there is no glass to stand on.
-            // "hub": the address bar's panel (SiteHub) instead.
+            // "hub": the address bar's panel (SiteHub) instead. [savannah]
+            // [savannah] begin
             let content: AnyView = request["hub"] as? Bool == true
                 ? AnyView(SiteHub(browser: browser, tab: tab) {}.fixedSize().background(Color(nsColor: .windowBackgroundColor)))
                 : AnyView(SiteCard(browser: browser, tab: tab, deeper: deeper) {}.fixedSize().background(Palette.ground))
             let host = NSHostingView(rootView: content)
+            // [savannah] end
             host.frame = NSRect(origin: .zero, size: host.fittingSize)
             let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.appearance = NSApp.effectiveAppearance
@@ -6943,7 +6882,7 @@ final class Bench {
             if request["opentab"] as? Bool == true, let tab = browser.active { browser.beginTabEdit(tab) }
             // The address kept in sight clicked: its field, in place, as
             // AddressLine's own click opens it.
-            if request["inline"] as? Bool == true, !browser.editing { browser.edit(); browser.inlineEdit = true }
+            if request["inline"] as? Bool == true { FloatingAddress.click(browser, blank: browser.active?.isBlank == true) } // [savannah] as the click does
             // The tab's menu › Site Information… on the tab on screen.
             // `siteinfoid`: on that tab (a pin, say), as its own menu does.
             if request["siteinfo"] as? Bool == true,
@@ -7584,7 +7523,7 @@ final class Bench {
                     // for a call (StageView.calls); whether it is on one; and
                     // whether the keys would go to it.
                     "inWindow": tab.built?.window != nil,
-                    "runsWhenDetached": tab.built.map { $0.configuration.preferences.inactiveSchedulingPolicy == .none } ?? false,
+                    "runsWhenDetached": tab.built.map { $0.configuration.preferences.inactiveSchedulingPolicy == .none } ?? false, // [savannah]
                     "heldForCall": tab.built.map { web in (web.superview as? StageView)?.holdsCall(web) == true } ?? false,
                     "onCall": tab.built.map { StageView.onCall($0) } ?? false,
                     // Whether a covered window hides the page from WebKit
@@ -7926,6 +7865,10 @@ final class Bench {
             "noisy": tab.noisy,
             "stilled": tab.stilled,
             "muted": tab.muted,
+            // The camera and the microphone the page has: "none", "active"
+            // or "muted" (CaptureSign.swift).
+            "camera": Bench.said(tab.capture.camera),
+            "microphone": Bench.said(tab.capture.microphone),
             // Darkened by Search, as the page last said, and what the page
             // was seen to be: dark by itself, light, or not looked at (see
             // Dusk.swift).
@@ -8020,6 +7963,15 @@ final class Bench {
 
     /// Shared with coding agents (PageRoom, in PageHands.swift).
     private var room: NSWindow? { PageRoom.shared.window }
+
+    /// A capture state as the bench says it.
+    static func said(_ state: WKMediaCaptureState) -> String {
+        switch state {
+        case .active: return "active"
+        case .muted: return "muted"
+        default: return "none"
+        }
+    }
 
     // MARK: - nothing on a screen
 

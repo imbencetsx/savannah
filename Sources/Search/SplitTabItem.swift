@@ -6,9 +6,11 @@ import SwiftUI
 /// (Preferences.splitsInOneLine), they share one line instead, side by side
 /// as they are on the stage, each an even share of the column's width, each
 /// with its own cross at its end while the pointer is on it. Across the top
-/// they sit side by side, with a single cross at the end for the half under
-/// the pointer — two crosses next to each other are two chances to close the
-/// wrong page.
+/// they sit side by side, and the half under the pointer shows its cross at
+/// its own end, making room for it as a tab does: one cross at a time, never
+/// two next to each other. It had one cross at the end of the whole item,
+/// laid over the right half's title, so the left half's cross was out on
+/// the right page and the right one sat on its own words (#2108).
 ///
 /// The page the keys go to wears the live grey, the same one that glides
 /// from tab to tab, so it glides from one half to the other too.
@@ -34,9 +36,12 @@ struct SplitTabItem: View {
     let pill: Namespace.ID
 
     @Environment(\.greys) private var greys
-    @State private var hovered: Tab.ID?
+    /// The page under the pointer. Not private: a test starts it on a half.
+    @State var hovered: Tab.ID? = nil
     /// Carried and about to come apart: the half that stays dims.
     @ObservedObject private var separation = PairSeparation.shared
+    /// The line's width, for what each page's title gets of it. [savannah]
+    @State private var lineWidth: CGFloat = 0 // [savannah]
 
     private var stacked: Bool { width == nil }
     /// In the column, its pages side by side on one line rather than a line
@@ -65,6 +70,7 @@ struct SplitTabItem: View {
                     }
                 }
                 .frame(height: height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { lineWidth = $0 } // [savannah]
             } else if stacked {
                 VStack(spacing: 0) {
                     ForEach(pages.indices, id: \.self) { index in
@@ -98,10 +104,9 @@ struct SplitTabItem: View {
                     }
                 }
                 .frame(width: width, height: height)
-                .overlay(alignment: .trailing) { cross }
-                // The pointer over the cross is over the cross, not over
-                // either half, so a half losing it can't take the cross away
-                // under it: only leaving the whole item clears the half.
+                // Only leaving the whole item clears the half: the line
+                // between two halves is no half's, and must not blink the
+                // cross away on the way from one to the other.
                 .onHover { if !$0 { hovered = nil } }
             }
         }
@@ -144,7 +149,9 @@ struct SplitTabItem: View {
             joinedBefore: index > 0 && lit(pages[index - 1]),
             joinedAfter: index < pages.count - 1 && lit(pages[index + 1]),
             height: height,
-            titleRoom: width.map { ($0 - (count - 1)) / count - SplitTabHalf.fixed },
+            titleRoom: width.map { ($0 - (count - 1)) / count - SplitTabHalf.fixed } // [savannah]
+                // [savannah] one line in a narrow column: the mark alone, as across the top
+                ?? (oneLine && lineWidth > 0 ? SplitLine.titleRoom(lineWidth, count: pages.count, mark: prefs.sideMark(pinned: false)) : nil), // [savannah]
             interactive: interactive,
             pill: pill,
             hovered: $hovered
@@ -158,28 +165,6 @@ struct SplitTabItem: View {
     private func staying(_ tab: Tab) -> Bool {
         guard let leaving = separation.leaving, leaving != tab.id else { return false }
         return pages.contains { $0.id == leaving }
-    }
-
-    /// Across the top: one cross, at the end of the item, for whichever half
-    /// the pointer is over.
-    @ViewBuilder
-    private var cross: some View {
-        if interactive, let id = hovered, let tab = pages.first(where: { $0.id == id }),
-           browser.editingTab == nil {
-            Image(systemName: "xmark")
-                .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(Palette.muted)
-                .frame(width: 15, height: 15)
-                .background(Palette.ink.opacity(0.07), in: Circle())
-                .overlay {
-                    CloseClick(armed: true) { browser.close(tab) }
-                        .frame(width: 30, height: 28)
-                }
-                .padding(.trailing, 7)
-                .transition(.opacity)
-                .help(tab.id == pages.first?.id ? "Close the left page"
-                      : tab.id == pages.last?.id ? "Close the right page" : "Close this page")
-        }
     }
 }
 
@@ -216,6 +201,12 @@ private struct SplitTabHalf: View {
     /// Too narrow for three letters or so of a title (Metrics.tabTitleRoom):
     /// the mark alone, as a narrow tab has, never the mark and a lone "…".
     private var narrow: Bool { titleRoom.map { $0 < Metrics.tabTitleRoom } ?? false }
+    /// A narrow page on a line of the column: the pointer on it, its cross // [savannah]
+    /// takes the mark's place, there being no room for both. [savannah]
+    private var crossForMark: Bool { stacked && narrow && hovering && interactive && browser.editingTab == nil } // [savannah]
+    /// A narrow page on a line of the column: one slot in the middle of its // [savannah]
+    /// share, for the mark or, under the pointer, the cross. [savannah]
+    private var compactLine: Bool { stacked && narrow } // [savannah]
     let interactive: Bool
     let pill: Namespace.ID
     @Binding var hovered: Tab.ID?
@@ -235,12 +226,13 @@ private struct SplitTabHalf: View {
     /// With room for the site's name beside its lock and port; else the
     /// title stands in for it. A warning is said however little room.
     private var rest: AtRest? {
-        guard focused && !editing && !narrow, let said = AtRest.said(tab.restAddress, always: prefs.showsAddress) else { return nil }
+        guard focused && !editing && !narrow, let said = AtRest.said(tab.restAddress, always: ArcMode.saysAddress(prefs)) else { return nil } // [savannah] Arc mode's title
         guard let titleRoom, !said.warns else { return said }
         return titleRoom - AtRestLine.besideName(said, size: 12) >= Metrics.tabTitleRoom ? said : nil
     }
     private var atRest: Bool { rest != nil }
-    /// The badge beside the title, as the badge counts it.
+    /// The badge beside the title, as the badge counts it. [savannah]
+    // [savannah] begin
     private var unread: String? { tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil }
     /// The row is one element, so the badge inside it goes unread by
     /// VoiceOver: its count is said here, with the focused page.
@@ -248,11 +240,12 @@ private struct SplitTabHalf: View {
         [focused ? "Focused page" : nil, unread.map { "\($0) unread" }].compactMap { $0 }.joined(separator: ", ")
     }
     private var dim: Bool { (prefs.dimsSleepingTabs || tab.manuallyUnloaded) && tab.looksAsleep && !focused && !hovering }
+    // [savannah] end
 
     private var laidOut: some View {
         row
             .padding(.leading, stacked ? 0 : 9)
-            .padding(.trailing, stacked ? 7 : 4)
+            .padding(.trailing, stacked ? (compactLine ? 0 : 7) : 4) // [savannah]
             .frame(height: stacked ? height : Self.pillHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { ground.animation(Motion.quick, value: stacked && focused).animation(Motion.quick, value: joined) }
@@ -285,7 +278,7 @@ private struct SplitTabHalf: View {
             .onHover { over in
                 if over { hovered = tab.id }
                 // In the column each line is on its own; across the top the
-                // item clears it, so the shared cross keeps its half.
+                // item clears it, so a half keeps its cross till another takes it.
                 else if stacked, hovered == tab.id { hovered = nil }
             }
             .contextMenu {
@@ -303,7 +296,7 @@ private struct SplitTabHalf: View {
         handled
             .accessibilityElement(children: editing ? .contain : .ignore)
             .accessibilityLabel(title)
-            .accessibilityValue(accessibilityValue)
+            .accessibilityValue(accessibilityValue) // [savannah]
             .accessibilityHint(interactive ? "Click to focus this page; right-click for tab actions" : "")
             .accessibilityAction(named: "Focus page") { browser.focusPane(tab) }
             .accessibilityAction(named: "Close tab") { if interactive { browser.close(tab) } }
@@ -340,6 +333,7 @@ private struct SplitTabHalf: View {
                 }
             }
             .clipShape(shape)
+            .overlay { ArcLiveEdge(shape: shape) } // [savannah] Arc mode's lifted row, as an ordinary one's
             .matchedGeometryEffect(id: "live", in: pill)
         } else if browser.selectedTabIDs.contains(tab.id) {
             shape.fill(greys.washOnTile)
@@ -351,8 +345,8 @@ private struct SplitTabHalf: View {
     private var row: some View {
         HStack(spacing: stacked ? 8 : 5) {
             titleContent
-                .padding(.leading, stacked ? 10 : 0)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, stacked && !compactLine ? 10 : 0) // [savannah]
+                .frame(maxWidth: .infinity, alignment: compactLine ? .center : .leading) // [savannah] the mark in the middle of its share
                 .frame(height: stacked ? height : 16)
                 .contentShape(Rectangle())
                 .modifier(TabPress(enabled: stacked && interactive && !editing && !browser.isPickedAmongOthers(tab), active: focused, selected: $selectedOnPress) {
@@ -363,10 +357,17 @@ private struct SplitTabHalf: View {
                 if interactive, let number = shortcutNumbers[tab.id] {
                     TabShortcutNumber(number: number)
                 }
-                status
+                if !compactLine { status } // [savannah] narrow: in the mark's slot
                 // In the column each line has its own cross at its own end,
-                // one under the other; across the top the item has one.
-                if interactive && stacked { closeButton }
+                // one under the other. Across the top the half under the
+                // pointer has its own, taking its place from the title, as a
+                // tab's does (#2108).
+                if interactive && stacked && !narrow { closeButton } // [savannah] narrow: the cross in the mark's place, below
+                else if interactive && hovering && browser.editingTab == nil && !compactLine { // [savannah] narrow: one cross, in the mark's slot
+                    closeButton
+                        .help(first ? "Close the left page" : last ? "Close the right page" : "Close this page")
+                        .transition(.opacity)
+                }
             }
         }
     }
@@ -378,11 +379,13 @@ private struct SplitTabHalf: View {
                 .frame(height: 16)
         } else {
             HStack(spacing: stacked ? 8 : 5) {
-                if prefs.glyph == .icons || !tab.isBlank || narrow {
-                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram,
-                         size: stacked ? 15 : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded)
-                        .frame(width: stacked ? 15 : 13, height: stacked ? 15 : 13)
+                if compactLine, !crossForMark, playing || nav.loading { status } // [savannah] a narrow line's sound or loading in the mark's slot
+                else if (prefs.glyph == .icons || !tab.isBlank || narrow) && !crossForMark { // [savannah]
+                    Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, // [savannah]
+                         size: stacked ? prefs.sideMark(pinned: false) : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded) // [savannah] Sidebar sizing's
+                        .frame(width: stacked ? prefs.sideMark(pinned: false) : 13, height: stacked ? prefs.sideMark(pinned: false) : 13) // [savannah]
                 }
+                if crossForMark { closeButton } // [savannah] in the mark's slot
                 if tab.shy {
                     Image(systemName: "eye.slash")
                         .font(.system(size: 9))
@@ -402,9 +405,9 @@ private struct SplitTabHalf: View {
                 if !narrow {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
-                                colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : Palette.muted,
-                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory,
-                                unread: unread)
+                                colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : ArcMode.dim(greys), // [savannah] readable on Arc mode's tiles
+                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory, // [savannah]
+                                unread: unread) // [savannah]
                 }
             }
         }
@@ -436,8 +439,8 @@ private struct SplitTabHalf: View {
             .background(shows ? Palette.ink.opacity(0.07) : .clear, in: Circle())
             .opacity(shows ? 1 : 0)
             .overlay {
-                CloseClick(armed: shows) { deletes ? browser.deletePin(tab) : browser.close(tab) }
-                    .frame(width: 26, height: height)
+                CloseClick(armed: shows, tab: tab.id) { deletes ? browser.deletePin(tab) : browser.close(tab) }
+                    .frame(width: 26, height: stacked ? height : Self.pillHeight)
             }
     }
 }

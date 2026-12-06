@@ -212,11 +212,18 @@ private struct PaneLayers: View {
             Page(tab: tab, holdsPage: false, corner: corner, squareTop: squareTop, browser: browser)
 
             if focused {
-                if tab.isBlank { HomeGrid(browser: browser) }
-                // Over a peek the window draws the field, above the panel
-                // that would cover this one (see fieldOverPeek).
-                if !(browser.fieldOnWindow && !tab.isBlank), !browser.fieldOverPeek {
-                    Omnibox(browser: browser, over: !tab.isBlank, fitted: true, tab: tab.id)
+                if browser.fieldShowing {
+                    CursorGround()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
+                }
+                // The window draws its own field and, on a blank tab, the tiles
+                // under it. A second field here could take the keyboard.
+                if !browser.blankFieldOnWindow {
+                    if tab.isBlank { HomeGrid(browser: browser) }
+                    if !(browser.fieldOnWindow && !tab.isBlank), !browser.fieldOverPeek {
+                        OasisOmnibox(browser: browser, over: !tab.isBlank, fitted: true, tab: tab.id) // [savannah]
+                    }
                 }
             }
 
@@ -357,9 +364,9 @@ private struct OpenTabs: View {
 
     /// The Home grid's height and a gap, when this side shows it (HomeGrid,
     /// drawn only on the side you're on).
-    private func belowGrid(in width: CGFloat) -> CGFloat {
+    private func belowGrid(in width: CGFloat) -> CGFloat { // [savannah]
         guard browser.activeID == blank.id else { return 0 }
-        let grid = HomeGrid.height(browser, width: width)
+        let grid = HomeGrid.height(browser, width: width) // [savannah]
         return grid > 0 ? grid + 20 : 0
     }
 
@@ -367,7 +374,7 @@ private struct OpenTabs: View {
         let list = candidates
         GeometryReader { geo in
             if !list.isEmpty {
-                let width = Omnibox.fieldWidth(in: geo.size.width)
+                let width = OasisOmnibox.fieldWidth(in: geo.size.width) // [savannah]
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Or bring in an open tab")
                         .font(.system(size: 11.5))
@@ -380,10 +387,10 @@ private struct OpenTabs: View {
                 }
                 // As wide as the field, its rows' text under the field's.
                 .padding(.horizontal, 12)
-                .frame(width: width, alignment: .leading)
+                .frame(width: width, alignment: .leading) // [savannah]
                 .frame(maxWidth: .infinity)
-                // Under the field and the Home grid when present (#1381).
-                .offset(y: Omnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width))
+                // Under the field and the Home grid when present (#1381). // [savannah]
+                .offset(y: OasisOmnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width)) // [savannah]
             }
         }
     }

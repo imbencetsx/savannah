@@ -38,6 +38,8 @@ enum Palette {
         static let wash = pair(0.937, 0.175)
         static let hover = pair(0.965, 0.15)
         static let frame = pair(0.955, 0.075)
+        /// The resting traffic lights, drawn by hand when the app is behind.
+        static let resting = pair(0.80, 0.30)
         static let safe = tint(light: (0.08, 0.50, 0.24), dark: (0.29, 0.87, 0.50))
         static let unsafe = tint(light: (0.71, 0.33, 0.04), dark: (0.98, 0.75, 0.14))
 
@@ -67,6 +69,11 @@ struct Greys {
     let hover: Color
     let tile: Color
     let pinLive: Color
+    /// The live grey of a tab down to its mark across the top: the plain
+    /// live grey in a light window, the live pin's in a dark one, where the
+    /// plain one (white 7%) was hardly above the marks' tile (4%) and the
+    /// tab you're on looked like the others (idea 1771).
+    let markLive: Color
     /// The live and hovered greys for a row lying on a tile (a Split View
     /// tab's panes), so the two together land where the plain ones do.
     let washOnTile: Color
@@ -79,8 +86,8 @@ struct Greys {
     /// The faintest ink, New tab's, the same way: on Vivid the opaque grey
     /// all but vanished into the colour.
     let faint: Color
-    /// Secondary icons and labels, such as the address bar's buttons.
-    let controlInk: Color
+    /// Secondary icons and labels, such as the address bar's buttons. [savannah]
+    let controlInk: Color // [savannah]
     /// The hover of something that rests on `tile` (a pinned square): a
     /// step above it, short of `pinLive`. The plain `hover` is no darker
     /// than `tile` on the white (0.035 against 0.035), so a pin under the
@@ -93,28 +100,35 @@ struct Greys {
     // on a space's colour or gradient they take its tint, where an opaque
     // grey sat on it as a grey patch (Drice, 18 Nov 2026).
     static let white = Greys(wash: shade(0.063, 0.073), hover: shade(0.035, 0.045),
-                             tile: shade(0.063, 0.073).opacity(0.55), pinLive: shade(0.10, 0.112),
+                             tile: shade(0.063, 0.073).opacity(0.55), pinLive: shade(0.10, 0.112), markLive: shade(0.063, 0.112),
                              washOnTile: shade(0.0294, 0.0342), hoverOnTile: shade(0.004, 0.005),
-                             muted: shade(0.45, 0.5281), faint: shade(0.17, 0.236), controlInk: Palette.muted)
+                             muted: shade(0.45, 0.5281), faint: shade(0.17, 0.236), controlInk: Palette.muted) // [savannah]
     static let frame = Greys(wash: shade(0.0628, 0.0865), hover: shade(0.0419, 0.0595),
-                             tile: shade(0.0314, 0.0432), pinLive: shade(0.0995, 0.1243),
+                             tile: shade(0.0314, 0.0432), pinLive: shade(0.0995, 0.1243), markLive: shade(0.0628, 0.1243),
                              washOnTile: shade(0.0324, 0.0452), hoverOnTile: shade(0.0108, 0.0169),
-                             muted: shade(0.4241, 0.5459), faint: shade(0.1309, 0.2649), controlInk: Palette.muted)
+                             muted: shade(0.4241, 0.5459), faint: shade(0.1309, 0.2649), controlInk: Palette.muted) // [savannah]
 
+    // [savannah] begin
     /// Lift the controls over the dark glass while letting the space tint
     /// show through. The window's glass and tint are drawn separately.
     private static let liquidDark = Greys(wash: .white.opacity(0.13), hover: .white.opacity(0.10),
-                                         tile: .white.opacity(0.085), pinLive: .white.opacity(0.17),
+                                         tile: .white.opacity(0.085), pinLive: .white.opacity(0.17), markLive: .white.opacity(0.17),
                                          washOnTile: .white.opacity(0.0492), hoverOnTile: .white.opacity(0.0164),
                                          muted: .white.opacity(0.63), faint: .white.opacity(0.36),
                                          controlInk: .white.opacity(0.65))
+    // [savannah] end
 
+    // [savannah] begin
     @MainActor static func chrome(for browser: Browser, onFrame: Bool = false, scheme: ColorScheme) -> Greys {
         if scheme == .dark && browser.glassy && browser.prefs.glassStyle.usesLiquidGlass {
             return liquidDark
         }
+    // [savannah] end
+        if let arc = ArcMode.greys(for: browser, onFrame: onFrame) { return arc } // [savannah] Arc mode's raised rows
+        // [savannah] begin
         return onFrame ? .frame : .white
     }
+        // [savannah] end
 
     private static func shade(_ light: CGFloat, _ dark: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -235,11 +249,13 @@ enum Metrics {
     /// up with. Shorter tab bar, with the tabs across the top, takes it down
     /// to a few points above and below the 28-point tabs: a strip, not a
     /// toolbar. The column keeps the full band, as its first row shares it.
-    static let fullStrip: CGFloat = 52
+    static let fullStrip: CGFloat = 52 // [savannah]
     @MainActor static var strip: CGFloat {
-        let prefs = Shared.prefs
+        let prefs = Shared.prefs // [savannah]
+        // [savannah] begin
         if prefs.sidebar, !prefs.iconColumn, !prefs.toolbar { return prefs.sidebarSize(.topBar) }
         return prefs.compactStrip && !prefs.sidebar ? 36 : fullStrip
+        // [savannah] end
     }
     /// With the tabs down the side the page is a card: this far from the
     /// window's edges (and from the column, folded away), and its corners
@@ -258,7 +274,7 @@ enum Metrics {
     /// Where the first tab starts. The traffic lights run from 19 to 79 —
     /// measured, not guessed — so this leaves them the same air on their right
     /// that the window gives them on their left.
-    static let lights: CGFloat = 90
+    static let lights: CGFloat = 90 // [savannah]
     /// Back, forward and reload, at the far end of the row beside the
     /// bookmarks: three doors and the air before the next one.
     static let helm: CGFloat = 3 * 26 + 2 * 2 + 8
@@ -270,10 +286,10 @@ enum Metrics {
     /// lights, about the 19 the window leaves on their left, as a toolbar's
     /// first item sits in Safari. A column too narrow for that gives back
     /// what it must (SideBar.lights), down to where it was.
-    static let sideLights: CGFloat = 70
+    static let sideLights: CGFloat = 70 // [savannah]
     /// The least of it the fold door may have: its box 3 points clear of
     /// the zoom button (SideBar.folds).
-    static let sideLightsLeast: CGFloat = 62
+    static let sideLightsLeast: CGFloat = 62 // [savannah]
     /// The three doors' own width, without the air after them.
     static let helmDoors: CGFloat = 3 * 26 + 2 * 4
     /// The same two, for the doors Settings leaves shown (idea 815): all
@@ -334,10 +350,18 @@ enum Metrics {
     static let fieldWidth: CGFloat = 560
     /// The column of titles down the left, in the way that has one.
     static let side: CGFloat = 232
-    static let sideMin: CGFloat = 176
-    /// Narrower than this, with Narrow to icons on, the column is the strip
-    /// of icons (Preferences.narrowStrip).
-    static let narrowLine: CGFloat = 200
+    /// The least the column with titles is pulled to, as Chrome's vertical
+    /// tabs go: a site's mark and a few letters of its title. Narrower than
+    /// the lights with back, forward and reload beside them, those three go
+    /// down to a row of their own under the lights (SideBar.helmBelow).
+    /// It was 176, and with Narrow to icons on 200: the column was either
+    /// wide or the strip, with nothing between.
+    static let sideMin: CGFloat = 120
+    /// Pulled this far under sideMin, with Narrow to icons on, the column is
+    /// the strip of icons (Preferences.narrowStrip). Between the two it stays
+    /// at sideMin, so the least width with titles can be held and let go at
+    /// without the strip coming at the slightest move.
+    static let narrowLine: CGFloat = sideMin - 24
     static let sideMax: CGFloat = 440
 }
 
@@ -386,11 +410,31 @@ struct CursorGround: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
-private final class CursorGroundView: NSView {
+final class CursorGroundView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
+    }
+
+    // Track cursorUpdate alongside cursor rects so exiting an NSTextView
+    // field editor (which sets the I-beam via tracking-area cursorUpdate) onto
+    // a SwiftUI surface like the New Tab page immediately resets to the arrow
+    // from every edge (#2039).
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.cursorUpdate, .activeInActiveApp, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
+        window?.invalidateCursorRects(for: self)
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        NSCursor.arrow.set()
     }
 
     // Re-arm the rect each time this view joins a window or changes size, so
@@ -822,6 +866,7 @@ struct CardEdge: ViewModifier {
     /// the white of the page meets the window's grey on a sharp line. Zero
     /// keeps the soft card other cards are (the side panel, downloads).
     var scale: CGFloat = 0
+    var lifted = false // [savannah] Arc mode: a shadow under the crisp card too
 
     // One shape of view, on or off: a page whose view were rebuilt as the
     // card comes and goes (the tabs across the top, a video taking the
@@ -836,6 +881,7 @@ struct CardEdge: ViewModifier {
             .background {
                 if crisp {
                     shape.fill(on ? Palette.ground : .clear)
+                        .shadow(color: .black.opacity(on && lifted ? CardEdge.shadow : 0), radius: 6, y: 1) // [savannah]
                 } else {
                     shape
                         .fill(on ? Palette.ground : .clear)

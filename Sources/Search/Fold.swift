@@ -120,6 +120,8 @@ extension Browser {
         // Going away, however the column or the strip moves, what a page
         // grows into is in its own colour until WebKit has drawn it there
         // (see cover). Called off, it shrinks back and the cover goes.
+        // [savannah] begin: the page resizes during the slide (App's
+        // followsSidebar); Search: if !folded, !foldingAway { Browser.cover(shownPages) }
         let pages = shownPages
         let resizesDuringSlide = prefs.sidebar && !Motion.reduced
         if !folded {
@@ -129,6 +131,7 @@ extension Browser {
                 Browser.cover(pages)
             }
         }
+        // [savannah] end
         // Pressed again before the column went: it stays.
         if foldingAway {
             foldingAway = false
@@ -137,13 +140,20 @@ extension Browser {
         }
         // On glass, the column keeps it until it has gone (columnGlass).
         if prefs.sidebar, glassy { leaveOnGlass(!folded) }
-        // Under Reduce Motion or Reduce animations, the column goes at
-        // once. Gone before the page was drawn, its place was
+        // Going away, the page is given the column's room first, and the
+        // column slides only once WebKit has drawn the page at that size.
+        // Given it as the slide started, the page grew while it slid, and
+        // what WebKit hadn't drawn yet came in from the far edge as a bar
+        // of the web view's own ground, black or white with the theme. Out
+        // over the far edge, where the room goes, nothing of it shows.
+        // Under Reduce Motion or Reduce animations too, where the column
+        // then goes at once: gone before the page was drawn, its place was
         // a flat band of the page's ground until WebKit caught up (idea
         // 1254). It now goes the moment the page is there, still in a
         // single step. Not when it fades instead (Motion.fadesColumn),
         // which gives the page its room at once and fades over it.
-        if !folded, prefs.sidebar, !resizesDuringSlide, !Motion.fadesColumn, !pages.isEmpty {
+        // [savannah] Only where the page doesn't resize during the slide.
+        if !folded, prefs.sidebar, !resizesDuringSlide, !Motion.fadesColumn, !pages.isEmpty { // [savannah]
             let ticket = foldTicket
             foldingAway = true
             Browser.drawn(pages, within: 0.12) { [weak self] in
@@ -504,7 +514,7 @@ struct Fold: View {
     /// The pointer is over the column.
     @State private var inside = false
     @State private var pointer = Pointer()
-    @State private var windowRadius = Metrics.cardRadius
+    @State private var windowRadius = Metrics.cardRadius // [savannah]
     @Environment(\.displayScale) private var displayScale
 
     /// How near the edge the pointer has to be.
@@ -701,10 +711,14 @@ struct Fold: View {
                     // again from every row, icon and title on each frame of
                     // the slide, the column's full height over: in full
                     // screen, the whole screen's, and the slide lagged there.
-                    // The column wears a solid ground or a glass pane of its own.
+                    // The column's own ground is opaque, so it is the same
+                    // rectangle either way. It wears the window's ground, as
+                    // it does beside the page's card (see CardEdge), or its
+                    // own white where the page is no card.
+                    // [savannah] Or a glass pane of its own (foldedColumnGlass).
                     // Away exactly when the lights are, which ride with it.
                     SideBar(browser: browser, prefs: prefs, onFrame: browser.asCards || floating,
-                            corner: sidebarCorner, onDrag: { [pointer, onDrag] width in
+                            corner: sidebarCorner, onDrag: { [pointer, onDrag] width in // [savannah] the window's radius
                         pointer.edgeHeld = width != nil
                         onDrag(width)
                     })
@@ -714,16 +728,16 @@ struct Fold: View {
                                              // Opened over the page from icons, a ground of its own
                                              // whatever lies behind the column at rest.
                                              ground: prefs.iconsOpened || browser.columnGround && !(browser.homeBehindChrome && !browser.folded),
-                                             corner: sidebarCorner))
+                                             corner: sidebarCorner)) // [savannah]
                         // Folded away beside a page that is a card, the
                         // page has the whole window, and the column comes
                         // out over it as a card of its own, as Arc's does:
                         // clear of the window's edges, its corners round.
                         .padding(onRight ? .trailing : .leading, floating ? Metrics.cardGap : 0)
                         .padding(.vertical, floating ? Metrics.cardGap : 0)
-                        .background {
+                        .background { // [savannah] begin
                             if browser.foldedColumnGlass { pageEdgeFade }
-                        }
+                        } // [savannah] end
                         // Faded rather than slid under Reduce Motion with
                         // Slide the column in and out on (Browser.moveColumn).
                         .animation(Motion.fadesColumn ? .easeInOut(duration: Motion.fade) : nil) { column in
@@ -761,8 +775,8 @@ struct Fold: View {
             // Not a window a trade (Browsers.rehost) has given the other
             // browser since: its buttons and pointer are that one's.
             if Browsers.tradedAway(window, from: browser) { return }
-            // The floating card's corners follow the window's (savannah).
-            windowRadius = WindowCorners.roundedRadius(of: window)
+            // The floating card's corners follow the window's ([savannah]).
+            windowRadius = WindowCorners.roundedRadius(of: window) // [savannah]
             window.standardWindowButton(.closeButton)?.superview?.isHidden = lightsOff && !window.styleMask.contains(.fullScreen)
             pointer.window = window
             watch()
@@ -858,6 +872,7 @@ struct Fold: View {
         browser.columnFloats
     }
 
+    // [savannah] begin: the floating column's corners and its glass's shade
     private var sidebarCorner: CGFloat {
         floating && !browser.squareCorners ? windowRadius : 0
     }
@@ -883,6 +898,7 @@ struct Fold: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+    // [savannah] end
 
     /// The card stands a gap in from the window's edges. The lights ride in
     /// its corner as they do in the docked column. Down is −y in the title bar.
@@ -1194,8 +1210,10 @@ struct Fold: View {
         }
     }
 
-    /// The title bar's own view holds the three buttons. Hiding it hides
-    /// the buttons and takes them out of hit testing.
+    /// The title bar's own view holds the three buttons and the resting
+    /// circles drawn over them while the app is behind (see RestingLights),
+    /// so hiding it hides both, and hidden buttons take no clicks.
+    /// [savannah] GreyLights, in RestingLights' place, likewise.
     private func hideLights() {
         guard let bar = browser.window?.standardWindowButton(.closeButton)?.superview else { return }
         // In full screen the buttons are macOS's to show, in the bar that
@@ -1500,6 +1518,7 @@ final class FoldCover: NSView {
     /// the stage doesn't clear their ground for it as well (see
     /// PaneStage.backPages).
     @MainActor static let coming = NSHashTable<WKWebView>.weakObjects()
+    // [savannah] begin: WebKit's background kept through a resizing slide
     /// While the sidebar changes a viewport in steps, keep WebKit's own
     /// background on. Clearing it would make WebKit paint the page twice.
     @MainActor private static let growingUntil = NSMapTable<WKWebView, NSNumber>.weakToStrongObjects()
@@ -1512,6 +1531,7 @@ final class FoldCover: NSView {
     @MainActor static func keepsBackground(_ page: WKWebView) -> Bool {
         coming.contains(page) || (growingUntil.object(forKey: page)?.doubleValue ?? 0) > ProcessInfo.processInfo.systemUptime
     }
+    // [savannah] end
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override var isOpaque: Bool { true }
@@ -1520,8 +1540,11 @@ final class FoldCover: NSView {
 /// Settings › The column folded away › A loading line (idea 269): with the
 /// tabs out of sight nothing said a page was coming, since the ring is on
 /// its tab. A hairline along the page's top, as far as WebKit says the page
-/// has come, only while it is loading. Drawn by a layer watching the view,
-/// so the page's progress never makes SwiftUI lay anything out again.
+/// has come, only until its document is in (PageView.documentIn): WebKit's
+/// own measure sits at a third from the document's arrival until its last
+/// image or tracker, and a page already there to read read as stuck. Drawn
+/// by a layer watching the view, so the page's progress never makes SwiftUI
+/// lay anything out again.
 struct LoadingLine: NSViewRepresentable {
     let web: WKWebView?
 
@@ -1558,13 +1581,21 @@ struct LoadingLine: NSViewRepresentable {
             web = next
             guard let next else { show(false, 0, animated: false); return }
             let changed: (WKWebView) -> Void = { [weak self] web in
-                MainActor.assumeIsolated { self?.show(web.isLoading, web.estimatedProgress, animated: true) }
+                MainActor.assumeIsolated { self?.show(Self.loading(web), web.estimatedProgress, animated: true) }
             }
             watched = [
                 next.observe(\.estimatedProgress, options: [.new]) { web, _ in changed(web) },
                 next.observe(\.isLoading, options: [.new]) { web, _ in changed(web) },
             ]
-            show(next.isLoading, next.estimatedProgress, animated: false)
+            if let page = next as? PageView {
+                watched.append(page.observe(\.documentIn, options: [.new]) { web, _ in changed(web) })
+            }
+            show(Self.loading(next), next.estimatedProgress, animated: false)
+        }
+
+        /// Loading, as far as the line goes: until the document is in.
+        private static func loading(_ web: WKWebView) -> Bool {
+            web.isLoading && (web as? PageView)?.documentIn != true
         }
 
         override func layout() {
@@ -1574,6 +1605,9 @@ struct LoadingLine: NSViewRepresentable {
 
         private func show(_ loading: Bool, _ progress: Double, animated: Bool) {
             let was = shown
+            // Already stopped: the page's progress goes on after its document
+            // is in, and must not cut the line's run to the end short.
+            if !loading, !was, animated { return }
             fraction = loading ? max(0.08, progress) : (was ? 1 : 0)
             shown = loading
             CATransaction.begin()

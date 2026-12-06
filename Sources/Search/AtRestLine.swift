@@ -63,9 +63,16 @@ struct AtRestLine: View {
                                                     medium: !(rest.kind == .file || rest.kind == .other), middle: true)))
                 .layoutPriority(1)
             if !rest.tail.isEmpty {
-                Text(rest.tail)
-                    .foregroundStyle(dim)
-                    .fixedSize()
+                // [savannah] begin: the port whole or not at all, after the host
+                ViewThatFits(in: .horizontal) {
+                    Text(rest.tail)
+                        .foregroundStyle(dim)
+                        .fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(-1)
+                // Search: Text(rest.tail).foregroundStyle(dim).fixedSize()
+                // [savannah] end
             }
         }
         .font(.system(size: size))
@@ -81,6 +88,7 @@ struct AtRestLine: View {
 /// about itself is where it came from. With memory shown, the number takes
 /// the title's place once the pointer has rested on the tab for a moment.
 struct TitleAtRest: View {
+    @Environment(\.greys) private var greys // [savannah] the address's dim parts on Arc mode's greys
     let label: String
     let rest: AtRest?
     /// The setting is on, this is the tab you're on, and it isn't being edited.
@@ -98,7 +106,7 @@ struct TitleAtRest: View {
     /// pointer has rested on the tab. nil: no number to show.
     var memory: String? = nil
     var tidy: String? = nil
-    var unread: String? = nil
+    var unread: String? = nil // [savannah]
 
     private var on: Bool { shown && rest != nil }
     /// The number takes the line while it is shown, whatever the address
@@ -108,7 +116,8 @@ struct TitleAtRest: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            HStack(spacing: 5) {
+            HStack(spacing: 5) { // [savannah]
+                // [savannah] begin
                 Text(label)
                     .font(.system(size: size))
                     .lineLimit(1)
@@ -120,8 +129,9 @@ struct TitleAtRest: View {
                 if let unread { UnreadBadge(count: unread, icon: size) }
             }
             .opacity(titleHidden ? 0 : 1)
+                // [savannah] end
             if let rest, on {
-                AtRestLine(rest: rest, size: size, compact: !roomy, record: record)
+                AtRestLine(rest: rest, size: size, dim: ArcMode.dim(greys), compact: !roomy, record: record) // [savannah]
                     .opacity(restHidden ? 0 : 1)
                     .transition(.opacity)
             }

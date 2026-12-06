@@ -782,7 +782,7 @@ struct Mark: View {
     /// A plate behind an icon that would fade into a pinned square
     /// (IconBackdrop, idea 1454).
     var backdrop = false
-    var desaturated = false
+    var desaturated = false // [savannah]
 
     var body: some View {
         Group {
@@ -815,7 +815,7 @@ struct Mark: View {
             }
         }
         .opacity(dim ? 0.45 : 1)
-        .saturation(desaturated ? 0 : 1)
+        .saturation(desaturated ? 0 : 1) // [savannah]
         .transition(.opacity)
         .animation(Motion.quick, value: icon == nil)
         .animation(Motion.quick, value: dim)

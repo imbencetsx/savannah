@@ -225,7 +225,7 @@ enum Retired {
         .init(key: "newtab.recent", icon: "clock.arrow.circlepath", title: "Recent places in the new tab", builtIn: true),
         .init(key: "sidebar.player", icon: "play.circle", title: "What's playing in other tabs", builtIn: true),
         .init(key: "tabs.pinCounts", icon: "app.badge", title: "Show counts on pins", builtIn: true),
-        .init(key: "tabs.newAfterLast", icon: "plus.rectangle.on.rectangle", title: "Leave a new tab when the last tab closes", builtIn: false),
+        .init(key: "tabs.newAfterLast", icon: "plus.rectangle.on.rectangle", title: "Leave a new tab when the last tab closes", builtIn: !SavannahDefaults.pinAfterLastTab), // [savannah]
         .init(key: "meet.pip", icon: "person.2.crop.square.stack", title: "Google Meet's own mini window", builtIn: true),
         .init(key: "swipe.history", icon: "hand.draw", title: "Hold a swipe to pick from history", builtIn: true),
         .init(key: "update.notice", icon: "arrow.down.circle", title: "Show when an update is ready", builtIn: true),
@@ -410,12 +410,22 @@ final class Preferences: ObservableObject {
     @Published var roomyTabs: Bool {
         didSet { store.set(roomyTabs, forKey: "sidebar.roomy") }
     }
-    /// Settings › Sidebar sizing, experimental: the column's own sizes
-    /// count only while it is on. Off, the column is drawn at its
-    /// defaults, and the sizes chosen are kept for when it is on again.
+    /// [savannah] Settings › Sidebar sizing, experimental (SidebarSizing.swift).
+    // [savannah] begin
     @Published var sidebarSizing: Bool {
         didSet { store.set(sidebarSizing, forKey: SidebarMeasure.onKey) }
     }
+    // [savannah] end
+    // [savannah] begin: Arc mode (ArcMode.swift); turned on and off by setArcMode
+    @Published var arcMode: Bool {
+        didSet { store.set(arcMode, forKey: ArcMode.key) }
+    }
+    /// A click on the address opens the floating field, as Zen's does
+    /// (FloatingAddress.swift). On unless turned off.
+    @Published var addressFloats: Bool {
+        didSet { store.set(addressFloats, forKey: FloatingAddress.key) }
+    }
+    // [savannah] end
     /// With Roomier tabs, the pinned squares grow with the rows (idea 1383);
     /// turned off, roomy rows keep the usual squares, as in Arc, for a small
     /// screen (idea 1484). On unless turned off: no line reads as on.
@@ -520,7 +530,7 @@ final class Preferences: ObservableObject {
     /// and not with the column kept folded, where ⌘S is what brings it out
     /// to stay (see Fold.swift).
     var shrinks: Bool { sidebar && foldsToIcons && !sideHides }
-    /// Pulled narrower than Metrics.narrowLine, the column becomes a strip
+    /// Pulled past its least width (Metrics.narrowLine), the column becomes a strip
     /// of the sites' marks with its buttons, and pulled back out it has its
     /// titles again: under that width the rows' titles, the lights' row and
     /// the foot ran into each other. Off unless asked for; Settings ›
@@ -541,9 +551,9 @@ final class Preferences: ObservableObject {
     var iconColumn: Bool { sidebar && sideIcons && !iconsOpened || narrowStrip }
     /// The column's width as drawn: fixed with icons only, pulled by its
     /// edge otherwise (the width pulled is kept for when titles come back),
-    /// and never under the line while narrowing to the strip is on.
+    /// and never under the least width while narrowing to the strip is on.
     var columnWidth: CGFloat {
-        iconColumn ? Metrics.iconColumn : narrowsToIcons ? max(Metrics.narrowLine, sideWidth) : sideWidth
+        iconColumn ? Metrics.iconColumn : narrowsToIcons ? max(Metrics.sideMin, sideWidth) : sideWidth
     }
     /// The column's width as the page beside it is laid out: the icons'
     /// while they are opened over the page (iconsOpened).
@@ -553,84 +563,20 @@ final class Preferences: ObservableObject {
     @Published var showsPlayer: Bool {
         didSet { store.set(showsPlayer, forKey: "sidebar.player") }
     }
-    var sideInset: CGFloat { iconColumn ? 10 : sidebarSize(.inset) }
-    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : sidebarSize(.tabHeight) }
-    var sideTitle: CGFloat { iconColumn ? defaultSidebarSize(.tabText) : sidebarSize(.tabText) }
-    var sideRowGap: CGFloat { iconColumn ? 2 : sidebarSize(.tabSpacing) }
-    var pinSquare: CGFloat { sidebarSize(.pinHeight) }
-
-    func sideMark(pinned: Bool) -> CGFloat {
-        if iconColumn { return defaultSidebarSize(.tabIcon) }
-        return sidebarSize(pinned ? .pinnedTabIcon : .tabIcon)
-    }
-
-    func pinMark(in tileSize: CGFloat) -> CGFloat {
-        if let custom = chosenSizes[SidebarMeasure.pinIcon.rawValue] {
-            return min(CGFloat(custom), tileSize)
-        }
-        return tileSize * 16 / 34
-    }
-
-    @Published private(set) var sidebarSizes: [String: Double] {
+    /// One tab's line in the column, and the size its title is set in.
+    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : sidebarSize(.tabHeight) } // [savannah] Sidebar sizing
+    var sideTitle: CGFloat { iconColumn ? defaultSidebarSize(.tabText) : sidebarSize(.tabText) } // [savannah]
+    /// A pinned square at its tallest in the column (SideBar.square).
+    var pinSquare: CGFloat { sidebarSize(.pinHeight) } // [savannah]
+    /// [savannah] The sizes Sidebar sizing chose (SidebarSizing.swift).
+    // [savannah] begin
+    @Published var sidebarSizes: [String: Double] {
         didSet {
             if sidebarSizes.isEmpty { store.removeObject(forKey: SidebarMeasure.settingsKey) }
             else { store.set(sidebarSizes, forKey: SidebarMeasure.settingsKey) }
         }
     }
-
-    /// The sizes chosen, while Sidebar sizing is on; none while it is off.
-    private var chosenSizes: [String: Double] { sidebarSizing ? sidebarSizes : [:] }
-
-    func sidebarSize(_ measure: SidebarMeasure) -> CGFloat {
-        // The width is the column's own, dragged at its edge: it counts
-        // whether Sidebar sizing is on or not.
-        if measure == .width { return max(sideWidth, sidebarRange(measure).lowerBound) }
-        return chosenSizes[measure.rawValue].map { CGFloat($0) } ?? defaultSidebarSize(measure)
-    }
-
-    func sidebarRange(_ measure: SidebarMeasure) -> ClosedRange<CGFloat> {
-        if measure == .width, narrowsToIcons { return Metrics.narrowLine...Metrics.sideMax }
-        return measure.range
-    }
-
-    func setSidebarSize(_ value: CGFloat, for measure: SidebarMeasure) {
-        guard value.isFinite else { return }
-        let range = sidebarRange(measure)
-        let value = min(range.upperBound, max(range.lowerBound, value))
-        if measure == .width {
-            sideWidth = value
-            narrowed = false
-        } else {
-            sidebarSizes[measure.rawValue] = Double(value)
-        }
-    }
-
-    func resetSidebarSizes() {
-        sidebarSizes = [:]
-        sideWidth = Metrics.side
-        narrowed = false
-    }
-
-    private func defaultSidebarSize(_ measure: SidebarMeasure) -> CGFloat {
-        switch measure {
-        case .width: return Metrics.side
-        case .inset: return 10
-        case .tabSpacing: return 2
-        case .pinSpacing: return 4
-        case .topBar: return Metrics.fullStrip
-        // Where they always were: 16 in, down the top bar's middle (Lights.centre).
-        case .lightsLeft: return Lights.homeX
-        case .lightsTop: return Metrics.strip / 2
-        case .navigationButton: return 26
-        case .addressHeight, .tabHeight: return roomyTabs ? 36 : 28
-        case .addressText: return 13
-        case .addressButton: return 22
-        case .tabText: return roomyTabs ? 14 : 12.5
-        case .tabIcon, .pinnedTabIcon: return roomyTabs ? 17 : 15
-        case .pinIcon: return pinSquare * 16 / 34
-        case .pinHeight: return SideBar.square(roomy: roomyTabs, squares: roomySquares)
-        }
-    }
+    // [savannah] end
 
     /// How wide the column is. Pulled by its edge, and remembered.
     @Published var sideWidth: CGFloat {
@@ -654,6 +600,14 @@ final class Preferences: ObservableObject {
     /// see FullScreenLights). Off unless turned on.
     @Published var lightsInFullScreen: Bool {
         didSet { store.set(lightsInFullScreen, forKey: "window.lightsFullScreen") }
+    }
+    /// In full screen, the menu bar macOS brings down at the top of the
+    /// screen lies over the bars and the page, as until 1.0.17, rather than
+    /// pushing them down by what came down (FullScreenReveal, #2112). Off
+    /// unless turned on: the page then never moves as the menu bar comes
+    /// and goes, and the top of the tabs is under it while it is down.
+    @Published var menuBarOverPage: Bool {
+        didSet { store.set(menuBarOverPage, forKey: "window.menuBarOver") }
     }
     /// In edge-to-edge mode (`cards == false`), keeps the hidden or folded
     /// vertical sidebar floating as a rounded card over the page (#1952).
@@ -703,8 +657,12 @@ final class Preferences: ObservableObject {
     @Published var glassGrain: Double {
         didSet { store.set(glassGrain, forKey: "window.glass.grain") }
     }
-    /// How see-through the glass is. Liquid Glass varies the neutral
-    /// backing, while Frosted varies the space tint (see GlassGround).
+    /// How see-through the glass is: nought, as much of the space's colour
+    /// as glass takes (GlassGround.mostTint); one, the glass alone, frosted,
+    /// with no colour and no dimming over what shows through. The blur
+    /// itself is always there. Chosen in the space's Colour…
+    /// (SpaceLookPicker), or in Settings with spaces off.
+    /// [savannah] With Liquid Glass, the neutral backing (GlassGround.tintOpacity).
     @Published var glassClear: Double {
         didSet { store.set(glassClear, forKey: "window.glass.clear") }
     }
@@ -713,13 +671,16 @@ final class Preferences: ObservableObject {
     @Published var liquidTabs: Bool {
         didSet { store.set(liquidTabs, forKey: "tabs.liquid") }
     }
+    /// The live pinned square on the glass too, once the glass is on. On
+    /// unless turned off.
+    @Published var liquidPins: Bool {
+        didSet { store.set(liquidPins, forKey: "tabs.liquid.pins") }
+    }
     /// Frosted, the Mac's blur since Big Sur, or Liquid Glass, from macOS 26.
     @Published var glassStyle: GlassStyle {
         didSet { store.set(glassStyle.rawValue, forKey: "window.glass.style") }
     }
-    /// Settings › Glass tuning, experimental (GlassTune.swift): the glass's
-    /// own blur, saturation, brightness and colour count only while it is
-    /// on. Off, the glass is the Mac's, and what was chosen is kept.
+    /// [savannah] begin: Settings › Glass tuning, experimental (GlassTune.swift).
     @Published var glassTuning: Bool {
         didSet { store.set(glassTuning, forKey: GlassTune.onKey) }
     }
@@ -730,8 +691,7 @@ final class Preferences: ObservableObject {
             else { store.set(stored, forKey: GlassTune.settingsKey) }
         }
     }
-    /// The tuning the glass wears now: none while Glass tuning is off.
-    var activeGlassTune: GlassTune { glassTuning ? glassTune : .standard }
+    // [savannah] end
     @Published var glyph: Glyph {
         didSet { store.set(glyph.rawValue, forKey: "glyph") }
     }
@@ -1281,6 +1241,15 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// Your own page scripts from `Store.folder/Scripts` (see UserScripts.swift).
+    /// Off unless turned on; off, nothing is read or injected.
+    @Published var userScripts: Bool {
+        didSet {
+            store.set(userScripts, forKey: "sites.scripts")
+            UserScripts.shared.on = userScripts
+        }
+    }
+
     /// Chrome's colors on the Web Inspector (see Inspector.swift). Off
     /// unless asked for, so the inspector stays as it comes.
     @Published var inspectorChrome: Bool {
@@ -1412,11 +1381,29 @@ final class Preferences: ObservableObject {
         }
     }
     nonisolated static let backspaceKey = "keys.backspaceBack"
+    /// Tab goes to each link on a page too, as Safari's "Press Tab to
+    /// highlight each item on a webpage" does (see Web.tabLinks). Off, as in
+    /// Safari: ⌥Tab reaches the links meanwhile (#2107).
+    @Published var tabHighlightsLinks: Bool {
+        didSet {
+            store.set(tabHighlightsLinks, forKey: Preferences.tabLinksKey)
+            Web.tabLinksEverywhere()
+        }
+    }
+    nonisolated static let tabLinksKey = "keys.tabLinks"
     /// Escape stops a page still loading, once nothing else of Search's is
     /// up for it to put away, as in Safari (#1950; idea 1636). Off unless
     /// asked for.
     @Published var escapeStopsLoading: Bool {
         didSet { store.set(escapeStopsLoading, forKey: "keys.escapeStops") }
+    }
+    /// The trackpad's taps as a back or forward swipe arms, steps back and
+    /// walks the history list (idea 1772). On unless turned off.
+    @Published var swipeTaps: Bool {
+        didSet {
+            store.set(swipeTaps, forKey: "swipe.taps")
+            PageView.swipeTaps = swipeTaps
+        }
     }
     /// A paused tab keeps the Mac's media keys even after Search goes to the
     /// background, instead of handing them back after ten seconds (#1989).
@@ -1447,21 +1434,27 @@ final class Preferences: ObservableObject {
         didSet { store.set(readerFollowsLook, forKey: "reader.follows") }
     }
     /// A link from another app opens in a small window of its own (see
-    /// Little.swift). Off unless turned on: a link opens as a tab of the
-    /// window last used, in the space it shows (see settleLittleLinks).
+    /// Little.swift). On for a new install, off as it was for one from
+    /// before (see settleLittleLinks).
     @Published var littleLinks: Bool {
         didSet { store.set(littleLinks, forKey: Preferences.littleKey) }
     }
     nonisolated static let littleKey = "links.little"
 
-    /// Upstream made small windows the default for new installs (Drice,
-    /// 17 Nov 2026). savannah keeps links in the browser's window: a link
-    /// from another app opens as a full tab in the window and space you
-    /// used last, new install or old. Written down once, so the switch in
-    /// Settings shows it; a choice already made stands.
+    /// Small windows for links became the default for new installs (Drice,
+    /// 17 Nov 2026); an install from before keeps its links in the browser's
+    /// window, as they always went, rather than finding them changed by an
+    /// update. Settled once, the first time a build with this runs: no line
+    /// yet, and a line from an earlier launch (the welcome walked through,
+    /// a glyph chosen, or the passkey lines every launch has written since
+    /// 1.0.1) means an install from before, which gets its old value, off,
+    /// written down. A new one gets on, written down too, so the next launch
+    /// (which finds those lines) doesn't take it for an old one. A choice
+    /// already made stands. Before anything else in init writes a line.
     nonisolated static func settleLittleLinks(in store: UserDefaults) {
         guard store.object(forKey: littleKey) == nil else { return }
-        store.set(false, forKey: littleKey)
+        let before = ["welcomed", "glyph", "passkeys.for", "passkeys.entitled"].contains { store.object(forKey: $0) != nil }
+        store.set(!before && !SavannahDefaults.linksAsTabs, forKey: littleKey) // [savannah]
     }
     /// The webmail email links open in (see Webmail.swift). None unless
     /// asked for: the Mac's mail app, as before.
@@ -1497,8 +1490,8 @@ final class Preferences: ObservableObject {
     }
     nonisolated static let spreadDoorKey = "spaces.spread"
     var showsSpreadDoor: Bool { spreadDoor && usesSpaces }
-    /// With the spaces out side by side, Bookmarks, Downloads and Settings
-    /// shown beside the tray, in the panels' room, rather than in a tab
+    /// With the spaces out side by side, Bookmarks, Downloads, Settings,
+    /// History and Archived Tabs shown beside the tray, in the panels' room, rather than in a tab
     /// (SpacesSpread.swift, #1958). Off unless asked for: it changes where
     /// ⌘, ⇧⌘J and the bookmarks list come up while the spaces are out.
     @Published var spreadPages: Bool {
@@ -1527,6 +1520,11 @@ final class Preferences: ObservableObject {
     /// downloads (see Fetching.swift). Off unless asked for.
     @Published var alwaysShowsDownloads: Bool {
         didSet { store.set(alwaysShowsDownloads, forKey: "downloads.button") }
+    }
+    /// A download's Show in Finder, Resume and Remove as a folder, ▶
+    /// and a red ✕, not words (see DownloadsPanel). Off unless asked for.
+    @Published var downloadIcons: Bool {
+        didSet { store.set(downloadIcons, forKey: "downloads.icons") }
     }
     /// Where Downloads opens, from its button, ⇧⌘J or the menu (see
     /// Browser.showDownloads). A tab unless asked for.
@@ -1724,6 +1722,13 @@ final class Preferences: ObservableObject {
     /// pointer rests on its heading (FolderPeek.swift). Off unless turned on.
     @Published var pinFolderPeek: Bool {
         didSet { store.set(pinFolderPeek, forKey: "pins.folderPeek") }
+    }
+    /// The card pins show on hover (pinPreviews) on every tab too: a row in
+    /// the column, a tile in the column of icons, a page in a peek list.
+    /// Off unless turned on: a card under the pointer on every tab is a
+    /// change of look (#2057).
+    @Published var tabPreviews: Bool {
+        didSet { store.set(tabPreviews, forKey: "tabs.preview") }
     }
     /// A pin goes back to the page it was pinned at when it is closed with
     /// ⌘W and when Search opens again, as Arc's pins do, rather than keeping
@@ -2003,7 +2008,9 @@ final class Preferences: ObservableObject {
         sideHides = store.bool(forKey: "sidebar.hides")
         slidesColumn = store.bool(forKey: Motion.slidesKey)
         roomyTabs = store.bool(forKey: "sidebar.roomy")
-        sidebarSizing = store.bool(forKey: SidebarMeasure.onKey)
+        sidebarSizing = store.bool(forKey: SidebarMeasure.onKey) // [savannah]
+        arcMode = store.bool(forKey: ArcMode.key) // [savannah]
+        addressFloats = store.object(forKey: FloatingAddress.key) as? Bool ?? true // [savannah]
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
         extensionsAtAddress = store.bool(forKey: "extensions.atAddress")
@@ -2018,16 +2025,16 @@ final class Preferences: ObservableObject {
         narrowed = store.bool(forKey: "sidebar.narrowed")
         // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
         showsPlayer = Retired.on("sidebar.player", store)
-        sidebarSizes = SidebarMeasure.read(store)
+        sidebarSizes = SidebarMeasure.read(store) // [savannah]
         let width = store.object(forKey: "sidebar.width") as? Double ?? Double(Metrics.side)
         sideWidth = min(Metrics.sideMax, max(Metrics.sideMin, CGFloat(width)))
         cards = store.object(forKey: "layout.cards") as? Bool ?? true
         cardsInFullScreen = store.bool(forKey: "layout.cardsFullScreen")
         floatingColumn = store.bool(forKey: "sidebar.floating")
         lightsInFullScreen = store.bool(forKey: "window.lightsFullScreen")
+        menuBarOverPage = store.bool(forKey: "window.menuBarOver")
         squareFolded = store.bool(forKey: "window.squareFolded")
-        // On unless turned off (oasis): the address bar and its panel (SiteHub).
-        store.register(defaults: ["address.shown": true])
+        store.register(defaults: SavannahDefaults.registered) // [savannah]
         addressLine = store.bool(forKey: "address.shown")
         let fades = store.bool(forKey: "scrollbars.fade")
         scrollbarsFade = fades
@@ -2038,9 +2045,10 @@ final class Preferences: ObservableObject {
         glassGrain = (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) } ?? 0.2
         glassClear = (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) } ?? 0.5
         glassStyle = store.string(forKey: "window.glass.style").flatMap(GlassStyle.init) ?? .frosted
-        glassTuning = store.bool(forKey: GlassTune.onKey)
-        glassTune = GlassTune.read(store)
+        glassTuning = store.bool(forKey: GlassTune.onKey) // [savannah]
+        glassTune = GlassTune.read(store) // [savannah]
         liquidTabs = store.bool(forKey: "tabs.liquid")
+        liquidPins = store.object(forKey: "tabs.liquid.pins") as? Bool ?? true
         glyph = store.string(forKey: "glyph").flatMap(Glyph.init) ?? Glyph.standard
         engine = store.string(forKey: "search.engine").flatMap(Engine.init) ?? .standard
         customEngine = store.string(forKey: "search.custom") ?? ""
@@ -2068,8 +2076,8 @@ final class Preferences: ObservableObject {
         sleepPace = SleepPace.chosen
         showsLoadingLine = store.bool(forKey: "fold.loadingLine")
         lazyTabs = store.bool(forKey: "tabs.lazy")
-        // Savannah returns to a pin by default. An earlier choice still stands.
-        newTabAfterLast = Retired.off("tabs.newAfterLast", store)
+        // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
+        newTabAfterLast = SavannahDefaults.pinAfterLastTab ? Retired.off("tabs.newAfterLast", store) : Retired.on("tabs.newAfterLast", store) // [savannah]
         keepWindowAfterLast = store.bool(forKey: "tabs.keepWindow")
         closesWindowWithLastPage = store.bool(forKey: "tabs.closeWindowWithPage") && !store.bool(forKey: "tabs.keepWindow")
         closeUnderField = store.bool(forKey: "tabs.closeUnderField")
@@ -2189,6 +2197,7 @@ final class Preferences: ObservableObject {
         // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
         pinFolders = Retired.on("pins.folders", store)
         pinFolderPeek = store.bool(forKey: "pins.folderPeek")
+        tabPreviews = store.bool(forKey: "tabs.preview")
         pinCommandOpensTab = store.bool(forKey: "pins.commandNewTab")
         pinLinksOpenTabs = store.bool(forKey: "pins.linksNewTab")
         pinsSameTab = store.bool(forKey: "pins.sameTab")
@@ -2207,7 +2216,6 @@ final class Preferences: ObservableObject {
         commandBar = Retired.on("commandbar", store)
         handoff = store.bool(forKey: "handoff")
         updateNote = store.object(forKey: Self.updateNoteKey) as? Bool ?? true
-        store.register(defaults: ["newtab.floating": true])
         floatingNewTab = store.bool(forKey: "newtab.floating")
         fieldOnWindow = store.bool(forKey: "field.window")
         newTabFieldHigh = store.bool(forKey: "newtab.high")
@@ -2252,8 +2260,12 @@ final class Preferences: ObservableObject {
         splitsSideBySide = store.bool(forKey: "tabs.splitRow")
         splitControls = store.bool(forKey: "split.controls")
         backspaceGoesBack = store.bool(forKey: Preferences.backspaceKey)
+        tabHighlightsLinks = store.bool(forKey: Preferences.tabLinksKey)
         escapeStopsLoading = store.bool(forKey: "keys.escapeStops")
         keepsMediaKeys = store.bool(forKey: "media.keepKeys")
+        let taps = store.object(forKey: "swipe.taps") as? Bool ?? true
+        swipeTaps = taps
+        PageView.swipeTaps = taps
         pinsPeek = keepsSite
         readsTwins = Retired.off("reader.twins", store)
         // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
@@ -2276,6 +2288,7 @@ final class Preferences: ObservableObject {
         bookmarksFromMenu = store.bool(forKey: "bookmarks.fromMenu")
         goToSelection = store.object(forKey: "menu.goToSelection") as? Bool ?? true
         alwaysShowsDownloads = store.bool(forKey: "downloads.button")
+        downloadIcons = store.bool(forKey: "downloads.icons")
         downloadsOpening = store.string(forKey: "downloads.open").flatMap(DownloadsOpening.init(rawValue:)) ?? .tab
         let links = store.object(forKey: "links.show") as? Bool ?? true
         showsLinks = links
@@ -2291,6 +2304,9 @@ final class Preferences: ObservableObject {
         let styles = Retired.on("sites.styles", store)
         sitesStyles = styles
         SiteStyles.shared.on = styles
+        let scripts = store.bool(forKey: "sites.scripts")
+        userScripts = scripts
+        UserScripts.shared.on = scripts
         inspectorChrome = store.bool(forKey: "inspector.chrome")
         inspectorDark = store.bool(forKey: "inspector.dark")
         let scrolls = store.bool(forKey: "autoscroll")
@@ -2402,7 +2418,9 @@ final class Preferences: ObservableObject {
         take(\.sideHides, store.bool(forKey: "sidebar.hides"))
         take(\.slidesColumn, store.bool(forKey: Motion.slidesKey))
         take(\.roomyTabs, store.bool(forKey: "sidebar.roomy"))
-        take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey))
+        take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey)) // [savannah]
+        // [savannah] Arc mode: last, after the layout it changes (below)
+        take(\.addressFloats, FloatingAddress.key, store.object(forKey: FloatingAddress.key) as? Bool, or: true) // [savannah]
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
         take(\.extensionsAtAddress, store.bool(forKey: "extensions.atAddress"))
@@ -2416,7 +2434,7 @@ final class Preferences: ObservableObject {
         take(\.foldStaysPut, store.bool(forKey: "sidebar.foldStays"))
         take(\.narrowsToIcons, store.object(forKey: "sidebar.narrowIcons") as? Bool ?? true)
         take(\.narrowed, store.bool(forKey: "sidebar.narrowed"))
-        take(\.sidebarSizes, SidebarMeasure.read(store))
+        take(\.sidebarSizes, SidebarMeasure.read(store)) // [savannah]
         take(\.sideWidth, "sidebar.width", (store.object(forKey: "sidebar.width") as? Double).map { CGFloat($0) }
             .flatMap { (Metrics.sideMin...Metrics.sideMax).contains($0) ? $0 : nil }, or: Metrics.side)
         take(\.sidePanelWidth, "sidepanel.width", (store.object(forKey: "sidepanel.width") as? Double).map { CGFloat($0) }
@@ -2425,6 +2443,7 @@ final class Preferences: ObservableObject {
         take(\.cardsInFullScreen, store.bool(forKey: "layout.cardsFullScreen"))
         take(\.floatingColumn, store.bool(forKey: "sidebar.floating"))
         take(\.lightsInFullScreen, store.bool(forKey: "window.lightsFullScreen"))
+        take(\.menuBarOverPage, store.bool(forKey: "window.menuBarOver"))
         take(\.squareFolded, store.bool(forKey: "window.squareFolded"))
         take(\.addressLine, store.bool(forKey: "address.shown"))
         take(\.scrollbarsFade, store.bool(forKey: "scrollbars.fade"))
@@ -2434,9 +2453,10 @@ final class Preferences: ObservableObject {
         take(\.glassGrain, "window.glass.grain", (store.object(forKey: "window.glass.grain") as? Double).map { min(1, max(0, $0)) }, or: 0.2)
         take(\.glassClear, "window.glass.clear", (store.object(forKey: "window.glass.clear") as? Double).map { min(1, max(0, $0)) }, or: 0.5)
         take(\.glassStyle, "window.glass.style", store.string(forKey: "window.glass.style").flatMap(GlassStyle.init), or: .frosted)
-        take(\.glassTuning, store.bool(forKey: GlassTune.onKey))
-        take(\.glassTune, GlassTune.read(store))
+        take(\.glassTuning, store.bool(forKey: GlassTune.onKey)) // [savannah]
+        take(\.glassTune, GlassTune.read(store)) // [savannah]
         take(\.liquidTabs, store.bool(forKey: "tabs.liquid"))
+        take(\.liquidPins, store.object(forKey: "tabs.liquid.pins") as? Bool ?? true)
         take(\.bounces, Retired.off("pages.bounce", store))
         Swipe.bounces = bounces
         take(\.glyph, "glyph", store.string(forKey: "glyph").flatMap(Glyph.init), or: Glyph.standard)
@@ -2454,6 +2474,16 @@ final class Preferences: ObservableObject {
         take(\.bookmarksIconsOnly, store.bool(forKey: "bookmarks.iconsOnly"))
         take(\.bookmarksNewTabOnly, store.bool(forKey: "bookmarks.newTabOnly"))
         take(\.alwaysShowsDownloads, store.bool(forKey: "downloads.button"))
+        // [savannah] begin: Arc mode turned off from outside goes off as
+        // Settings turns it off, putting back what it changed (setArcMode);
+        // turned on, the file has the layout it made already.
+        let arc = store.bool(forKey: ArcMode.key)
+        if arc != arcMode, !arc, store.dictionary(forKey: ArcMode.beforeKey) != nil {
+            setArcMode(false)
+        } else {
+            take(\.arcMode, arc)
+        }
+        // [savannah] end
     }
 
     /// The setting as its line reads, or `fallback` where there's no line,

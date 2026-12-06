@@ -24,7 +24,8 @@ final class UnreadTests: XCTestCase {
         }
     }
 
-    func testSocialTabTitlesShowTheNameWithoutTheCount() {
+    func testSocialTabTitlesShowTheNameWithoutTheCount() { // [savannah]
+        // [savannah] begin
         XCTAssertEqual(Unread.title("(12) YouTube", host: "www.youtube.com"), "YouTube")
         XCTAssertEqual(Unread.title("(3) Instagram", host: "WWW.INSTAGRAM.COM"), "Instagram")
         XCTAssertEqual(Unread.title("(12) YouTube", host: "notyoutube.com"), "(12) YouTube")
@@ -34,4 +35,5 @@ final class UnreadTests: XCTestCase {
         XCTAssertNil(Glance.unread(title: "(12) YouTube", host: "www.youtube.com"))
         XCTAssertEqual(Glance.unread(title: "(3) Instagram", host: "www.instagram.com"), "3")
     }
+        // [savannah] end
 }

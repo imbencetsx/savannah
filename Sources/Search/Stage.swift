@@ -111,8 +111,8 @@ struct Page: View {
             }
 
             if let failure = tab.failure {
-                Trouble(tab: tab, message: failure)
-                    .id(tab.failedAt)
+                ConnectionErrorPage(tab: tab, message: failure) // [savannah]
+                    .id(tab.failedAt) // [savannah]
                     .transition(.opacity)
             }
 
@@ -387,7 +387,7 @@ final class StageView: NSView {
     static func onCall(_ view: NSView) -> Bool {
         guard let web = view as? WKWebView else { return false }
         if web.cameraCaptureState != .none || web.microphoneCaptureState != .none { return true }
-        if (web as? PageView)?.sharingPage == true { return true }
+        if (web as? PageView)?.sharingPage == true { return true } // [savannah] Spoof Mode's share
         if #available(macOS 15.4, *) { return ExtensionCapture.screen(web) }
         return false
     }
@@ -920,93 +920,33 @@ final class CallWatch: NSObject {
     }
 }
 
-/// A browser-owned interstitial, shared by regular tabs, split panes and
-/// little windows.
+/// What there is to say when the page never came. One line, and the only thing
+/// worth offering — another go. A second line in the message is a hint,
+/// drawn smaller under it.
 struct Trouble: View {
-    let tab: Tab
     let message: String
-    @State private var advanced = false
+    let retry: () -> Void
 
     var body: some View {
         let lines = message.split(separator: "\n", maxSplits: 1).map(String.init)
-        let url = tab.failedAt
-        let warning = tab.connectionWarning
-        let secure = warning != nil || message == "The connection isn't secure."
-        GeometryReader { available in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Image(systemName: secure ? "exclamationmark.shield" : "exclamationmark.circle")
-                        .font(.system(size: 32, weight: .light))
-                        .foregroundStyle(secure ? Color.orange : Palette.muted)
-                        .accessibilityHidden(true)
-                    Text(secure ? "Connection warning" : lines.first ?? message)
-                        .font(.system(size: 27, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if let host = url?.host() {
-                        Text(host)
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
-                            .textSelection(.enabled)
-                    }
-                    if secure || lines.count > 1 {
-                        Text(secure ? explanation(for: warning, message: message) : lines[1])
-                            .font(.system(size: 13))
-                            .foregroundStyle(Palette.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if tab.canGoBack {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 10) { actions(secure: secure) }
-                            VStack(alignment: .leading, spacing: 10) { actions(secure: secure) }
-                        }
-                    } else {
-                        Button("Try again") { tab.reload() }
-                            .buttonStyle(.borderedProminent)
-                    }
-                    if let warning {
-                        DisclosureGroup("Advanced", isExpanded: $advanced) {
-                            Button(continueTitle(for: warning)) {
-                                tab.proceedPastConnectionFailure(warning, at: url)
-                            }
-                            .buttonStyle(.bordered)
-                            .padding(.top, 8)
-                        }
-                        .font(.system(size: 13))
-                    }
+        VStack(spacing: 10) {
+            VStack(spacing: 4) {
+                Text(lines.first ?? message)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.ink)
+                if lines.count > 1 {
+                    Text(lines[1])
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.muted)
                 }
-                .frame(maxWidth: 470, alignment: .leading)
-                .padding(28)
-                .frame(maxWidth: .infinity, minHeight: available.size.height)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            Button("Try again", action: retry)
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.ground)
-        .onChange(of: warning) { advanced = false }
-    }
-
-    @ViewBuilder private func actions(secure: Bool) -> some View {
-        if secure {
-            Button("Go back") { tab.back() }.buttonStyle(.borderedProminent)
-            Button("Try again") { tab.reload() }.buttonStyle(.bordered)
-        } else {
-            Button("Reload") { tab.reload() }.buttonStyle(.borderedProminent)
-            Button("Go back") { tab.back() }.buttonStyle(.bordered)
-        }
-    }
-
-    private func explanation(for warning: Tab.ConnectionWarning?, message: String) -> String {
-        switch warning {
-        case .certificate: "This site's certificate isn't trusted. Someone could see or change what you send to the site."
-        case .http: "\(message) You can open the site over HTTP, where information you send won't be encrypted."
-        case nil: message
-        }
-    }
-
-    private func continueTitle(for warning: Tab.ConnectionWarning) -> String {
-        switch warning {
-        case .certificate: "Continue anyway"
-        case .http: "Open over HTTP"
-        }
     }
 }
 
@@ -1620,70 +1560,42 @@ enum PageUnder {
     }
 }
 
-/// Uses the middle window button's shape and finish for all three at rest.
+/// The three buttons as they look when the app is not the one you are using.
+///
+/// macOS does draw its own in that state, but in a light window they come out
+/// nearly white on white — Apple's own choice, and the reason a pale window
+/// looks like it has lost its controls while a dark one does not. So the
+/// system's are put away and these are drawn in exactly their place, read from
+/// the real buttons rather than guessed at.
+///
+/// It lives inside the title bar rather than in the window's content, because
+/// the title bar draws above everything the app puts on screen.
 final class RestingLights: NSView {
-    private static let imageContext = CIContext()
-    private static let linearRGB = CGColorSpace(name: CGColorSpace.linearSRGB)
-    private var buttons: [NSButton] = []
-    private var spots: [CGRect] = []
-    private var image: NSImage?
-    private weak var reference: NSButton?
-    private var active = false
-    private var fullScreen = false
-    private var hovering = false {
+    /// Set again each time the title bar is laid out — every change of
+    /// screen, key window or size — and redrawn only when they moved.
+    var spots: [CGRect] = [] {
         didSet {
-            guard hovering != oldValue else { return }
-            if hovering || image != nil {
-                updateVisibility()
-            } else {
-                // Give AppKit time to clear its hover symbols before sampling.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                    guard let self, !self.hovering else { return }
-                    self.updateVisibility()
-                    self.needsDisplay = true
-                }
-            }
-        }
-    }
-
-    func setFullScreen(_ value: Bool) {
-        guard fullScreen != value else { return }
-        fullScreen = value
-        updateVisibility()
-    }
-
-    private func updateVisibility() {
-        isHidden = fullScreen || hovering
-        showNativeButtons(isHidden || image == nil)
-    }
-
-    func measure(_ current: [NSButton], reference: NSButton?) {
-        if buttons != current || self.reference !== reference { invalidateImages() }
-        buttons = current
-        self.reference = reference
-        let measured = current.map { $0.convert($0.bounds, to: self) }
-        if measured != spots {
-            spots = measured
+            guard spots != oldValue else { return }
+            needsDisplay = true
             updateTrackingAreas()
         }
-        needsDisplay = true
-        refreshHover()
     }
 
-    func refreshHover() {
-        let isActive = window?.isKeyWindow == true && NSApp.isActive
-        if active != isActive {
-            active = isActive
-            invalidateImages()
-        }
-        // In front or behind: macOS lights the buttons under the pointer
-        // either way (#1838).
+    private var tracking: NSTrackingArea?
+
+    /// The pointer over the buttons: macOS lights them up, colours and
+    /// signs, even with the app in the background, and these drawn on top
+    /// left grey circles over them, half covering what macOS drew (#1838,
+    /// seen on Sequoia in every layout). They step aside while it is there.
+    override func draw(_ dirty: NSRect) {
         let pointer = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) }
-        hovering = !Self.drawn(spots: spots, pointer: pointer)
+        guard RestingLights.drawn(spots: spots, pointer: pointer) else { return }
+        Palette.NS.resting.setFill()
+        for spot in spots { NSBezierPath(ovalIn: spot).fill() }
     }
 
-    /// Whether the grey circles are drawn with the pointer at `pointer`:
-    /// not while it is over the buttons, the gaps between them included, as
+    /// Whether the circles are drawn with the pointer at `pointer`: not
+    /// while it is over the buttons, the gaps between them included, as
     /// macOS lights all three at once.
     static func drawn(spots: [CGRect], pointer: NSPoint?) -> Bool {
         guard let pointer, let group = group(spots) else { return true }
@@ -1692,86 +1604,23 @@ final class RestingLights: NSView {
 
     private static func group(_ spots: [CGRect]) -> CGRect? {
         guard let first = spots.first else { return nil }
-        return spots.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -3, dy: -3)
+        return spots.dropFirst().reduce(first) { $0.union($1) }.insetBy(dx: -2, dy: -2)
     }
 
-    private var tracking: NSTrackingArea?
-
-    /// With the app behind, no local event monitor hears the pointer: a
-    /// tracking area of its own over the buttons does.
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
         tracking = nil
-        guard let group = Self.group(spots) else { return }
+        guard let group = RestingLights.group(spots) else { return }
         let area = NSTrackingArea(rect: group, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
         addTrackingArea(area)
         tracking = area
     }
 
-    override func mouseEntered(with event: NSEvent) { refreshHover() }
-    override func mouseExited(with event: NSEvent) { refreshHover() }
+    override func mouseEntered(with event: NSEvent) { needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { needsDisplay = true }
 
-    /// The pointer over the buttons: macOS lights them up, colours and
-    /// signs, even with the app in the background, and these drawn on top
-    /// left grey circles over them, half covering what macOS drew (#1838,
-    /// seen on Sequoia in every layout). They step aside while it is there.
-    override func draw(_ dirty: NSRect) {
-        guard !hovering else { return }
-        if image == nil, let reference { image = grayImage(of: reference) }
-        guard let image else { return }
-        for (button, spot) in zip(buttons, spots) where spot.intersects(dirty) && !button.isHidden {
-            image.draw(in: spot)
-        }
-        // Hide the native pixels so their tints cannot show through the rim.
-        // Keep the NSButtons themselves visible to AppKit hit testing.
-        showNativeButtons(false)
-    }
-
-    private func showNativeButtons(_ visible: Bool) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        for button in buttons { button.layer?.opacity = visible ? 1 : 0 }
-        CATransaction.commit()
-    }
-
-    private func grayImage(of button: NSButton) -> NSImage? {
-        guard let bitmap = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return nil }
-        button.cacheDisplay(in: button.bounds, to: bitmap)
-        guard let source = bitmap.cgImage else { return nil }
-        let gray = CIImage(cgImage: source).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-        // Match the gray at the center without flattening the button's shading.
-        let center = gray.extent.insetBy(dx: gray.extent.width / 4, dy: gray.extent.height / 4)
-        let average = gray.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: center)])
-        var pixel = SIMD4<Swift.Float>(repeating: 0)
-        Self.imageContext.render(average, toBitmap: &pixel, rowBytes: MemoryLayout.size(ofValue: pixel),
-                                 bounds: average.extent, format: .RGBAf, colorSpace: Self.linearRGB)
-        let shade = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? 0.30 : 0.80
-        let target = pow((shade + 0.055) / 1.055, 2.4)
-        let shift = target - Double(pixel.x)
-        let balanced = gray.applyingFilter("CIColorMatrix", parameters: [
-            "inputBiasVector": CIVector(x: shift, y: shift, z: shift, w: 0)
-        ])
-        guard let image = Self.imageContext.createCGImage(balanced, from: gray.extent) else { return nil }
-        return NSImage(cgImage: image, size: button.bounds.size)
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        invalidateImages()
-    }
-
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        invalidateImages()
-    }
-
-    private func invalidateImages() {
-        image = nil
-        showNativeButtons(true)
-        needsDisplay = true
-    }
-
-    /// Let the native buttons handle clicks and accessibility.
+    /// Never in the way of a click: the real buttons are underneath, and they
+    /// come back the moment the app does.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
