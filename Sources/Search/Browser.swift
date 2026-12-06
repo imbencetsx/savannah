@@ -595,9 +595,9 @@ final class Browser: NSObject, ObservableObject {
     /// The field in the middle of the window, idea 753): drawn by the
     /// window rather than by the page's pane.
     var fieldOnWindow: Bool {
-        let cramped = FloatingAddress.cramped(self) // [savannah] begin: or where the address bar is, or a narrow pane's
+        let held = FloatingAddress.held(self) // [savannah] begin: or where the address bar is, a narrow pane's or a peek's
         return editing && !editingInline && (active.map { !$0.isBlank } ?? false)
-            && (prefs.fieldOnWindow || cramped || FloatingAddress.anchored(self)) // [savannah] end
+            && (prefs.fieldOnWindow || held || FloatingAddress.anchored(self)) // [savannah] end
     }
     /// An empty tab can also use the window's centre. An empty side of a
     /// split keeps its own field so it is clear where typing will open a page.
@@ -5718,6 +5718,7 @@ final class Browser: NSObject, ObservableObject {
         summoning = false
         siteChip = nil
         editing = true
+        editingPeek = false // [savannah] ⌘T's field, not the peek's: closing the peek leaves it
         launching = true
         // After launching, so the list it works out is ⌘T's (see guess()).
         typed = words
@@ -10061,6 +10062,7 @@ final class Browser: NSObject, ObservableObject {
             }
         } else if launching || aside || active == nil { // [savannah] empty window
             open(offer.url, foreground: true, from: active, loose: true)
+            FloatingAddress.leavePeek(self) // [savannah] another tab, as select puts a peek away
         } else if editingPeek, peekInFront, let peek = peekTab { // [savannah] the peek, as Return goes
             peek.go(to: offer.url) // [savannah]
         } else {
@@ -10313,6 +10315,7 @@ final class Browser: NSObject, ObservableObject {
             // the page the field was raised over stays as it was. The same for
             // ⌘K, whose field looks no different.
             going = open(url, foreground: true, from: active, loose: true)
+            FloatingAddress.leavePeek(self) // [savannah] another tab, as select puts a peek away
         } else if aside {
             // Opened behind the page by hand, as a ⌘-clicked link is: it may
             // wait to load (Settings › Tabs › Load background tabs…).

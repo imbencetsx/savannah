@@ -80,12 +80,15 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - A blank tab's address bar, clicked, is edited in the bar, not in the
   field in the middle, with what was typed there, and a locked site shows
   in the bar too. ⌘L straight after opening a blank tab no longer leaves
-  the keys with the window.
+  the keys with the window; they are given back only while the window
+  itself holds them, never taken from a page or another field.
 - ⌘T in a split's pane too narrow for the field opens it over the window,
   decided as it opens: resizing the window while typing no longer moves it
   and selects what was typed.
 - ⌘T with a peek in front opens the floating field over the peek, not a
-  blank tab under it.
+  blank tab under it. Return opens the new tab and puts the peek away, as
+  choosing another tab does (unless Peek stays with its tab), and closing
+  the peek while typing leaves the field and its words where they are.
 - The window no longer redraws its content twice per step of a sidebar
   drag while the field is closed.
 - A site chip in a narrow field no longer leaves the words no room: its

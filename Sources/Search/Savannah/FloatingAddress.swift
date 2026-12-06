@@ -89,30 +89,49 @@ enum FloatingAddress {
     /// site chip and send button: the window draws it instead, high up.
     nonisolated static let roomyPane: CGFloat = 424
 
-    /// Decided as the field opens and kept while it is up: a window resized
-    /// across the line would otherwise move the field from the pane to the
-    /// window, a new field that selects what was typed, for the next key to
-    /// replace. Not over a peek, whose field is the window's already.
-    @MainActor static func cramped(_ browser: Browser) -> Bool {
-        let id = ObjectIdentifier(browser)
-        guard browser.editing, !browser.peekInFront, browser.activeSplit != nil else {
-            opened[id] = nil
-            return false
-        }
-        if let was = opened[id], was.tab == browser.activeID, was.launching == browser.launching { return was.cramped }
-        let width = browser.active?.built?.bounds.width ?? 0
-        let now = width > 0 && width < roomyPane
-        opened[id] = Opened(tab: browser.activeID, launching: browser.launching, cramped: now)
-        return now
+    /// Whether the window draws the field, high up, for the whole of this
+    /// edit: in a split's pane too narrow for it (not a peek's, whose field
+    /// is the window's already), or ⌘T's raised over a peek, which stays
+    /// where it is when the peek is closed under it. Decided as the field
+    /// opens and kept while it is up: moved between the pane and the window,
+    /// a new field comes up that selects what was typed, for the next key
+    /// to replace.
+    @MainActor static func held(_ browser: Browser) -> Bool {
+        let opened = opening(browser)
+        return opened.cramped || opened.overPeek
     }
 
     private struct Opened {
         let tab: Tab.ID?
         let launching: Bool
         let cramped: Bool
+        let overPeek: Bool
     }
 
     @MainActor private static var opened: [ObjectIdentifier: Opened] = [:]
+
+    @MainActor private static func opening(_ browser: Browser) -> Opened {
+        let id = ObjectIdentifier(browser)
+        guard browser.editing else {
+            opened[id] = nil
+            return Opened(tab: nil, launching: false, cramped: false, overPeek: false)
+        }
+        if let was = opened[id], was.tab == browser.activeID, was.launching == browser.launching { return was }
+        let peek = browser.peekInFront
+        let width = browser.active?.built?.bounds.width ?? 0
+        let now = Opened(tab: browser.activeID, launching: browser.launching,
+                         cramped: !peek && browser.activeSplit != nil && width > 0 && width < roomyPane,
+                         overPeek: peek && browser.launching)
+        opened[id] = now
+        return now
+    }
+
+    /// A page opened in a tab of its own from the field: a peek over the
+    /// tab it came from goes, as selecting another tab puts it away, unless
+    /// Peek stays with its tab, which hides it until that tab is back.
+    @MainActor static func leavePeek(_ browser: Browser) {
+        if browser.peekTab != nil, !browser.prefs.peekStays { browser.closePeek() }
+    }
 
     /// A click on the address bar. A blank tab's field in the middle may
     /// already be up: the bar takes over from it, with what was typed.
@@ -130,13 +149,15 @@ enum FloatingAddress {
 
     /// The bar's field just came up in place of another (a blank tab's in
     /// the middle, on its way out): the keys can be left with the window as
-    /// that one goes. Given to the bar's field, if nothing else took them.
-    @MainActor static func settleKeys(_ browser: Browser) {
-        for delay in [0.15, 0.45, 0.8] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak browser] in
-                guard let browser, browser.editing, browser.editingInline else { return }
-                AddressField.keysToShown(for: browser)
-            }
+    /// that one goes. Watched for under a second, and given back to the
+    /// bar's field whenever the window or SwiftUI's own views are left
+    /// holding them; once a page, a sheet or another field took them on
+    /// purpose, it is left alone.
+    @MainActor static func settleKeys(_ browser: Browser, tries: Int = 18) {
+        guard tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak browser] in
+            guard let browser, browser.editing, browser.editingInline else { return }
+            if AddressField.keysToShown(for: browser) == .waiting { settleKeys(browser, tries: tries - 1) }
         }
     }
 }
