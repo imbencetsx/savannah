@@ -242,7 +242,7 @@ struct OasisOmnibox: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The page a shade back, and a click on it puts the field away.
                 Rectangle()
-                    .fill(.black.opacity(0.06))
+                    .fill(browser.prefs.fieldHidesPage ? Palette.ground : .black.opacity(0.06))
                     .contentShape(Rectangle())
                     .onTapGesture { putAway() }
                     .transition(.opacity)
@@ -278,7 +278,7 @@ struct OasisOmnibox: View {
                 GlassSiteChip(site: site, glass: dark)
                     .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }
-            AddressField(browser: browser, tab: tab, size: 15, textColor: dark ? .white : Palette.NS.ink)
+            AddressField(browser: browser, tab: tab, size: 15, textColor: dark ? .white : Palette.NS.ink, styled: true)
                 .frame(minWidth: Self.wordsRoom, maxWidth: .infinity)
                 .layoutPriority(1)
                 .frame(height: 24)
@@ -346,7 +346,7 @@ struct OasisOmnibox: View {
             // and ⌘L's look the same, and ⌘T over ⌘L keeps the words; over
             // a peek, the peek.
             if hasWords, browser.active?.isBlank == false, !tight {
-                Text(browser.launching ? "New tab" : browser.editingPeek ? "Peek" : "This tab")
+                Text(browser.launching || browser.summoning ? "New tab" : browser.editingPeek ? "Peek" : "This tab")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(dark ? Color.white.opacity(0.7) : Palette.ink.opacity(0.62))
                     .lineLimit(1)
@@ -657,7 +657,7 @@ extension OasisOmnibox {
     /// the glass, where Search's field draws them in its ink. Nothing for
     /// Search's own fields.
     static func style(_ editor: NSTextView, of field: NSTextField) {
-        guard (field as? AddressField.Field)?.centered == true else { return }
+        guard (field as? AddressField.Field)?.styled == true else { return }
         let ink = field.textColor ?? Palette.NS.ink
         editor.insertionPointColor = ink
         // On Liquid Glass the ink is the window's, and the address chosen

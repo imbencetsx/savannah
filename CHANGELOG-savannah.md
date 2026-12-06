@@ -92,6 +92,19 @@ a patch listed in [PATCHES.md](PATCHES.md).
   first doesn't get it); a release's feed replaces the last one only once
   it is signed; a native host's helper found as its connection ended is
   still stopped if Search quits first.
+- More from the review of #18: a camera or microphone yes held while the
+  tab has them paused is refused if the site was blocked meanwhile, and
+  a location or notification yes is never held; an agent asking for a
+  space its window can't go to is refused; a bookmark row saves only the
+  field you edited; a file's tab going from a window of pins leaves the
+  window open; Spoof Mode off for a site a parent's rule covers opens
+  Settings, with the card closed first; the address bar panel's Secure
+  is the page's on screen; the floating field from the address bar hides
+  the page when set to, says "New tab" from ⌘K, and keeps its colours on
+  selected words; Arc mode off puts back icons ⌘S made, and is put back
+  the same way when turned off from outside; each switch beside a label
+  says its own name; a script's @match keeps its query as written; a
+  release's feed goes with its own payloads, and publish.sh checks them.
 - Settings in a very narrow tab puts each row's control under its words,
   which broke a letter to a line beside a picker; the sections' menu and
   Find a setting stay inside the tab, whatever the section's width, and

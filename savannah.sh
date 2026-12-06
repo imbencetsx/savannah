@@ -120,16 +120,17 @@ for raw in sys.stdin:
     line = raw.rstrip("\n")
     if line.startswith("diff --git"):
         done(); hunk = None; lines = []
-    elif line.startswith("+++ "):
+    elif hunk is None and line.startswith("+++ "):
+        # A header only before the first hunk: inside one, "+++" is an added line.
         file = line[6:] if line.startswith("+++ b/") else line[4:]
     elif line.startswith("@@"):
         done(); lines = []
         m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))?", line)
         start = int(m.group(1)); count = int(m.group(2) or 1)
         hunk = str(start); span = (start, start + max(count, 1) - 1); at = start
-    elif line.startswith("+") and not line.startswith("+++"):
+    elif hunk is not None and line.startswith("+"):
         lines.append((at, line)); at += 1
-    elif line.startswith("-") and not line.startswith("---"):
+    elif hunk is not None and line.startswith("-"):
         lines.append((0, line))
 done()
 print(f"{bad} change(s) without a [savannah] mark" if bad else "every change to Search is marked [savannah]")

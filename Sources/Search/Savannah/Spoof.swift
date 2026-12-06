@@ -76,6 +76,9 @@ final class SpoofStore: ObservableObject {
         guard let host = SpoofSite.host(of: url) else { return false }
         if site(for: url) != nil {
             guard let exact = sites.first(where: { $0.host == host }) else { return false }
+            // A parent's rule covering it too: taking this one away changes
+            // nothing on the page, so that one is for Settings as well.
+            guard !sites.contains(where: { $0 != exact && $0.matches(host: host) }) else { return false }
             remove(exact)
         } else {
             add(SpoofSite(host: host))

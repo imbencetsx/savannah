@@ -296,6 +296,8 @@ final class HostPipe: @unchecked Sendable {
     /// [savannah] Strays `end` found and is still stopping: quit takes them
     /// over, since our ends that identified them may be closed by then. [savannah]
     private var found: [(pid: pid_t, began: UInt64)] = [] // [savannah]
+    /// [savannah] The group's cleanup and the strays': in `running`, where quit finds it, until both are done.
+    private var cleanups = 2 // [savannah]
     /// The host's process group, once it runs: Foundation starts each child
     /// as the leader of a group of its own, and whatever the host starts
     /// without leaving that group is in it. 0 if it couldn't be confirmed.
@@ -610,10 +612,10 @@ final class HostPipe: @unchecked Sendable {
         // Found while our ends are open (see strays).
         // [savannah] begin: and those an ending host left, already found
         let strays = pipes.flatMap { pipe -> [(pid: pid_t, began: UInt64)] in
+            let now = pipe.strays() // first: what end() publishes meanwhile is read below
             pipe.lock.lock()
             let found = pipe.found
             pipe.lock.unlock()
-            let now = pipe.strays()
             return now + found.filter { old in !now.contains { $0.pid == old.pid && $0.began == old.began } }
         }
         // [savannah] end
@@ -784,9 +786,12 @@ final class HostPipe: @unchecked Sendable {
                 DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGrace) {
                     Self.signal(strays, SIGKILL)
                     self.lock.lock(); self.found = []; self.lock.unlock()
+                    self.cleaned()
                 }
                 // [savannah] end
-            }
+            } else { // [savannah]
+                self.cleaned() // [savannah] no strays: theirs is done
+            } // [savannah]
             self.stopReading()
             self.writing.lock()
             if !self.inputClosed {
@@ -800,11 +805,23 @@ final class HostPipe: @unchecked Sendable {
         signal(SIGTERM)
         DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGrace) {
             self.signal(SIGKILL)
-            Self.runningLock.lock()
-            Self.running[ObjectIdentifier(self)] = nil
-            Self.runningLock.unlock()
+            self.cleaned() // [savannah] Search: out of `running` here; now once the strays' cleanup is done too
         }
     }
+
+    // [savannah] begin: out of `running`, where quit looks, once both the
+    // group's cleanup and the strays' are done
+    private func cleaned() {
+        lock.lock()
+        cleanups -= 1
+        let done = cleanups == 0
+        lock.unlock()
+        guard done else { return }
+        Self.runningLock.lock()
+        Self.running[ObjectIdentifier(self)] = nil
+        Self.runningLock.unlock()
+    }
+    // [savannah] end
 
     private func finish() {
         lock.lock()

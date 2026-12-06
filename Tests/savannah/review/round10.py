@@ -16,7 +16,7 @@ import address_flow as f
 
 sv = f.sv
 cmd, press, say, split = f.cmd, f.press, f.say, f.split
-out = Path(sys.argv[1])
+out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -49,14 +49,22 @@ try:
     press('tab')
     press('tab')
     picture('switch-before')
-    states = []
+    def subdomains():
+        rule = [s['subdomains'] for s in cmd('spoof')['sites'] if s['host'] == 'example.test']
+        if not rule:
+            raise SystemExit('FAIL: no Spoof Mode rule for example.test')
+        return rule[0]
+    start = subdomains()
+    states = [start]
     for n in range(2):
         cmd('press', code=49, chars=' ')
         time.sleep(.4)
         picture(f'switch-space-{n + 1}')
-        sites = cmd('spoof')['sites']
-        states.append([s['subdomains'] for s in sites if s['host'] == 'example.test'])
-    say('subdomains after each Space', states)
+        states.append(subdomains())
+    say('subdomains: start, then after each Space', states)
+    # The first press turns it over, the second back.
+    if states[1] == start or states[2] != start:
+        raise SystemExit(f'FAIL: Space on the Subdomains switch: {states}')
 
     # Settings in a 640 window with a wide sidebar: the sections in a menu.
     cmd('resize', width=640, height=650, steps=1)

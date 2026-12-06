@@ -2516,7 +2516,7 @@ final class Browser: NSObject, ObservableObject {
             return cancelCapture()
         }
         var invalidated: Set<String> = []
-        let pausedIn = decideTab // [savannah] for the grant below
+        let pausedIn = decideTab, asked = askedAbout // [savannah] for the grant below
         // Remembered per site, so a call you take every week asks once.
         if keep, !askedAbout.isEmpty {
             if let split = askedAbout.lastIndex(of: "|"),
@@ -2548,8 +2548,19 @@ final class Browser: NSObject, ObservableObject {
         // paused (paused after the question went up) waits until they are
         // resumed there: WebKit's grant makes every device of the page live
         // at once, the paused one too, before it could be held paused again.
-        if decision == .grant, let pausedIn,
-           pausedIn.holdWhilePaused(again: { decide(.grant) }, drop: { decide(.deny) }) { return }
+        // Only the camera and microphone: a location or notification yes
+        // goes at once. Given only if the site isn't refused by then.
+        if decision == .grant, let pausedIn, let bar = asked.lastIndex(of: "|"),
+           let kind = [CaptureChoices.Kind.camera, .microphone, .cameraAndMicrophone]
+               .first(where: { $0.suffix == String(asked[asked.index(after: bar)...]) }) {
+            let origin = String(asked[..<bar])
+            let again = {
+                let refused = kind == .cameraAndMicrophone ? CaptureChoices.combinedBlocked(origin: origin)
+                    : CaptureChoices.mediaDecision(kind, origin: origin) == false
+                decide(refused ? .deny : .grant)
+            }
+            if pausedIn.holdWhilePaused(again: again, drop: { decide(.deny) }) { return }
+        }
         // [savannah] end
         decide(decision)
     }
@@ -6388,7 +6399,8 @@ final class Browser: NSObject, ObservableObject {
             && tabs.contains { $0.id != tab.id && $0.pin != nil && !$0.asleep }
         let onlyPins = prefs.newTabAfterLast && !backToPin && onlyPinsBeside
         let onlyKept = besideGroups && !kept(tab) && !tabs.contains { $0.id != tab.id && !kept($0) }
-        if activeID == tab.id, onlyPins || onlyKept {
+        // [savannah] not for a close that wakes no pin (dropEmpty): it leaves, the window stays, empty (below)
+        if activeID == tab.id, onlyPins || onlyKept, wakingPins { // [savannah]
             if tab.isBlank {
                 if besideGroups {
                     keepEmpty(tab)

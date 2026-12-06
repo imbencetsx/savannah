@@ -24,7 +24,11 @@ sv = look.sv
 
 
 def cmd(verb, **args):
-    return sv.cmd({"do": verb, **args})
+    reply = sv.cmd({"do": verb, **args})
+    # As address_flow's and browser_ui's: a probe on screen stops the run.
+    if isinstance(reply, dict) and isinstance(reply.get("onScreen"), list) and reply["onScreen"]:
+        raise RuntimeError(f"Probe became visible: {reply['onScreen']}")
+    return reply
 
 
 def settings(key, value):

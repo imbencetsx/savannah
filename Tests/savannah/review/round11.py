@@ -16,7 +16,7 @@ import address_flow as f
 
 sv = f.sv
 cmd, split, say = f.cmd, f.split, f.say
-out = Path(sys.argv[1])
+out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 keys = dict(zip('abcdefghijklmnopqrstuvwxyz ', (0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6, 49)))
 

@@ -10,7 +10,7 @@ struct SpoofCardRows: View {
 
     var body: some View {
         if browser.canSpoof, browser.active === tab {
-            SpoofLine(browser: browser, tab: tab)
+            SpoofLine(browser: browser, tab: tab, close: close)
             SiteCard.Row("Spoof Mode Settings…") {
                 // The card goes first, then the settings: a page coming up
                 // under a popover still on its way out lands behind it.
@@ -23,6 +23,7 @@ struct SpoofCardRows: View {
     private struct SpoofLine: View {
         let browser: Browser
         @ObservedObject var tab: Tab
+        let close: () -> Void
         @ObservedObject private var store = SpoofStore.shared
 
         var body: some View {
@@ -57,6 +58,7 @@ struct SpoofCardRows: View {
             Binding(get: { store.applies(to: tab.pageAddress) },
                     set: { on in
                         if !store.set(on, for: tab.pageAddress) {
+                            close() // the card, not left over Settings
                             DispatchQueue.main.async { browser.showSpoofSettings() }
                         }
                     })

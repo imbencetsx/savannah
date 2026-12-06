@@ -123,7 +123,12 @@ struct UserScriptPattern: Equatable, Sendable {
             hostRegex = escapeRegex(hostPart)
         }
 
-        let pathRegex = globToRegex(unescapingUnreserved(pathPart)) // [savannah] the pattern's escapes as the address's (normalized): /%61dmin/ is /admin/
+        // [savannah] begin: the pattern's path escapes as the address's
+        // (normalized): /%61dmin/ is /admin/; its query as written, as the
+        // address's query is kept
+        let query = pathPart.firstIndex(of: "?") ?? pathPart.endIndex
+        let pathRegex = globToRegex(unescapingUnreserved(String(pathPart[..<query])) + pathPart[query...])
+        // [savannah] end
         return UserScriptPattern(raw: trimmed, regexPattern: "^\(schemeRegex)://\(hostRegex)\(pathRegex)$")
     }
 

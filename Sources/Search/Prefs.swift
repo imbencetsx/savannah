@@ -2419,7 +2419,7 @@ final class Preferences: ObservableObject {
         take(\.slidesColumn, store.bool(forKey: Motion.slidesKey))
         take(\.roomyTabs, store.bool(forKey: "sidebar.roomy"))
         take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey)) // [savannah]
-        take(\.arcMode, store.bool(forKey: ArcMode.key)) // [savannah]
+        // [savannah] Arc mode: last, after the layout it changes (below)
         take(\.addressFloats, FloatingAddress.key, store.object(forKey: FloatingAddress.key) as? Bool, or: true) // [savannah]
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
@@ -2474,6 +2474,16 @@ final class Preferences: ObservableObject {
         take(\.bookmarksIconsOnly, store.bool(forKey: "bookmarks.iconsOnly"))
         take(\.bookmarksNewTabOnly, store.bool(forKey: "bookmarks.newTabOnly"))
         take(\.alwaysShowsDownloads, store.bool(forKey: "downloads.button"))
+        // [savannah] begin: Arc mode turned off from outside goes off as
+        // Settings turns it off, putting back what it changed (setArcMode);
+        // turned on, the file has the layout it made already.
+        let arc = store.bool(forKey: ArcMode.key)
+        if arc != arcMode, !arc, store.dictionary(forKey: ArcMode.beforeKey) != nil {
+            setArcMode(false)
+        } else {
+            take(\.arcMode, arc)
+        }
+        // [savannah] end
     }
 
     /// The setting as its line reads, or `fallback` where there's no line,

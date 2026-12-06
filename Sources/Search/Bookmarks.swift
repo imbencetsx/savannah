@@ -1106,6 +1106,12 @@ struct BookmarkOutline: View {
         /// What it had as Edit was clicked, which Cancel puts back.
         @State private var startTitle = ""
         @State private var startURL: String?
+        // [savannah] begin: what each field last had from here (its start,
+        // or what it last saved): unedited, a field saves nothing, so a
+        // change made meanwhile elsewhere (another window, iCloud) stays.
+        @State private var keptName = ""
+        @State private var keptAddress = ""
+        // [savannah] end
         /// The name box's width, which the address box takes too.
         @State private var nameWidth: CGFloat = 0
 
@@ -1157,6 +1163,7 @@ struct BookmarkOutline: View {
                     startURL = node.url
                     name = node.title
                     address = node.url ?? ""
+                    keptName = name; keptAddress = address // [savannah]
                     DispatchQueue.main.async { field = .name }
                 } else if was { // [savannah] never as an unedited row first appears: its empty name erased the title
                     // Closed some other way, another row's Edit say: what
@@ -1285,6 +1292,7 @@ struct BookmarkOutline: View {
         /// Empty is kept for a bookmark (its icon alone on the bar, as the
         /// card keeps it); a folder always has a name, so empty is undone.
         private func keepName() {
+            guard name != keptName else { return } // [savannah] not edited
             let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard typed != node.title else { return }
             if node.isFolder && typed.isEmpty {
@@ -1292,12 +1300,14 @@ struct BookmarkOutline: View {
                 return
             }
             save(typed, nil)
+            keptName = name // [savannah]
         }
 
         /// Read as the address field reads it; what it can't open as a page
         /// goes back to the address the bookmark has.
         private func keepAddress() {
             guard let current = node.url else { return }
+            guard address != keptAddress else { return } // [savannah] not edited
             let typed = address.trimmingCharacters(in: .whitespacesAndNewlines)
             guard typed != current else { return }
             guard let url = Address.url(from: typed) else {
@@ -1308,6 +1318,7 @@ struct BookmarkOutline: View {
             guard url.absoluteString != current else { return }
             save(nil, url.absoluteString)
             address = url.absoluteString
+            keptAddress = address // [savannah]
         }
 
         /// Without a window to open in (the bench's outlines).

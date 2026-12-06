@@ -2423,6 +2423,7 @@ struct LabelledSwitch: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.muted)
             Switch(on: $on)
+                .environment(\.switchLabel, title) // [savannah] its own name, not its row's
         }
     }
 }

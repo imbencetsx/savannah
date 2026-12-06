@@ -80,11 +80,20 @@ def main():
     out = Path(args.pop(0)).resolve()
     out.mkdir(parents=True, exist_ok=True)
     extra = {}
+    # Every key=value after a --set, up to the next state name or --set.
     while "--set" in args:
         i = args.index("--set")
-        key, _, v = args[i + 1].partition("=")
-        extra[key] = value(v)
-        del args[i:i + 2]
+        j = i + 1
+        while j < len(args) and "=" in args[j]:
+            key, _, v = args[j].partition("=")
+            extra[key] = value(v)
+            j += 1
+        if j == i + 1:
+            sys.exit("--set wants key=value after it\n" + __doc__)
+        del args[i:j]
+    unknown = [a for a in args if a not in STATES]
+    if unknown:
+        sys.exit(f"not a state: {', '.join(unknown)} (states: {', '.join(STATES)})")
     states = args or list(STATES)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Page)

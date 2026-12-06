@@ -570,16 +570,18 @@ struct AddressField: NSViewRepresentable {
     // [savannah] begin
     var centered: Bool = false
     var textColor: NSColor = Palette.NS.ink
+    var styled: Bool = false
     // [savannah] end
 
     init(browser: Browser, tab: Tab.ID? = nil, size: CGFloat = 15.5, // [savannah]
-         centered: Bool = false, textColor: NSColor = Palette.NS.ink) { // [savannah] centered, textColor
+         centered: Bool = false, textColor: NSColor = Palette.NS.ink, styled: Bool = false) { // [savannah] centered, textColor, styled
         self.browser = browser
         self.typing = browser.typing
         self.tab = tab
         self.size = size
         self.centered = centered // [savannah]
         self.textColor = textColor // [savannah]
+        self.styled = styled // [savannah]
     }
 
     /// A field standing on a page's pane is not the one on show while a peek
@@ -650,6 +652,7 @@ struct AddressField: NSViewRepresentable {
         field.font = .systemFont(ofSize: size)
         field.textColor = textColor // [savannah]
         field.centered = centered // [savannah]
+        field.styled = centered || styled // [savannah]
         field.lineBreakMode = .byClipping
         field.cell?.usesSingleLineMode = true
         field.cell?.wraps = false
@@ -772,6 +775,7 @@ struct AddressField: NSViewRepresentable {
     /// until it was clicked. Now the request waits for the window.
     final class Field: WebsiteAddressField {
         var centered = false // [savannah] OasisOmnibox's
+        var styled = false // [savannah] its editor in the field's own colours (OasisOmnibox.style)
         var arrived: (() -> Void)?
         /// Where the caret was as the field last let go of the keys.
         var leftAt: NSRange?

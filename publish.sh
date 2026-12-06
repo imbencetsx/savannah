@@ -50,6 +50,15 @@ if [ -e "$CHECK/appcast.json.mldsa65" ] || [ -n "$PUBLIC" ]; then
     || { rm -rf "$CHECK"; echo "$FROM/appcast.json.zip: ML-DSA signature missing, or not for Updater.postQuantumKey — not publishing" >&2; exit 1; }
 fi
 rm -rf "$CHECK"
+# [savannah] begin: the files the feed names are the ones it describes: a
+# feed left from another build beside new ones would fail every update.
+for PAIR in "Search.zip:sha256" "Search.dmg:dmgSha256"; do
+  FILE="${PAIR%%:*}"; FIELD="${PAIR#*:}"
+  WANT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$FROM/appcast.json" "$FIELD")"
+  [ "$(shasum -a 256 "$FROM/$FILE" | cut -d' ' -f1)" = "$WANT" ] \
+    || { echo "$FROM/$FILE isn't the file $FROM/appcast.json names ($FIELD) — not publishing" >&2; exit 1; }
+done
+# [savannah] end
 xcrun stapler validate -q "$FROM/Search.dmg" >/dev/null 2>&1 \
   || echo "note: $FROM/Search.dmg is not notarised — ./build.sh release ship does that" >&2
 

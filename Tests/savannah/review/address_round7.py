@@ -6,11 +6,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd() / "Tests/savannah/review"))
 import address_round6 as r
+import workers  # noqa: E402
 
 cmd, split, press, say = r.cmd, r.split, r.press, r.say
 resize, open_tab, replace = r.resize, r.open_tab, r.replace
 p = r.p
-out = Path(sys.argv[1])
+if len(sys.argv) < 3:
+    sys.exit(__doc__ + "\nName at least one scenario.")
+out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 
 def capture(label, window=1, picture=True):
@@ -104,7 +107,7 @@ def focus(base):
                 for j in range(5):
                     capture(f"page-sample-{j}", picture=False)
                     time.sleep(.105)
-            sampler = threading.Thread(target=samples)
+            sampler = workers.Worker(target=samples)
             sampler.start()
             say("page key", cmd("key", id=tab, text="p", code=35))
             sampler.join()
@@ -117,7 +120,7 @@ def focus(base):
             key(43, ",", "cmd", window=1)
             key(3, "f", "cmd", window=1)
         if reason == "second-window":
-            worker = threading.Thread(target=lambda: cmd("windows", action="front", n=2))
+            worker = workers.Worker(target=lambda: cmd("windows", action="front", n=2))
             worker.start()
             key(37, "l", "cmd", window=2)
             worker.join()
@@ -192,7 +195,7 @@ def immediate(base):
         for delay in (.015, .065, .18, .34, .6, .9):
             cmd("select", id=tab)
             cmd("tiles", action="newtab")
-            thread = threading.Thread(target=lambda: key(37, "l", "cmd"))
+            thread = workers.Worker(target=lambda: key(37, "l", "cmd"))
             thread.start()
             time.sleep(delay)
             key(7, "x")
@@ -278,7 +281,7 @@ def second_window(base):
     cmd("settings", set="address.floats", value=False)
     cmd("windows", action="front", n=1)
     cmd("ui", inline=True, window=1)
-    worker = threading.Thread(target=lambda: cmd("windows", action="front", n=2))
+    worker = workers.Worker(target=lambda: cmd("windows", action="front", n=2))
     worker.start()
     cmd("ui", inline=True, window=2)
     key(7, "x", window=2)
@@ -301,14 +304,13 @@ def burst(base):
         for n in range(4):
             cmd("select", id=tab)
             cmd("tiles", action="newtab")
-            jobs = [threading.Thread(target=lambda: key(37, "l", "cmd"))]
+            jobs = [workers.Worker(target=lambda: key(37, "l", "cmd"))]
             jobs[0].start()
             for delay, code, char in offsets:
-                job = threading.Timer(delay, key, args=(code, char))
+                job = workers.Timer(delay, key, args=(code, char))
                 job.start()
                 jobs.append(job)
-            for job in jobs:
-                job.join()
+            workers.drain(jobs)
             capture(f"burst-{mode}-{n}")
             cmd("suggest", action="esc")
 
@@ -333,17 +335,16 @@ def burst_repeat(base):
         cmd("select", id=tab)
         cmd("tiles", action="newtab")
         started = time.monotonic()
-        jobs = [threading.Thread(target=lambda: key(37, "l", "cmd"))]
+        jobs = [workers.Worker(target=lambda: key(37, "l", "cmd"))]
         jobs[0].start()
         def send(delay, code, char):
             say("burst-send", [n, char, round(time.monotonic()-started, 3)])
             key(code, char)
         for delay, code, char in offsets:
-            job = threading.Timer(delay, send, args=(delay, code, char))
+            job = workers.Timer(delay, send, args=(delay, code, char))
             job.start()
             jobs.append(job)
-        for job in jobs:
-            job.join()
+        workers.drain(jobs)
         capture(f"burst-repeat-{n}", picture=cmd("suggest")["typed"] != "abcdef")
         cmd("suggest", action="esc")
 

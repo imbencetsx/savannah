@@ -18,6 +18,9 @@ struct SiteHub: View {
     /// as the site card asks it: nil until it answers. A certificate let
     /// through under Advanced (Dialogs.excused) is never Secure.
     @State private var certified: Bool?
+    /// The server trust `certified` answers for: another page's (one gone
+    /// to while the hub stays open) is asked about afresh.
+    @State private var certifiedFor: SecTrust?
     let close: () -> Void
 
     enum Card { case all, connection }
@@ -49,6 +52,10 @@ struct SiteHub: View {
         .padding(9)
         .frame(width: Self.width)
         .onAppear(perform: certify)
+        // The trust comes with the load, after the hub may have opened, and
+        // is another one on another page.
+        .onChange(of: tab.pageAddress) { _, _ in certify() }
+        .onReceive(tab.nav.$loading) { _ in certify() }
     }
 
     private var tiles: some View {
@@ -148,10 +155,17 @@ struct SiteHub: View {
 
     /// As SiteCard.certify: off the main thread, a revocation check can take a moment.
     private func certify() {
-        guard certified == nil, let trust = tab.built?.serverTrust else { return }
+        let trust = tab.built?.serverTrust
+        guard trust == nil || trust !== certifiedFor else { return }
+        // Another page's trust, or none yet: checking until it answers.
+        certifiedFor = trust
+        certified = nil
+        guard let trust else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             let ok = SecTrustEvaluateWithError(trust, nil)
-            DispatchQueue.main.async { certified = ok }
+            // Only for the trust it was asked about: a late answer for a
+            // page since left changes nothing.
+            DispatchQueue.main.async { if certifiedFor === trust { certified = ok } }
         }
     }
 

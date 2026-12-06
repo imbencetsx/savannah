@@ -1053,6 +1053,8 @@ final class AgentControl: ObservableObject {
         guard session.askedFor != nil else { return true }
         guard Self.reachable(session), let wanted = session.wanted else { return false }
         let window = Self.window(at: wanted)
+        // [savannah] a window that couldn't go there (Spaces off, profiles in one window) is refused, as one gone is
+        guard window.spaceID == wanted.id else { return false } // [savannah]
         if window !== session.browser {
             session.browser = window
             watchClosing(session)

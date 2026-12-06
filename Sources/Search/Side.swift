@@ -2172,7 +2172,7 @@ struct SideBar: View {
         if doorsTop || live == nil {
             up = doorsUp
         } else {
-            up = beyondHelm >= kept + SideBar.doorsSlack
+            up = !helmBelow && beyondHelm >= kept + SideBar.doorsSlack // [savannah] !helmBelow, as doorsUp has it
         }
         guard up != doorsTop else { return }
         // No withAnimation: each end moves on its own (doorsIn, doorsOut,

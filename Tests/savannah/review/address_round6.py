@@ -181,6 +181,10 @@ def blank_timing(out, base):
         try:
             say("paste-free field entry", cmd("field", text="local fox"))
         except RuntimeError as err:
+            # Only the field without an editor falls back to a key; a probe
+            # gone visible, or any other error, stops the run.
+            if "has no editor" not in str(err):
+                raise
             say("synthetic typing helper", str(err))
             press("x")
         inspect(out, "blank-typed-" + mode)
@@ -347,7 +351,9 @@ def sizes(out, base):
 
 
 def main():
-    out = Path(sys.argv[1])
+    if len(sys.argv) < 3:
+        sys.exit(__doc__ + "\nName at least one scenario.")
+    out = Path(sys.argv[1]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     with p.sv.ThreadingHTTPServer(("127.0.0.1", 0), p.Page) as server:
         p.sv.threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -246,13 +246,16 @@ def site_return(out, base):
 
 
 def run():
-    out = Path(sys.argv[1])
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    # Resolved: the app, opened apart, has a working directory of its own.
+    out = Path(sys.argv[1]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     scenarios = {s.__name__: s for s in (sidebar, interactions, peeksplit, blank, toolbar, ports, site_return)}
     with probe.sv.ThreadingHTTPServer(("127.0.0.1", 0), probe.Page) as server:
         probe.sv.threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}"
-        for name in sys.argv[2:]:
+        for name in sys.argv[2:] or list(scenarios):  # none named: all of them
             probe.sv.use("address-round5-" + name.replace("_", ""))
             try:
                 probe.sv.setup(sidebar=True, **{"privacy.httpsFirst": False, "address.shown": name != "ports", "sidebar.sizing.on": True})

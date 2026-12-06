@@ -54,14 +54,17 @@ final class SpoofSiteRuleTests: XCTestCase {
         XCTAssertTrue(store.sites.isEmpty)
     }
 
-    func testAHostNamedBesideItsParentTurnsOffAlone() throws {
+    // Its own rule beside a parent's that covers it: taking it away would
+    // change nothing on the page, so nothing changes and Settings is asked.
+    func testAHostNamedBesideItsParentIsForSettings() throws {
         let store = SpoofStore.shared
         store.add(SpoofSite(host: "example.com", includeSubdomains: true))
         store.add(SpoofSite(host: "mail.example.com"))
         let mail = try url("https://mail.example.com/")
-        XCTAssertTrue(store.toggle(mail), "its own rule goes")
-        XCTAssertEqual(store.sites.map(\.host), ["example.com"], "the parent's stays")
-        XCTAssertTrue(store.applies(to: mail), "still on, through the parent")
+        XCTAssertFalse(store.toggle(mail), "changed nothing: the parent's rule still covers it")
+        XCTAssertFalse(store.set(false, for: mail))
+        XCTAssertEqual(store.sites.map(\.host), ["example.com", "mail.example.com"], "both rules stay")
+        XCTAssertTrue(store.applies(to: mail))
     }
 
     func testFindShowsSpoofModesSwitchesNotAlwaysOn() throws {

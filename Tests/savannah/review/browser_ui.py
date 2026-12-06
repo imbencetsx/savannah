@@ -187,11 +187,21 @@ class Review:
         self.record("spoof rules after child toggle", cmd("spoof")["sites"])
         self.picture("spoof-inherited-rule-after")
 
+    @staticmethod
+    def reached(read, done, what):
+        """connection.until's last answer, only once it is the one waited for:
+        at its deadline it hands back the last, which pictures under this
+        state's name would mislabel."""
+        last = connection.until(read, done)
+        if not done(last):
+            raise SystemExit(f"FAIL: never reached {what}: {last}")
+        return last
+
     def warnings(self):
         cmd("resize", width=1000, height=600, steps=1)
         http = open_tab(sv.BASE.replace("http:", "https:", 1) + "/plain-http")
         status = lambda: cmd("connectionfailure", id=http)
-        self.record("no HTTPS on local HTTP server", connection.until(status, lambda state: state["warning"] == "http"))
+        self.record("no HTTPS on local HTTP server", self.reached(status, lambda state: state["warning"] == "http", "the HTTP warning"))
         for look in ("light", "dark"):
             cmd("ui", look=look)
             self.picture(f"connection-http-{look}", page=False)
@@ -212,14 +222,14 @@ class Review:
                     url = f"https://localhost.:{server.server_port}/page"
                     tab = open_tab(url)
                     status = lambda: cmd("connectionfailure", id=tab)
-                    self.record("untrusted certificate", connection.until(status, lambda state: state["warning"] == "certificate"))
+                    self.record("untrusted certificate", self.reached(status, lambda state: state["warning"] == "certificate", "the certificate warning"))
                     for look in ("light", "dark"):
                         cmd("ui", look=look)
                         self.picture(f"connection-certificate-{look}", page=False)
                         self.hub(f"site-hub-certificate-blocked-{look}")
                     cmd("connectionfailure", id=tab, proceed=True)
                     arrived = lambda: next(page for page in tabs() if page["id"] == tab)
-                    self.record("certificate exception accepted", connection.until(arrived, lambda page: page["title"] == "connection probe" and not page["failure"]))
+                    self.record("certificate exception accepted", self.reached(arrived, lambda page: page["title"] == "connection probe" and not page["failure"], "the page past the exception"))
                     for look in ("light", "dark"):
                         cmd("ui", look=look)
                         self.hub(f"site-hub-certificate-exception-{look}")

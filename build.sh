@@ -449,6 +449,27 @@ echo "built: $APP as $SHOWN ($VERSION, $ARCH, build $BUILD)"
 # network then; without it the image is the plain one it always was.
 DMG="$OUT/$NAME.dmg"
 ART="build/installer"
+# [savannah] begin: the feed's signing, checked before anything of the last
+# release is replaced: what is asked for and can't be signed stops here.
+# Then the last feed goes with the payloads it names, never left beside new
+# ones (publish.sh checks their hashes against the feed too).
+if [ -n "$IDENTITY" ]; then
+  PQ_PUBLIC="$(sed -n 's/.*static let postQuantumKey = "\([A-Za-z0-9+/=]*\)".*/\1/p' Sources/Search/Updater.swift)"
+  if [ -n "${SEARCH_MLDSA_KEY_FILE:-}" ] || [ -n "${SEARCH_MLDSA_KEYCHAIN:-}" ]; then
+    [ -n "$PQ_PUBLIC" ] || { echo "asked to sign the feed with ML-DSA, but Updater.postQuantumKey is empty" >&2; exit 1; }
+    if [ -n "${SEARCH_MLDSA_KEY_FILE:-}" ]; then
+      [ -r "$SEARCH_MLDSA_KEY_FILE" ] || { echo "SEARCH_MLDSA_KEY_FILE: can't read $SEARCH_MLDSA_KEY_FILE" >&2; exit 1; }
+    else
+      security find-generic-password -s "$SEARCH_MLDSA_KEYCHAIN" >/dev/null 2>&1 \
+        || { echo "SEARCH_MLDSA_KEYCHAIN: no keychain item $SEARCH_MLDSA_KEYCHAIN" >&2; exit 1; }
+    fi
+  elif [ -n "$PQ_PUBLIC" ] && [ "$STEP" = "ship" ]; then
+    echo "Updater.postQuantumKey is set: ship signs the feed with ML-DSA too — set SEARCH_MLDSA_KEY_FILE or SEARCH_MLDSA_KEYCHAIN" >&2
+    exit 1
+  fi
+fi
+rm -f "$OUT/appcast.json" "$OUT/appcast.json.zip"
+# [savannah] end
 rm -rf "$ART" "$DMG"
 # [savannah] begin: the disk image wears the brand, not Search's name — a volume
 # called Savannah holding [savannah].app, as it lands in Applications. The

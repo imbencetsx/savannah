@@ -231,6 +231,9 @@ extension Preferences {
                 before["sidebar"] = sidebar
                 before["sideIcons"] = sideIcons
                 before["sidePosition"] = sidePosition.rawValue
+                // And whether ⌘S made the icons, which .left forgets
+                // (sideIcons' didSet): kept so the edge still opens them.
+                before["foldTurned"] = iconsTurnedByFold
                 tabsLayout = .left
             }
             if !cards {
@@ -249,6 +252,7 @@ extension Preferences {
                     sidePosition = position
                     sideIcons = icons
                     sidebar = shown
+                    if before["foldTurned"] as? Bool == true, icons, foldsToIcons { iconsTurnedByFold = true }
                 } else if let raw = before["layout"] as? String, let layout = TabsLayout(rawValue: raw) {
                     tabsLayout = layout // kept by an earlier build
                 }
