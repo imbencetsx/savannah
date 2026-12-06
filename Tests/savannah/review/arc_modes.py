@@ -4,6 +4,11 @@
 Build with ./build.sh, then run:
     python3 Tests/savannah/review/arc_modes.py OUT_DIR [SCENARIO ...]
 The default is to run every scenario. Results and PNG paths go to stdout.
+
+What the pictures can't show: they are drawn with cacheDisplay, which
+rounds every corner of a layer and ignores its maskedCorners. A page under
+the rows inside the card (address.place = page) has square top corners on
+screen but round ones here; Liquid Glass draws as an opaque white panel.
 """
 import json
 import sys

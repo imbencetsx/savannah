@@ -418,6 +418,11 @@ final class Preferences: ObservableObject {
     @Published var arcMode: Bool {
         didSet { store.set(arcMode, forKey: ArcMode.key) }
     }
+    /// A click on the address opens the floating field, as Zen's does
+    /// (FloatingAddress.swift). On unless turned off.
+    @Published var addressFloats: Bool {
+        didSet { store.set(addressFloats, forKey: FloatingAddress.key) }
+    }
     // [savannah] end
     /// With Roomier tabs, the pinned squares grow with the rows (idea 1383);
     /// turned off, roomy rows keep the usual squares, as in Arc, for a small
@@ -2001,6 +2006,7 @@ final class Preferences: ObservableObject {
         roomyTabs = store.bool(forKey: "sidebar.roomy")
         sidebarSizing = store.bool(forKey: SidebarMeasure.onKey) // [savannah]
         arcMode = store.bool(forKey: ArcMode.key) // [savannah]
+        addressFloats = store.object(forKey: FloatingAddress.key) as? Bool ?? true // [savannah]
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
         extensionsAtAddress = store.bool(forKey: "extensions.atAddress")
@@ -2410,6 +2416,7 @@ final class Preferences: ObservableObject {
         take(\.roomyTabs, store.bool(forKey: "sidebar.roomy"))
         take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey)) // [savannah]
         take(\.arcMode, store.bool(forKey: ArcMode.key)) // [savannah]
+        take(\.addressFloats, FloatingAddress.key, store.object(forKey: FloatingAddress.key) as? Bool, or: true) // [savannah]
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
         take(\.extensionsAtAddress, store.bool(forKey: "extensions.atAddress"))

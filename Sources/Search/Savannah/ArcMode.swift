@@ -86,9 +86,28 @@ enum ArcMode {
         // The focused pane's row in Split View, on a tile: lighter again,
         // never darker than the tile under it.
         washOnTile: tone(light: 0.68, dark: 0.1), hoverOnTile: tone(light: 0.3, dark: 0.04),
-        // Titles not in front, dark enough to read on the coloured ground
-        // (4.5:1 on Rich's wash in a light window).
-        muted: ink(light: 0.56, dark: 0.5459), faint: ink(light: 0.2, dark: 0.2649), controlInk: Palette.muted)
+        // Titles not in front, and New tab and the address's placeholder,
+        // dark enough to read on the coloured ground: 4.5:1 on Arc mode's
+        // own wash, and on a space's Vivid colour for the titles.
+        muted: ink(light: 0.62, dark: 0.5459), faint: ink(light: 0.56, dark: 0.52), controlInk: Palette.muted)
+
+    /// Whether these are Arc mode's raised greys, for what is drawn only on
+    /// them (the live row's edge, the dimmer parts of an address).
+    static func raised(_ greys: Greys) -> Bool { greys.wash == arcGreys.wash }
+
+    /// The ink of an address's dimmer parts (a subdomain, a port) on the
+    /// column: Arc mode's muted on its greys, Search's elsewhere.
+    static func dim(_ greys: Greys) -> Color { raised(greys) ? greys.muted : Palette.muted }
+
+    /// Every row of pinned squares as wide as the fullest row's, the last
+    /// row's spare places left empty at its end, so a square keeps its size
+    /// from row to row as Favorites and Essentials do; nil for Search's,
+    /// each row filling the column.
+    @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int) -> [Int]? {
+        guard prefs.arcMode, let most = rows.max() else { return nil }
+        let places = rows.count == 1 ? max(most, min(3, fits)) : most
+        return rows.map { _ in places }
+    }
 
     /// Black at one strength in a light window, white at another in a
     /// dark one: the column's text.
@@ -146,6 +165,23 @@ enum ArcMode {
         ground.shadowRadius = 6
         // The stage is flipped: down is up its y.
         ground.shadowOffset = CGSize(width: 0, height: 1)
+    }
+}
+
+/// The tab you're on lifted off the column with a fine edge, as Arc's and
+/// Zen's are: on Arc mode's greys only, and not over glass, which is its
+/// own edge.
+struct ArcLiveEdge: View {
+    @Environment(\.greys) private var greys
+    @Environment(\.colorScheme) private var scheme
+    let radius: CGFloat
+
+    var body: some View {
+        if ArcMode.raised(greys) {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(scheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.06), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 }
 

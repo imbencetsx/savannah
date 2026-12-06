@@ -389,7 +389,7 @@ private struct SplitTabHalf: View {
                 if !narrow {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
-                                colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : Palette.muted,
+                                colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : ArcMode.dim(greys), // [savannah] readable on Arc mode's tiles
                                 roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory, // [savannah]
                                 unread: unread)
                 }

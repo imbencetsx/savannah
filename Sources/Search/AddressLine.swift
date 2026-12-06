@@ -146,7 +146,7 @@ struct AddressLine: View {
             .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
-            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = true } }
+            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = FloatingAddress.inline(browser.prefs, search: true) } } // [savannah] Zen's floating address
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {

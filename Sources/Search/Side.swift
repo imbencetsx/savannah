@@ -1335,7 +1335,7 @@ struct SideBar: View {
         let fits = Int((room + gap) / (square + gap))
         let rows = SideBar.pinRows(count, most: min(4, max(1, fits)))
         // A row of fewer than three keeps three places.
-        let slots = rows.map { rows.count == 1 ? max($0, min(3, fits)) : $0 }
+        let slots = ArcMode.pinSlots(prefs, rows: rows, fits: fits) ?? rows.map { rows.count == 1 ? max($0, min(3, fits)) : $0 } // [savannah] Arc mode's even grid
         let widths = slots.map { max(20, (room - CGFloat($0 - 1) * gap) / CGFloat($0)) }
         let height = min(square, widths.min() ?? square)
         var cells: [CGRect] = []
@@ -2805,7 +2805,7 @@ private struct SideRow: View, Equatable {
     private var peeking: Bool { !editing && tab.pin != nil && peek != nil }
     /// Where the page is, said on the row you're on (Settings › Tabs › Show
     /// the address on the tab you're on).
-    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: prefs.showsAddress) : nil }
+    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: prefs.showsAddress && !prefs.addressLine) : nil } // [savannah] the title, with the address in sight; a warning still said
     private var atRest: Bool { rest != nil }
     /// A pin already put down has nothing left to put down: no minus (#1050).
     /// Its cross, which deletes it (idea 1453), still has something to do.
@@ -3056,6 +3056,7 @@ private struct SideRow: View, Equatable {
                 }
                 // Increase contrast on: an edge of ink (the glass is its own).
                 if !liquid { LiveContrastEdge(radius: 9) }
+                if !liquid { ArcLiveEdge(radius: 9) } // [savannah] Arc mode's lifted row
             }
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: tab.id))

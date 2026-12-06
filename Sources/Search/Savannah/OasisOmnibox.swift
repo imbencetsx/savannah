@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 
 // [savannah] oasis's ⌘T field, in place of Search's (Omnibox, in
-// Omnibox.swift, which is kept as Search has it): a capsule of dark glass
-// over the page, larger type centred in it, a send button at its end, the
-// suggestions on the same glass under it, and a coloured glow while typing.
+// Omnibox.swift, which is kept as Search has it): a capsule of the Mac's
+// Liquid Glass over the page from macOS 26 (dark glass before it), larger
+// type centred in it, a send button at its end, the suggestions on the same
+// glass under it, and a coloured glow while typing.
 // Laid out a little above the middle, the same height for a blank tab and
 // a page, so HomeGrid, HomeTiles, OpenTabs (Welcome.swift) and the iPhone
 // line hang under it by `fieldBottom`. Made wherever Search made its
@@ -46,6 +47,16 @@ struct OasisOmnibox: View {
     @State private var typingGlow = 0.0
 
     private var glass: Bool { !reduceTransparency }
+    /// The Mac's own Liquid Glass, from macOS 26: the field and its list
+    /// are panes of it, in the window's light or dark, as Zen's and the
+    /// Mac's own fields are.
+    private var liquid: Bool {
+        guard glass else { return false }
+        if #available(macOS 26, *) { return true }
+        return false
+    }
+    /// The dark glass, white type on it: before macOS 26.
+    private var dark: Bool { glass && !liquid }
     private var moves: Bool { !reduceMotion && !Motion.reduced }
     private var hasSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil }
 
@@ -154,10 +165,10 @@ struct OasisOmnibox: View {
         let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(spacing: 8) {
             if let site = browser.siteChip {
-                GlassSiteChip(site: site, glass: glass)
+                GlassSiteChip(site: site, glass: dark)
                     .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }
-            AddressField(browser: browser, tab: tab, size: 23, centered: true, textColor: glass ? .white : Palette.NS.ink)
+            AddressField(browser: browser, tab: tab, size: 23, centered: true, textColor: dark ? .white : Palette.NS.ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: 32)
             Button {
@@ -166,7 +177,7 @@ struct OasisOmnibox: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 18, weight: .medium))
                     .frame(width: 38, height: 38)
-                    .background((glass ? Color.white : .primary).opacity(0.08), in: Circle())
+                    .background((dark ? Color.white : .primary).opacity(0.08), in: Circle())
                     .contentShape(Circle())
                     .opacity(hasWords ? 1 : 0.4)
             }
@@ -175,13 +186,13 @@ struct OasisOmnibox: View {
             .help("Open website or search")
             .accessibilityLabel("Open website or search")
         }
-        .foregroundStyle(glass ? Color.white : Palette.ink)
+        .foregroundStyle(dark ? Color.white : Palette.ink)
         .animation(Motion.quick, value: browser.siteChip)
         .frame(minHeight: Self.fieldHeight)
         .padding(.leading, 28)
         .padding(.trailing, 19)
         .background {
-            if glass {
+            if dark {
                 capsule.fill(
                     LinearGradient(stops: [
                         .init(color: .black.opacity(0.96), location: 0),
@@ -192,11 +203,12 @@ struct OasisOmnibox: View {
                 )
                 .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
                 .background { SearchFieldBackdrop().allowsHitTesting(false).accessibilityHidden(true) }
-            } else {
+            } else if !liquid {
                 capsule.fill(Color(nsColor: .windowBackgroundColor))
                     .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
             }
         }
+        .modifier(FieldGlass(on: liquid, shape: capsule, interactive: true))
         .overlay {
             if glass {
                 capsule.strokeBorder(glow, lineWidth: 2).blur(radius: 7)
@@ -239,7 +251,7 @@ struct OasisOmnibox: View {
 
     private func centeredList(maxHeight: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18)
-        let rows = suggestions(glass: glass).padding(6)
+        let rows = suggestions(glass: dark).padding(6)
         return ViewThatFits(in: .vertical) {
             rows.fixedSize(horizontal: false, vertical: true)
             ScrollViewReader { scroller in
@@ -252,14 +264,19 @@ struct OasisOmnibox: View {
             }
         }
         .background {
-            if glass {
+            if dark {
                 SearchFieldBackdrop(cornerRadius: 18).allowsHitTesting(false).accessibilityHidden(true)
-            } else {
+            } else if !liquid {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
             }
         }
-        .overlay(shape.strokeBorder(glass ? Color.white.opacity(0.12) : Palette.hairline).allowsHitTesting(false))
-        .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
+        .overlay {
+            if !liquid {
+                shape.strokeBorder(dark ? Color.white.opacity(0.12) : Palette.hairline).allowsHitTesting(false)
+            }
+        }
+        .shadow(color: .black.opacity(liquid ? 0 : 0.10), radius: 24, y: 8)
+        .modifier(FieldGlass(on: liquid, shape: shape))
         // The overlay proposes the height of the capsule. Give the list
         // the room under it, while drawing the backing only around its rows.
         .frame(height: maxHeight, alignment: .top)
@@ -417,6 +434,22 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
     }
 }
 
+/// A pane of the Mac's Liquid Glass behind the content, from macOS 26;
+/// nothing before it, where the dark glass is drawn instead.
+private struct FieldGlass<S: Shape>: ViewModifier {
+    let on: Bool
+    let shape: S
+    var interactive = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *), on {
+            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            content
+        }
+    }
+}
+
 extension OasisOmnibox {
     /// The centred field's caret and selection in its own colour, white on
     /// the glass, where Search's field draws them in its ink. Nothing for
@@ -425,8 +458,11 @@ extension OasisOmnibox {
         guard (field as? AddressField.Field)?.centered == true else { return }
         let ink = field.textColor ?? Palette.NS.ink
         editor.insertionPointColor = ink
+        // On Liquid Glass the ink is the window's, and the address chosen
+        // to type over is marked in the Mac's own selection colour.
+        let white = ink.usingColorSpace(.deviceGray).map { $0.whiteComponent > 0.99 && $0.alphaComponent > 0.99 } ?? false
         editor.selectedTextAttributes = [
-            .backgroundColor: ink.withAlphaComponent(0.12),
+            .backgroundColor: white ? ink.withAlphaComponent(0.12) : NSColor.selectedTextBackgroundColor,
             .foregroundColor: ink,
         ]
     }

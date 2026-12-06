@@ -39,6 +39,14 @@ enum SavannahSettings {
                       keys: [ArcMode.key],
                       words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"]),
          after: "tabs.layout"),
+        (SettingsItem(id: FloatingAddress.id, group: "window", icon: "macwindow.and.cursorarrow",
+                      title: "Clicking the address opens the floating field",
+                      detail: "As in Zen: the address over the page, chosen, to type over",
+                      more: "A click on the address bar, or ⌘L, brings up the floating field in the middle of the page with the page's address chosen. Type to search or go somewhere else, and Return goes there in the same tab; Escape puts it away. Off, the address is edited where it stands, with its suggestions under it.",
+                      keys: [FloatingAddress.key],
+                      words: ["zen", "arc", "address bar", "url bar", "url", "floating", "command bar", "cmd l", "click", "popup", "centre", "center", "liquid glass"],
+                      parent: "address.shown"),
+         after: "address.place"),
         (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
                       title: "Glass tuning (Experimental)", detail: "Set the glass's own blur, saturation, brightness and colour. Not finished yet",
                       keys: [GlassTune.onKey],
@@ -158,6 +166,7 @@ enum SavannahSettings {
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
         case "look.arc": return true
+        case FloatingAddress.id: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
@@ -174,6 +183,7 @@ enum SavannahSettings {
         if item.id.hasPrefix(GlassTune.idPrefix) { return "Only with Glass and Glass tuning on" }
         switch item.id {
         case "sidebar.sizing": return "Only with titles in the column"
+        case FloatingAddress.id: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
         case "tabs.liquid": return "Liquid Glass needs macOS 26"
         case "pages.dusk": return "Only while \(BrowserBrand.name) isn't set to Light"
@@ -188,6 +198,7 @@ enum SavannahSettings {
     @MainActor static func values(_ prefs: Preferences) -> [String: Any] {
         [
             "look.arc.on": prefs.arcMode,
+            "address.floats.on": prefs.addressFloats,
             "sidebar.sizing.on": prefs.sidebarSizing,
             "window.glass.tuning.on": prefs.glassTuning,
             "window.glass.tune": Dictionary(uniqueKeysWithValues: GlassKnob.allCases.map { ($0.rawValue, prefs.glassTune[$0] as Any) } + [("tint", prefs.glassTune.tint as Any)]),
@@ -212,6 +223,9 @@ enum SavannahSettings {
         case ArcMode.key:
             guard let on = value as? Bool else { return false }
             prefs.setArcMode(on)
+        case FloatingAddress.key:
+            guard let on = value as? Bool else { return false }
+            prefs.addressFloats = on
         case GlassTune.tintID:
             guard let hex = value as? String, GlassTune.colour(hex: hex) != nil else { return false }
             prefs.glassTune.tint = hex.uppercased()

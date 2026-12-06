@@ -10115,7 +10115,7 @@ final class Browser: NSObject, ObservableObject {
     /// raised over the page, took the keys while the bar sat there unused
     /// (idea 1435). ⌘T's field stays where it is.
     func edit() {
-        inlineEdit = addressLineInSight
+        inlineEdit = FloatingAddress.inline(prefs, search: addressLineInSight) // [savannah] Zen's floating address
         // Again while it is up over the page: put away, as Escape would.
         if editing, !summoning, !launching, active?.isBlank == false {
             putAway()

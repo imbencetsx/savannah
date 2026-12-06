@@ -291,4 +291,52 @@ final class ArcModeTests: XCTestCase {
         XCTAssertTrue(more.contains("pinned squares"))
         XCTAssertEqual(SettingsIndex.find("set up like arc").first?.id, "arc.setup")
     }
+
+    // MARK: - after the third review
+
+    /// New tab and the address's placeholder (faint) read at 4.5:1 on Arc
+    /// mode's own wash, light and dark, and the titles not in front on a
+    /// Vivid colour too.
+    func testTheFaintInkReadsOnTheWash() throws {
+        func contrast(_ colour: Color, over ground: CGFloat, _ name: NSAppearance.Name) throws -> CGFloat {
+            var white: CGFloat = 0, alpha: CGFloat = 0
+            try XCTUnwrap(NSAppearance(named: name)).performAsCurrentDrawingAppearance {
+                NSColor(colour).usingColorSpace(.deviceGray)?.getWhite(&white, alpha: &alpha)
+            }
+            func luminance(_ value: CGFloat) -> CGFloat {
+                value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let text = ground * (1 - alpha) + white * alpha
+            let (a, b) = (luminance(ground) + 0.05, luminance(text) + 0.05)
+            return max(a, b) / min(a, b)
+        }
+        let greys = ArcMode.arcGreys
+        // sRGB greys a little lighter than the wash ever is, light and dark.
+        XCTAssertGreaterThanOrEqual(try contrast(greys.faint, over: 0.9, .aqua), 4.5, "New tab, light")
+        XCTAssertGreaterThanOrEqual(try contrast(greys.faint, over: 0.2, .darkAqua), 4.5, "New tab, dark")
+        XCTAssertGreaterThanOrEqual(try contrast(greys.muted, over: 0.95, .aqua), 4.5, "titles on a light Vivid wash")
+        XCTAssertGreaterThanOrEqual(try contrast(greys.muted, over: 0.2, .darkAqua), 4.5, "titles, dark")
+    }
+
+    /// The live row's edge and the address's dim parts follow Arc mode's
+    /// greys only: Search's greys keep Search's.
+    func testOnlyArcModesGreysAreRaised() {
+        XCTAssertTrue(ArcMode.raised(ArcMode.arcGreys))
+        XCTAssertFalse(ArcMode.raised(.frame))
+        XCTAssertFalse(ArcMode.raised(.white))
+        XCTAssertEqual(ArcMode.dim(.frame), Palette.muted)
+        XCTAssertEqual(ArcMode.dim(ArcMode.arcGreys), ArcMode.arcGreys.muted)
+    }
+
+    /// Every row of pinned squares as many places wide as the fullest,
+    /// so five pins are three and two of one size, not three and two wide.
+    func testThePinnedSquaresKeepOneSizeFromRowToRow() {
+        let prefs = Preferences()
+        XCTAssertNil(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4), "Search's, with Arc mode off")
+        prefs.setArcMode(true)
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4), [3, 3])
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [4, 4, 1], fits: 4), [4, 4, 4])
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [2], fits: 4), [3], "a row alone keeps three places")
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [], fits: 4), nil)
+    }
 }

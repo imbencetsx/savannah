@@ -65,7 +65,11 @@ struct AtRestLine: View {
             if !rest.tail.isEmpty {
                 Text(rest.tail)
                     .foregroundStyle(dim)
-                    .fixedSize()
+                    .lineLimit(1) // [savannah] begin: the port gives way before the host
+                    .truncationMode(.tail)
+                    .layoutPriority(-1)
+                    // Search: .fixedSize()
+                    // [savannah] end
             }
         }
         .font(.system(size: size))
@@ -81,6 +85,7 @@ struct AtRestLine: View {
 /// about itself is where it came from. With memory shown, the number takes
 /// the title's place once the pointer has rested on the tab for a moment.
 struct TitleAtRest: View {
+    @Environment(\.greys) private var greys // [savannah] the address's dim parts on Arc mode's greys
     let label: String
     let rest: AtRest?
     /// The setting is on, this is the tab you're on, and it isn't being edited.
@@ -121,7 +126,7 @@ struct TitleAtRest: View {
             }
             .opacity(titleHidden ? 0 : 1)
             if let rest, on {
-                AtRestLine(rest: rest, size: size, compact: !roomy, record: record)
+                AtRestLine(rest: rest, size: size, dim: ArcMode.dim(greys), compact: !roomy, record: record) // [savannah]
                     .opacity(restHidden ? 0 : 1)
                     .transition(.opacity)
             }

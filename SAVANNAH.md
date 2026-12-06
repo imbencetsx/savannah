@@ -34,8 +34,9 @@ see **Spaces & Pins › Coming from Arc?**.
 
 Spoof Mode applies **per website**, as in oasis and Prism. Turn it on for the
 site you're on with **View › Spoof Mode for This Site** (`⌥⌘S`), the switch
-in the site card (click the tab you're on), or the theater masks beside
-reload at the top of the tabs (right-click them for settings). The page
+in the site card (click the tab you're on), or the theater masks in the
+address bar's panel (the site settings button at the end of the address
+bar). The page
 reloads in the new mode. **Settings › Spoof Mode** lists the websites (each
 optionally with its subdomains), every feature switch, and the identity.
 Feature changes apply to open pages at once, frames included, without a reload.
@@ -74,6 +75,15 @@ it; the speed is in Settings › Spoof Mode.
 
 ### New tab
 
-`⌘T` raises oasis's glass search overlay over the page; the tab is made only
-when you press Return or pick a suggestion. Settings › Spaces & Pins › Opening and starting can turn
-the floating field off.
+`⌘T` raises oasis's search overlay over the page, on the Mac's own Liquid
+Glass from macOS 26 (dark glass before it); the tab is made only when you
+press Return or pick a suggestion. Settings › Spaces & Pins › Opening and
+starting can turn the floating field off.
+
+### The address, as Zen opens it
+
+A click on the address bar, or `⌘L`, brings up the same floating field over
+the page with the page's address chosen, to type over; Return goes there in
+the same tab and Escape puts it away. **Settings › Appearance › Window ›
+Clicking the address opens the floating field** turns it off, and the
+address is edited where it stands again.
