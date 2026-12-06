@@ -55,6 +55,9 @@ final class SettingsFitTests: XCTestCase {
         XCTAssertTrue(SettingsFit.railFits(0), "unmeasured yet: as before")
         XCTAssertFalse(SettingsFit.menuBesideFind(190), "the field under the menu")
         XCTAssertTrue(SettingsFit.menuBesideFind(500))
+        XCTAssertTrue(SettingsFit.compactRows(192), "Round 11: controls under the words")
+        XCTAssertFalse(SettingsFit.compactRows(0), "unmeasured yet: as before")
+        XCTAssertFalse(SettingsFit.compactRows(600))
     }
 
     func testANarrowSplitLineShowsTheMarkAlone() {

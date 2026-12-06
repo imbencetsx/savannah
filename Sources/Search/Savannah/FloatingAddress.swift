@@ -85,12 +85,13 @@ enum FloatingAddress {
         browser.fieldOnWindow && anchored(browser)
     }
 
-    /// A split's pane too narrow for the field in its middle, with its
-    /// site chip and send button: the window draws it instead, high up.
+    /// A page too narrow for the field in its middle, with its site chip
+    /// and send button (a split's pane, or a wide sidebar in a small
+    /// window): the window draws it instead, high up.
     nonisolated static let roomyPane: CGFloat = 424
 
     /// Whether the window draws the field, high up, for the whole of this
-    /// edit: in a split's pane too narrow for it (not a peek's, whose field
+    /// edit: on a page too narrow for it (not a peek's, whose field
     /// is the window's already), or ⌘T's raised over a peek, which stays
     /// where it is when the peek is closed under it. Decided as the field
     /// opens and kept while it is up: moved between the pane and the window,
@@ -130,7 +131,7 @@ enum FloatingAddress {
         let peek = browser.peekInFront
         let width = browser.active?.built?.bounds.width ?? 0
         let now = Opened(tab: browser.activeID, launching: browser.launching,
-                         cramped: !peek && browser.activeSplit != nil && width > 0 && width < roomyPane,
+                         cramped: !peek && width > 0 && width < roomyPane,
                          overPeek: peek && browser.launching)
         opened[id] = now
         return now

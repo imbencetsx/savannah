@@ -336,7 +336,7 @@ final class ArcModeTests: XCTestCase {
         prefs.setArcMode(true)
         XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4), [3, 3])
         XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [4, 4, 1], fits: 4), [4, 4, 4])
-        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [2], fits: 4), [3], "a row alone keeps three places")
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [2], fits: 4), [2], "a row alone keeps no empty places")
         XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [], fits: 4), nil)
     }
 
@@ -392,9 +392,19 @@ final class ArcModeTests: XCTestCase {
             return ArcMode.pinWidth(prefs, (room - CGFloat(slots[0] - 1) * gap) / CGFloat(slots[0]), square: square)
         }
         XCTAssertLessThanOrEqual(width(400), square * ArcMode.widest)
-        // Round 10: a point wider never takes a place away and shrinks them.
-        for room in stride(from: CGFloat(120), through: 440, by: 1) {
-            XCTAssertGreaterThanOrEqual(width(room + 1), width(room), "at \(room)")
+        // Rounds 10 and 11: a point wider never shrinks them while no
+        // square moves up a row, for one to three pins, Bigger on and off.
+        for count in 1...3 {
+            for square in [CGFloat(44), 50] {
+                func one(_ room: CGFloat) -> CGFloat {
+                    let fits = Int((room + gap) / (square + gap))
+                    let slots = ArcMode.pinSlots(prefs, rows: [count], fits: fits) ?? [count]
+                    return ArcMode.pinWidth(prefs, (room - CGFloat(slots[0] - 1) * gap) / CGFloat(slots[0]), square: square)
+                }
+                for room in stride(from: CGFloat(120), through: 440, by: 1) {
+                    XCTAssertGreaterThanOrEqual(one(room + 1), one(room), "\(count) at \(room), \(square)")
+                }
+            }
         }
         prefs.setArcMode(false)
         XCTAssertEqual(ArcMode.pinWidth(prefs, 160, square: square), 160, "Search's, with Arc mode off")

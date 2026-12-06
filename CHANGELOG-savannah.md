@@ -68,6 +68,19 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Settings in a very narrow tab puts each row's control under its words,
+  which broke a letter to a line beside a picker; the sections' menu and
+  Find a setting stay inside the tab, whatever the section's width, and
+  Find keeps its words and the keys as the tab narrows or widens past the
+  list of sections.
+- The switches in Extensions say their names to VoiceOver too.
+- ⌘T's floating field over a page too narrow for it (a wide sidebar in a
+  small window) is the window's, high up, as in a narrow split's pane.
+- A four-page split on one line in a narrow sidebar keeps every icon, each
+  in the middle of its share.
+- Arc mode keeps no empty places beside a row of pinned squares alone, so
+  widening the sidebar never halves a lone pin.
+
 - Settings in a tab too narrow for its section list beside it (a wide
   sidebar in a small window) has the sections in a menu above the page,
   beside Find a setting, rather than the list taking the whole tab.

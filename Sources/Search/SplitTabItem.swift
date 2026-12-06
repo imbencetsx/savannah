@@ -204,6 +204,9 @@ private struct SplitTabHalf: View {
     /// A narrow page on a line of the column: the pointer on it, its cross
     /// takes the mark's place, there being no room for both. [savannah]
     private var crossForMark: Bool { stacked && narrow && hovering && interactive && browser.editingTab == nil } // [savannah]
+    /// A narrow page on a line of the column: one slot in the middle of its
+    /// share, for the mark or, under the pointer, the cross. [savannah]
+    private var compactLine: Bool { stacked && narrow } // [savannah]
     let interactive: Bool
     let pill: Namespace.ID
     @Binding var hovered: Tab.ID?
@@ -240,7 +243,7 @@ private struct SplitTabHalf: View {
     private var laidOut: some View {
         row
             .padding(.leading, stacked ? 0 : 9)
-            .padding(.trailing, stacked ? 7 : 4)
+            .padding(.trailing, stacked ? (compactLine ? 0 : 7) : 4) // [savannah]
             .frame(height: stacked ? height : Self.pillHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { ground.animation(Motion.quick, value: stacked && focused).animation(Motion.quick, value: joined) }
@@ -340,8 +343,8 @@ private struct SplitTabHalf: View {
     private var row: some View {
         HStack(spacing: stacked ? 8 : 5) {
             titleContent
-                .padding(.leading, stacked ? 10 : 0)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, stacked && !compactLine ? 10 : 0) // [savannah]
+                .frame(maxWidth: .infinity, alignment: compactLine ? .center : .leading) // [savannah] the mark in the middle of its share
                 .frame(height: stacked ? height : 16)
                 .contentShape(Rectangle())
                 .modifier(TabPress(enabled: stacked && interactive && !editing && !browser.isPickedAmongOthers(tab), active: focused, selected: $selectedOnPress) {
@@ -357,7 +360,7 @@ private struct SplitTabHalf: View {
                 // one under the other. Across the top the half under the
                 // pointer has its own, taking its place from the title, as a
                 // tab's does (#2108).
-                if interactive && stacked && (!narrow || crossForMark) { closeButton } // [savannah] narrow: the cross in the mark's place
+                if interactive && stacked && !narrow { closeButton } // [savannah] narrow: the cross in the mark's place, below
                 else if interactive && hovering && browser.editingTab == nil {
                     closeButton
                         .help(first ? "Close the left page" : last ? "Close the right page" : "Close this page")
@@ -379,6 +382,7 @@ private struct SplitTabHalf: View {
                          size: stacked ? prefs.sideMark(pinned: false) : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded) // [savannah] Sidebar sizing's
                         .frame(width: stacked ? prefs.sideMark(pinned: false) : 13, height: stacked ? prefs.sideMark(pinned: false) : 13) // [savannah]
                 }
+                if crossForMark { closeButton } // [savannah] in the mark's slot
                 if tab.shy {
                     Image(systemName: "eye.slash")
                         .font(.system(size: 9))

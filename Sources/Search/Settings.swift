@@ -67,6 +67,8 @@ struct SettingsPanel: View {
     /// The tab's width: too narrow, no rail beside the section. [savannah]
     @State private var tabWidth: CGFloat = 0 // [savannah]
     private var railless: Bool { !SettingsFit.railFits(tabWidth) } // [savannah]
+    /// Find had the keys as the rail came or went. [savannah]
+    @State private var refind = false // [savannah]
 
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, themes, tabs, browsing, spaces, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] spoof
@@ -182,10 +184,29 @@ struct SettingsPanel: View {
             content
                 .padding(.top, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .safeAreaInset(edge: .top, spacing: 0) { if railless { sectionMenu } } // [savannah]
+                .environment(\.settingsCompact, SettingsFit.compactRows(tabWidth)) // [savannah]
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabWidth = $0 } // [savannah]
+        // [savannah] begin: the pane's width, not the rows': a row that
+        // can't be narrower made the tab wider than its pane, and the rail
+        // stayed. Find a setting keeps the keys as the rail comes and goes.
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Over the pane, not the section: a section wider than the pane had
+        // the menu in its own middle, past the pane's edge.
+        .safeAreaInset(edge: .top, spacing: 0) { if railless { sectionMenu } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if finding, SettingsFit.railFits(width) != SettingsFit.railFits(tabWidth) { refind = true }
+            tabWidth = width
+        }
+        // Once the other field is drawn: the keys to it, the caret at the end.
+        .onChange(of: railless) { _, _ in
+            guard refind else { return }
+            refind = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                finding = true
+                SettingsFit.caretToEnd(of: query)
+            }
+        }
+        // [savannah] end
         .onAppear { follow(asked) }
         .onChange(of: asked) { _, asked in follow(asked) }
         .onChange(of: page) { _, page in
@@ -301,8 +322,11 @@ struct SettingsPanel: View {
             .accessibilityValue(page.title)
             FindField(text: $query, focus: $finding)
         }
+        // At the pane's leading edge, under a section wider than the pane.
+        .frame(maxWidth: max(0, min(tabWidth, SettingsPanel.column) - 24), alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.wash.opacity(0.45))
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
     }
@@ -1811,6 +1835,7 @@ struct SettingRow<Control: View>: View {
     var wide = false
     var lit = false
     @ViewBuilder let control: () -> Control
+    @Environment(\.settingsCompact) private var compact // [savannah]
 
     @State private var open = false
 
@@ -1857,9 +1882,9 @@ struct SettingRow<Control: View>: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if !wide { control() }
+                if !wide && !compact { control() } // [savannah] compact: under the words
             }
-            if wide {
+            if wide || compact { // [savannah]
                 control()
                     .padding(.leading, 38)
             }

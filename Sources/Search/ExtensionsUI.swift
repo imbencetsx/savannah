@@ -251,6 +251,7 @@ struct ExtensionsPage: View {
                     .accessibilityLabel("More for \(item.name)")
                     .help("More for \(item.name)")
                     Switch(on: Binding(get: { item.enabled }, set: { extensions.setEnabled(item.id, $0) }))
+                        .environment(\.switchLabel, item.name) // [savannah]
                 }
                 if sites, extensions.siteAccess(item.id).restricted {
                     SiteList(item: item, extensions: extensions)

@@ -114,10 +114,13 @@ enum ArcMode {
     /// Every row of pinned squares as wide as the fullest row's, the last
     /// row's spare places left empty at its end, so a square keeps its size
     /// from row to row as Favorites and Essentials do; nil for Search's,
-    /// each row filling the column.
+    /// each row filling the column. No empty places kept beside a row
+    /// alone, as Search keeps three: a place more as the column widened
+    /// halved the squares with nothing new to show (`pinWidth` keeps them
+    /// squares instead).
     @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int) -> [Int]? {
         guard prefs.arcMode, let most = rows.max() else { return nil }
-        return rows.map { _ in rows.count == 1 ? max(most, min(3, fits)) : most }
+        return rows.map { _ in most }
     }
 
     /// A pinned square's width in a wide column: no wider than `widest`

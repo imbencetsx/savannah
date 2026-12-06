@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// What savannah adds to Settings for small windows and for VoiceOver:
@@ -16,6 +17,36 @@ enum SettingsFit {
     static let menuAndFind: CGFloat = 360
 
     static func menuBesideFind(_ width: CGFloat) -> Bool { width >= menuAndFind }
+
+    /// Narrower than this, a row's control goes under its words, which
+    /// otherwise broke a letter to a line beside a picker.
+    static func compactRows(_ width: CGFloat) -> Bool { width > 0 && width < menuAndFind }
+
+    /// Find a setting given the keys again, in the rail or the menu that
+    /// took its place: the caret after the words, as it was, not every
+    /// word chosen for the next key to replace.
+    @MainActor static func caretToEnd(of words: String, tries: Int = 6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            let editor = NSApp.windows.lazy.compactMap { $0.firstResponder as? NSTextView }.first { $0.string == words }
+            guard let editor else {
+                if tries > 0 { caretToEnd(of: words, tries: tries - 1) }
+                return
+            }
+            editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
+        }
+    }
+}
+
+private struct SettingsCompactKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// A Settings tab too narrow for a row's control beside its words.
+    var settingsCompact: Bool {
+        get { self[SettingsCompactKey.self] }
+        set { self[SettingsCompactKey.self] = newValue }
+    }
 }
 
 /// One line of a split's pages in the column (Settings › Tabs › Splits in
