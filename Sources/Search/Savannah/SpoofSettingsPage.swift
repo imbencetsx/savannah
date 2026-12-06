@@ -87,7 +87,7 @@ struct SpoofSettingsPage: View {
                     Rule()
                     feature("spoof.selection", "character.cursor.ibeam", "Text selection protection",
                             "Selecting text works everywhere; pages can't read the selection",
-                            "user-select: none is relaxed on the clicked text, mouse-down cancellation is ignored, and selection APIs report an empty selection while the real one still works.",
+                            "user-select: none is relaxed on the clicked text, mouse-down cancellation is ignored, and selection APIs report an empty selection while the real one still works. Where you type, a page sees its caret as it is, so editors keep working.",
                             \.selection)
                     Rule()
                     feature("spoof.screenshare", "rectangle.on.rectangle", "Screenshare surface spoofing",

@@ -9,7 +9,7 @@ import WebKit
 /// Best-effort suppression of activity signals exposed to page JavaScript.
 /// Every feature follows a `SpoofSettings` switch.
 enum SpoofMode {
-  static let version = 19
+  static let version = 20
   static let stateKey = "__oasisActivityPrivacy_v2"
   static let marker = "/* Oasis activity privacy"
 
@@ -47,7 +47,7 @@ enum SpoofMode {
   }
 
   private static let template = #"""
-    /* Oasis activity privacy v19 */
+    /* Oasis activity privacy v20 */
     (() => {
       const key = '__oasisActivityPrivacy_v2';
       const opt = __OASIS_OPTIONS__;
@@ -99,7 +99,7 @@ enum SpoofMode {
         try {
           const d = w.document;
           const existing = w[key];
-          if (existing?.document === d && existing.version === 19 && existing.signature === signature) {
+          if (existing?.document === d && existing.version === 20 && existing.signature === signature) {
             if (!traverse) return true;
           } else {
             // Upgrade a live document cleanly. A settings change keeps an active
@@ -330,12 +330,40 @@ enum SpoofMode {
               }
             }
 
-            // Text selection: page-facing selection readers report nothing, while
-            // Chromium keeps the real selection for copying and editing.
+            // Text selection: page-facing selection readers report nothing for text
+            // selected on the page, while the real selection still works for
+            // copying. Where you type (a focused text box, an editable element) the
+            // page sees its caret and selection as they are: editors such as
+            // ChatGPT's put each letter, and take each Backspace, where the
+            // selection says, and WebKit, unlike Chromium, gives them only this one.
+            const nativeAnchor = Object.getOwnPropertyDescriptor(w.Selection?.prototype ?? {}, 'anchorNode')?.get;
+            const nativeFocus = Object.getOwnPropertyDescriptor(w.Selection?.prototype ?? {}, 'focusNode')?.get;
+            const nativeActive = Object.getOwnPropertyDescriptor(proto, 'activeElement')?.get;
+            const editable = node => {
+              if (!node) return false;
+              if (d.designMode === 'on') return true;
+              const element = node.nodeType === 1 ? node : node.parentElement;
+              return !!element?.isContentEditable;
+            };
+            const textBox = element => (w.HTMLInputElement && element instanceof w.HTMLInputElement)
+              || (w.HTMLTextAreaElement && element instanceof w.HTMLTextAreaElement);
+            // The element typed into now, through shadow roots.
+            const typingIn = () => {
+              let element = nativeActive ? nativeActive.call(d) : d.activeElement;
+              while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+              return element && (textBox(element) || element.isContentEditable || d.designMode === 'on') ? element : null;
+            };
+            const editing = selection => {
+              try {
+                const anchor = nativeAnchor?.call(selection), focus = nativeFocus?.call(selection);
+                return !!anchor && editable(anchor) && editable(focus);
+              } catch (_) { return false; }
+            };
             if (opt.selection) {
               let nativeSelection = null;
               try { nativeSelection = w.getSelection?.(); } catch (_) {}
               const selectionProto = w.Selection?.prototype;
+              const hidden = selection => selection === nativeSelection && !editing(selection);
               if (nativeSelection && selectionProto) {
                 for (const [name, value] of Object.entries({
                   anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0,
@@ -344,7 +372,7 @@ enum SpoofMode {
                 })) {
                   const original = Object.getOwnPropertyDescriptor(selectionProto, name);
                   if (original?.get) patch(selectionProto, name, { get: function() {
-                    return this === nativeSelection ? value : original.get.call(this);
+                    return hidden(this) ? value : original.get.call(this);
                   }});
                 }
                 for (const [name, replacement] of Object.entries({
@@ -353,17 +381,20 @@ enum SpoofMode {
                 })) {
                   const original = Object.getOwnPropertyDescriptor(selectionProto, name);
                   if (typeof original?.value === 'function') patch(selectionProto, name, { writable: true, value: function(...args) {
-                    return this === nativeSelection ? replacement() : original.value.apply(this, args);
+                    return hidden(this) ? replacement() : original.value.apply(this, args);
                   }});
                 }
               }
+              // A text box shows its caret while it is typed in; one that isn't
+              // focused says nothing of what was selected in it.
               for (const constructor of [w.HTMLInputElement, w.HTMLTextAreaElement]) {
                 if (!constructor?.prototype) continue;
                 for (const name of ['selectionStart', 'selectionEnd', 'selectionDirection']) {
                   const original = Object.getOwnPropertyDescriptor(constructor.prototype, name);
                   if (original?.get) patch(constructor.prototype, name, { set: original.set, get: function() {
                     const value = original.get.call(this);
-                    return this.ownerDocument === d && value !== null ? (name === 'selectionDirection' ? 'none' : 0) : value;
+                    if (this.ownerDocument !== d || value === null || typingIn() === this) return value;
+                    return name === 'selectionDirection' ? 'none' : 0;
                   }});
                 }
               }
@@ -637,7 +668,14 @@ enum SpoofMode {
               }
               if (opt.fullscreen && fullscreenTypes.has(type)) return true;
               if (!trusted) return false;
-              if (opt.selection && (boundaryTypes.has(type) || selectionTypes.has(type))) return true;
+              if (opt.selection && boundaryTypes.has(type)) return true;
+              // Selection events where you type reach the page: an editor follows
+              // its caret by them.
+              if (opt.selection && selectionTypes.has(type)) {
+                let selection = null;
+                try { selection = w.getSelection(); } catch (_) {}
+                return !(typingIn() || (selection && editing(selection)) || (type === 'selectstart' && editable(event.target)));
+              }
               if (opt.fullscreen && (opt.native || opt.locked) && type === 'resize') return true;
               if (opt.keyboard && keyTypes.has(type)) return !pageKey(event);
               if (opt.clipboardEvents && clipboardTypes.has(type)) return true;
@@ -811,7 +849,7 @@ enum SpoofMode {
             const listeners = [...filtered].map(type => [type, suppress]);
             if (opt.selection) listeners.push(['pointerdown', allowSelection], ['mousedown', allowSelection]);
             for (const [type, listener] of listeners) nativeAdd.call(w, type, listener, true);
-            const state = { version: 19, signature, document: d, repair, blocks, stayActive: opt.stayActive, idlePresence,
+            const state = { version: 20, signature, document: d, repair, blocks, stayActive: opt.stayActive, idlePresence,
               stopSharing(token) { sharingStops.get(token)?.(); },
               restore({ keepSharing = false, keepPresence = false } = {}) {
               if (!keepPresence) idlePresence?.stop();

@@ -41,6 +41,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Typing works on pages Spoof Mode is on for. Text selection hid the caret of
+  the box being typed in too, so editors such as ChatGPT's put each letter at
+  the start and Backspace deleted nothing. A page now sees the caret where you
+  type; text selected elsewhere on the page stays hidden from it
+  (`Tests/savannah/spoof_editing.py`).
 - Failed loads show a full-page error with retry and Back. Eligible insecure connections offer a certificate-specific exception or a one-time HTTP retry under Advanced.
 - The folded sidebar keeps its Liquid Glass surface when it hovers over a page, follows the window's corner radius, and shades the page beneath the glass with a fade past its inner edge.
 - The address bar opens short hosts with a port and IP addresses directly over HTTP. A bare short name such as `lab-02` still searches.
