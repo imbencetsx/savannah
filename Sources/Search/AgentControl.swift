@@ -1053,9 +1053,16 @@ final class AgentControl: ObservableObject {
     private func arrive(_ session: AgentSession) -> Bool {
         guard session.askedFor != nil else { return true }
         guard Self.reachable(session), let wanted = session.wanted else { return false }
+        let before = Browsers.front // [savannah]
         let window = Self.window(at: wanted)
-        // [savannah] a window that couldn't go there (Spaces off, profiles in one window) is refused, as one gone is
-        guard window.spaceID == wanted.id else { return false } // [savannah]
+        // [savannah] begin: a window that couldn't go there (Spaces off,
+        // profiles in one window) is refused, as one gone is, and the
+        // window you were in comes back to the front
+        guard window.spaceID == wanted.id else {
+            if let before, before !== window, before.isOpen { Browsers.show(before) }
+            return false
+        }
+        // [savannah] end
         if window !== session.browser {
             session.browser = window
             watchClosing(session)
@@ -1128,7 +1135,7 @@ final class AgentControl: ObservableObject {
         session.consent.answer(allow: true, seesTabs: false)
         var seen = entry
         seen.path = session.launcher?.path ?? entry.path
-        trust.used(seen)
+        // [savannah] Search: trust.used(seen) here; below, once it has arrived (a refusal is no use)
         Self.log.notice("allowed automatically: \(session.client, privacy: .public), started by \(session.launcher?.identifier ?? "", privacy: .public) of team \(session.launcher?.team ?? "", privacy: .public)")
         // [savannah] arrive and admitted: below, and only once it is there
         let hello = session.hello
@@ -1141,6 +1148,7 @@ final class AgentControl: ObservableObject {
             }
             return
         }
+        trust.used(seen)
         admitted(session)
         // [savannah] end
         hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "remembered": true, "profile": Self.profileName(session),

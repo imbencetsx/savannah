@@ -377,6 +377,11 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
         document.addEventListener(kind, function (e) {
           var box = boxOf(e);
           if (passwordBox(box)) { if (kind !== 'focusin') { touch(box); saw(box); } return keepSecret(box); } // [savannah] saw
+          // [savannah] begin: once a password was typed, typing again in
+          // the box (shown in clear now, type="text") or in its name box
+          // takes what is there to see afresh: only the box typed in, read.
+          if (kind !== 'focusin' && typedSeen && box && box.tagName === 'INPUT' && lastTyped && touched.has(lastTyped)) saw(lastTyped);
+          // [savannah] end
           // A code typed in by hand: a one-time-code box, or one of a row
           // of one-character boxes.
           if (kind !== 'focusin' && box && box.tagName === 'INPUT') {
@@ -471,7 +476,7 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
       function typedPair() {
         var box = lastTyped;
         if (!box || !box.isConnected || !box.value || !touched.has(box)) return null;
-        if (!shown(box)) return null; // [savannah] a box out of sight is never read (see seen)
+        if (!shown(box)) return null; // [savannah] a box out of sight is never read (see typedSeen)
         if (maskedBox(box)) return pair(box); // [savannah] shown, above
         return { user: nameBefore(box), pass: box };
       }
@@ -479,13 +484,13 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
       // there to see, as it was typed: a form the page hides and then sends
       // from a timer (no click, no Return to read it early) is offered that,
       // never what a hidden box holds by then.
-      var seen = null;
+      var typedSeen = null; // not `seen`: that is the contact fill's own (seen(el))
       function saw(box) {
         try {
           if (!box || !box.value || !shown(box)) return;
           var both = maskedBox(box) ? pair(box) : null;
           var user = both ? both.user : nameBefore(box);
-          seen = { user: user ? user.value : '', password: box.value, at: Date.now() };
+          typedSeen = { user: user ? user.value : '', password: box.value, at: Date.now() };
         } catch (e) {}
       }
       // [savannah] end
@@ -1247,10 +1252,10 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
         if (held && Date.now() - held.at < 1500) return say(held.user, held.password);
         // [savannah] begin: nothing left to see, the box typed in hidden by
         // the page: what was typed while it showed, not long ago
-        if (!both && seen && lastTyped && lastTyped.isConnected && !shown(lastTyped)
-            && lastTyped.value === seen.password && Date.now() - seen.at < 120000) {
-          var kept = seen;
-          seen = null;
+        if (!both && typedSeen && lastTyped && lastTyped.isConnected && !shown(lastTyped)
+            && lastTyped.value === typedSeen.password && Date.now() - typedSeen.at < 120000) {
+          var kept = typedSeen;
+          typedSeen = null;
           return say(kept.user, kept.password);
         }
         // [savannah] end

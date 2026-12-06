@@ -7481,6 +7481,7 @@ final class Browser: NSObject, ObservableObject {
         if floating == tab.id { land() }
         if pictured == tab.id { pictured = nil }
         if editingTab == tab.id { cancelTabEdit() }
+        if activeID == tab.id, !summoning, tab.isBlank { tab.draft = typed } // [savannah] its words go with it, however it is left (activeID = nil keeps none)
         if activeID == tab.id {
             if let partner {
                 select(partner, floatPrevious: false)
