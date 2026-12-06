@@ -63,13 +63,16 @@ struct AtRestLine: View {
                                                     medium: !(rest.kind == .file || rest.kind == .other), middle: true)))
                 .layoutPriority(1)
             if !rest.tail.isEmpty {
-                Text(rest.tail)
-                    .foregroundStyle(dim)
-                    .lineLimit(1) // [savannah] begin: the port gives way before the host
-                    .truncationMode(.tail)
-                    .layoutPriority(-1)
-                    // Search: .fixedSize()
-                    // [savannah] end
+                // [savannah] begin: the port whole or not at all, after the host
+                ViewThatFits(in: .horizontal) {
+                    Text(rest.tail)
+                        .foregroundStyle(dim)
+                        .fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(-1)
+                // Search: Text(rest.tail).foregroundStyle(dim).fixedSize()
+                // [savannah] end
             }
         }
         .font(.system(size: size))

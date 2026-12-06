@@ -138,6 +138,7 @@ struct AddressLine: View {
                     }
                 }
             }
+            .opacity(FloatingAddress.covers(browser) ? 0 : 1) // [savannah] under Zen's field, the field's words alone
             .font(.system(size: 12))
             .padding(.leading, 10)
             .padding(.trailing, browser.editingInline || !tab.isWeb ? 10 : 4)
@@ -155,7 +156,7 @@ struct AddressLine: View {
                         .offset(y: height + 4)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0; FloatingAddress.place(browser, $0) } // [savannah] where Zen's field opens
             .onChange(of: browser.editingInline, initial: true) { _, on in watch(on) }
             .onDisappear { watch(false) }
         }

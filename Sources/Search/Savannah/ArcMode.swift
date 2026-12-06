@@ -99,6 +99,15 @@ enum ArcMode {
     /// column: Arc mode's muted on its greys, Search's elsewhere.
     static func dim(_ greys: Greys) -> Color { raised(greys) ? greys.muted : Palette.muted }
 
+    /// Whether the tab you're on says its address at rest (Settings › Tabs ›
+    /// Show the address on the tab you're on): in Arc mode, with the address
+    /// bar in sight, its title instead, as Arc's and Zen's rows do; a page
+    /// that isn't secure still says so (AtRest.said). Search's answer
+    /// otherwise.
+    @MainActor static func saysAddress(_ prefs: Preferences) -> Bool {
+        prefs.showsAddress && !(prefs.arcMode && prefs.addressLine)
+    }
+
     /// Every row of pinned squares as wide as the fullest row's, the last
     /// row's spare places left empty at its end, so a square keeps its size
     /// from row to row as Favorites and Essentials do; nil for Search's,

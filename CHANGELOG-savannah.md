@@ -9,9 +9,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
-- With the address bar in sight, the tab you're on in the column shows its
-  title, not the address again; a page that isn't secure still says so. A
-  port gives way before the host where the address is shown.
+- In Arc mode, with the address bar in sight, the tab you're on shows its
+  title, not the address again, in the column and in a split's row alike; a
+  page that isn't secure still says so. A port is shown whole or not at all.
 - savannah is kept as patches on Search: what is only savannah's lives in
   `Sources/Search/Savannah/`, `Tests/SearchTests/Savannah/` and
   `Tests/savannah/`, and Search's own files carry only short hooks into it,
@@ -27,10 +27,15 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
-- A click on the address bar, or ⌘L, opens the floating field over the
-  page as Zen's does, the address chosen to type over (Settings › Window ›
+- A click on the address bar, or ⌘L, opens the floating field right where
+  the bar is, as Zen's does: wider than the bar, on glass, the address
+  chosen to type over and the suggestions under it, the bar's own words
+  stepping aside beneath it (Settings › Window ›
   Clicking the address opens the floating field, on unless turned off).
-  `swift test --filter FloatingAddressTests`
+  `swift test --filter FloatingAddressTests`,
+  `python3 Tests/savannah/floating_address.py OUT`
+- The field in the middle says where Return goes, This tab or New tab,
+  while there are words in it.
 - The floating field and its suggestions are the Mac's own Liquid Glass
   from macOS 26, in the window's light or dark.
 - Arc mode (Settings › Window): the window drawn as Arc, Zen and Dia draw
@@ -63,6 +68,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Shift-Return over a peek searches in the peek, as Return goes there,
+  rather than in the tab behind it.
+- A site chip in a narrow field no longer leaves the words no room: its
+  name gives way first.
+- The picked suggestion's second line reads on the light selection.
 - The address bar's panel no longer says Secure for a page whose certificate
   was let through under Advanced, and leaves out its Settings heading when
   the site has no switch to show.

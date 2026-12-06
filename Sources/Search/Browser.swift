@@ -595,7 +595,7 @@ final class Browser: NSObject, ObservableObject {
     /// The field in the middle of the window, idea 753): drawn by the
     /// window rather than by the page's pane.
     var fieldOnWindow: Bool {
-        prefs.fieldOnWindow && editing && !editingInline && active.map { !$0.isBlank } ?? false
+        (prefs.fieldOnWindow || FloatingAddress.anchored(self)) && editing && !editingInline && active.map { !$0.isBlank } ?? false // [savannah] or where the address bar is
     }
     /// An empty tab can also use the window's centre. An empty side of a
     /// split keeps its own field so it is clear where typing will open a page.
@@ -10191,6 +10191,8 @@ final class Browser: NSObject, ObservableObject {
         if launching || active == nil { // [savannah] empty window
             // The floating field and an empty window open a tab on Return.
             open(url, foreground: true, from: active, loose: true)
+        } else if editingPeek, peekInFront, let peek = peekTab { // [savannah] the peek, as Return goes
+            peek.go(to: url) // [savannah]
         } else {
             active?.go(to: url) // [savannah]
         }

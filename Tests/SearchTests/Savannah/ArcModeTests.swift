@@ -339,4 +339,23 @@ final class ArcModeTests: XCTestCase {
         XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [2], fits: 4), [3], "a row alone keeps three places")
         XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [], fits: 4), nil)
     }
+
+    // MARK: - after the fourth review
+
+    /// The tab you're on says its title in place of the address only in
+    /// Arc mode with the address bar in sight; Search's setting otherwise.
+    func testTheTitleStandsInForTheAddressOnlyInArcMode() {
+        let prefs = Preferences()
+        let saved = (prefs.showsAddress, prefs.addressLine)
+        defer { prefs.showsAddress = saved.0; prefs.addressLine = saved.1 }
+        prefs.showsAddress = true
+        prefs.addressLine = true
+        XCTAssertTrue(ArcMode.saysAddress(prefs), "Arc mode off: Search's setting")
+        prefs.setArcMode(true)
+        XCTAssertFalse(ArcMode.saysAddress(prefs), "the address is in the bar: the title")
+        prefs.addressLine = false
+        XCTAssertTrue(ArcMode.saysAddress(prefs), "no bar: the row says it")
+        prefs.showsAddress = false
+        XCTAssertFalse(ArcMode.saysAddress(prefs), "turned off is off")
+    }
 }

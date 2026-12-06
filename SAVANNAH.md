@@ -82,8 +82,9 @@ starting can turn the floating field off.
 
 ### The address, as Zen opens it
 
-A click on the address bar, or `⌘L`, brings up the same floating field over
-the page with the page's address chosen, to type over; Return goes there in
-the same tab and Escape puts it away. **Settings › Appearance › Window ›
+A click on the address bar, or `⌘L`, opens the floating field right where
+the bar is, wider than it and on the same glass, with the page's address
+chosen to type over and the suggestions under it; Return goes there in the
+same tab and Escape or a click on the page puts it away. **Settings › Appearance › Window ›
 Clicking the address opens the floating field** turns it off, and the
 address is edited where it stands again.

@@ -2805,7 +2805,7 @@ private struct SideRow: View, Equatable {
     private var peeking: Bool { !editing && tab.pin != nil && peek != nil }
     /// Where the page is, said on the row you're on (Settings › Tabs › Show
     /// the address on the tab you're on).
-    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: prefs.showsAddress && !prefs.addressLine) : nil } // [savannah] the title, with the address in sight; a warning still said
+    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: ArcMode.saysAddress(prefs)) : nil } // [savannah] Arc mode: the title, with the address in sight
     private var atRest: Bool { rest != nil }
     /// A pin already put down has nothing left to put down: no minus (#1050).
     /// Its cross, which deletes it (idea 1453), still has something to do.

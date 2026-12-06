@@ -247,7 +247,7 @@ struct Omnibox: View {
         let picked: Bool
         var glass = false // [savannah] glass
 
-        private var secondary: Color { glass ? .white.opacity(0.6) : Palette.muted } // [savannah] glass
+        private var secondary: Color { glass ? .white.opacity(0.6) : picked ? Palette.ink.opacity(0.7) : Palette.muted } // [savannah] glass; readable on the picked row
         @State private var hovering = false
 
         var body: some View {

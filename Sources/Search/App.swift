@@ -1162,7 +1162,7 @@ struct ContentView: View {
             // whole window, as Arc's, in place of the page's (idea 753).
             // And over a peek, whose panel covers the pane's field. It
             // keeps the place the setting gives it (see fieldOverPeek).
-            OasisOmnibox(browser: browser, over: true, high: browser.prefs.fieldOnWindow) // [savannah]
+            OasisOmnibox(browser: browser, over: true, high: browser.prefs.fieldOnWindow, anchor: FloatingAddress.anchor(for: browser)) // [savannah]
         } else if browser.prefs.splitView, browser.blankFieldOnWindow {
             // Keep the blank page's tiles with its field and use the page's
             // vertical room, with the full window's width.

@@ -72,7 +72,19 @@ struct OasisOmnibox: View {
     /// Settings › The field in the middle of the window (idea 753).
     var high = false
 
-    init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false) {
+    /// Where the address bar is in the window, for its field opened where
+    /// it stands, as Zen's does (FloatingAddress): the field over the bar,
+    /// wider than it, the suggestions under it. Nil: centred, as ever.
+    var anchor: CGRect?
+
+    nonisolated static let anchoredHeight: CGFloat = 44
+    /// The least the words typed get beside a site chip and the send button.
+    nonisolated static let wordsRoom: CGFloat = 120
+    nonisolated static let anchoredWidth: CGFloat = 600
+
+    init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false,
+         anchor: CGRect? = nil) {
+        self.anchor = anchor
         self.high = high
         self.browser = browser
         self.typing = browser.typing
@@ -96,8 +108,14 @@ struct OasisOmnibox: View {
                 }
             } else {
                 GeometryReader { geometry in
-                    content(width: Self.fieldWidth(in: geometry.size.width), height: geometry.size.height)
+                    if let anchor {
+                        anchored(at: anchor, in: geometry)
+                    } else {
+                        content(width: Self.fieldWidth(in: geometry.size.width), height: geometry.size.height)
+                    }
                 }
+                // The address bar can sit in the title bar's band.
+                .ignoresSafeArea(edges: anchor == nil ? [] : .all)
             }
         }
         .allowsHitTesting(browser.fieldShowing)
@@ -159,6 +177,103 @@ struct OasisOmnibox: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    // MARK: - opened where the address bar is
+
+    /// Where the field opened from the address bar goes in this view: over
+    /// the bar, a little wider on either side, kept inside the window.
+    nonisolated static func anchoredFrame(_ anchor: CGRect, origin: CGPoint, room: CGSize) -> CGRect {
+        let width = max(0, min(max(anchor.width + 8, anchoredWidth), room.width - 16))
+        let x = min(max(8, anchor.minX - origin.x - 4), max(8, room.width - width - 8))
+        let y = max(4, anchor.midY - origin.y - anchoredHeight / 2)
+        return CGRect(x: x, y: y, width: width, height: anchoredHeight)
+    }
+
+    @ViewBuilder
+    private func anchored(at anchor: CGRect, in geometry: GeometryProxy) -> some View {
+        let room = geometry.size
+        let place = Self.anchoredFrame(anchor, origin: geometry.frame(in: .global).origin, room: room)
+        let listHeight = max(0, min(360, room.height - place.maxY - 24))
+        let showsList = hasSuggestions && listHeight > 0
+        ZStack(alignment: .topLeading) {
+            if browser.fieldShowing, !browser.editingInline {
+                CursorGround()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The page a shade back, and a click on it puts the field away.
+                Rectangle()
+                    .fill(.black.opacity(0.06))
+                    .contentShape(Rectangle())
+                    .onTapGesture { browser.dismiss() }
+                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 8) {
+                    compactField
+                        .frame(width: place.width)
+                    if showsList {
+                        centeredList(maxHeight: listHeight, backed: true)
+                            .frame(width: place.width)
+                    }
+                }
+                .animation(Motion.quick, value: showsList)
+                .offset(x: place.minX, y: place.minY)
+                .transition(.scale(scale: 0.97, anchor: .topLeading).combined(with: .opacity))
+            }
+        }
+        .frame(width: room.width, height: room.height, alignment: .topLeading)
+    }
+
+    /// The field as the address bar's own, grown: its type and height,
+    /// left-aligned, on the same glass as the field in the middle.
+    private var compactField: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return HStack(spacing: 8) {
+            if let site = browser.siteChip {
+                GlassSiteChip(site: site, glass: dark)
+                    .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+            }
+            AddressField(browser: browser, tab: tab, size: 15, textColor: dark ? .white : Palette.NS.ink)
+                .frame(minWidth: Self.wordsRoom, maxWidth: .infinity)
+                .layoutPriority(1)
+                .frame(height: 24)
+        }
+        .foregroundStyle(dark ? Color.white : Palette.ink)
+        .padding(.horizontal, 14)
+        .frame(height: Self.anchoredHeight)
+        .background {
+            if dark {
+                ZStack {
+                    SearchFieldBackdrop(cornerRadius: 12).allowsHitTesting(false).accessibilityHidden(true)
+                    shape.fill(.black.opacity(0.45))
+                }
+                .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+            } else if !liquid {
+                shape.fill(Color(nsColor: .windowBackgroundColor))
+                    .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
+            } else {
+                // Over the column's own rows and the bar's address: the
+                // window's ground on the glass, so nothing reads through.
+                shape.fill(Palette.ground.opacity(Self.backing))
+            }
+        }
+        .modifier(FieldGlass(on: liquid, shape: shape, interactive: true))
+        .overlay {
+            shape.strokeBorder(.red.opacity(refused ? 0.35 : 0)).allowsHitTesting(false)
+        }
+        .modifier(Shake(travel: shake))
+        .onAppear {
+            shake = 0
+            refused = false
+        }
+        .onChange(of: browser.refusals) { _, _ in
+            shake = 0
+            refused = true
+            if moves { withAnimation(.easeOut(duration: 0.5)) { shake = 1 } }
+        }
+        .onChange(of: browser.typed) { _, _ in
+            withAnimation(Motion.quick) { refused = false }
+        }
+    }
+
+    // MARK: - in the middle
+
     private var field: some View {
         // Match the circular ends of the AppKit backdrop beneath the fill.
         let capsule = Capsule(style: .circular)
@@ -169,8 +284,20 @@ struct OasisOmnibox: View {
                     .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }
             AddressField(browser: browser, tab: tab, size: 23, centered: true, textColor: dark ? .white : Palette.NS.ink)
-                .frame(maxWidth: .infinity)
+                .frame(minWidth: Self.wordsRoom, maxWidth: .infinity)
+                .layoutPriority(1)
                 .frame(height: 32)
+            // Where Return goes, while there are words to send: ⌘T's field
+            // and ⌘L's look the same, and ⌘T over ⌘L keeps the words.
+            if hasWords, browser.active?.isBlank == false {
+                Text(browser.launching ? "New tab" : "This tab")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(dark ? Color.white.opacity(0.7) : Palette.ink.opacity(0.62))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
             Button {
                 browser.submit()
             } label: {
@@ -249,7 +376,11 @@ struct OasisOmnibox: View {
         )
     }
 
-    private func centeredList(maxHeight: CGFloat) -> some View {
+    /// How much of the window's ground lies on the glass where the field
+    /// opens over the column (the bar's field and its list).
+    nonisolated static let backing: Double = 0.9
+
+    private func centeredList(maxHeight: CGFloat, backed: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: 18)
         let rows = suggestions(glass: dark).padding(6)
         return ViewThatFits(in: .vertical) {
@@ -268,6 +399,8 @@ struct OasisOmnibox: View {
                 SearchFieldBackdrop(cornerRadius: 18).allowsHitTesting(false).accessibilityHidden(true)
             } else if !liquid {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
+            } else if backed {
+                shape.fill(Palette.ground.opacity(Self.backing))
             }
         }
         .overlay {
@@ -341,12 +474,18 @@ private struct GlassSiteChip: View {
     var body: some View {
         HStack(spacing: 6) {
             GlassSiteIcon(site: site, glass: glass)
-            Text(site.name)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(glass ? Color.white : Palette.ink)
-                .lineLimit(1)
-                .fixedSize()
+            // The name gives way before the words typed beside it do, and
+            // goes altogether where there is no room for it: the icon stays.
+            ViewThatFits(in: .horizontal) {
+                Text(site.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(glass ? Color.white : Palette.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
         }
+        .help("Searching \(site.name)")
         .padding(.horizontal, 8)
         .frame(height: 22)
         .background(glass ? Color.white.opacity(0.12) : Palette.wash, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
