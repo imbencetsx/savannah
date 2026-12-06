@@ -2412,6 +2412,8 @@ final class Browser: NSObject, ObservableObject {
     private(set) static var displayAnswered: Int?
     private var askedAbout = ""
     private var askedRevision: UInt?
+    /// [savannah] The camera or microphone the card asks about, and its site: a private window's too (askedAbout "").
+    private var askedMedia: (type: WKMediaCaptureType, site: String, shy: Bool)? // [savannah]
     /// An address typed into the field, by the tab it was sent to, until
     /// that tab's page has come in (see didFinish).
     private var typedTo: [Tab.ID: (url: URL, at: Date)] = [:]
@@ -2470,6 +2472,7 @@ final class Browser: NSObject, ObservableObject {
         let pending = decide
         decide = nil
         decideTab = nil
+        askedMedia = nil // [savannah]
         askedAbout = ""
         askedRevision = nil
         asking = nil
@@ -2516,7 +2519,7 @@ final class Browser: NSObject, ObservableObject {
             return cancelCapture()
         }
         var invalidated: Set<String> = []
-        let pausedIn = decideTab, asked = askedAbout // [savannah] for the grant below
+        let pausedIn = decideTab, media = askedMedia // [savannah] for the grant below
         // Remembered per site, so a call you take every week asks once.
         if keep, !askedAbout.isEmpty {
             if let split = askedAbout.lastIndex(of: "|"),
@@ -2539,6 +2542,7 @@ final class Browser: NSObject, ObservableObject {
         }
         self.decide = nil
         decideTab = nil
+        askedMedia = nil // [savannah]
         askedAbout = ""
         askedRevision = nil
         self.asking = nil
@@ -2550,13 +2554,17 @@ final class Browser: NSObject, ObservableObject {
         // at once, the paused one too, before it could be held paused again.
         // Only the camera and microphone: a location or notification yes
         // goes at once. Given only if the site isn't refused by then.
-        if decision == .grant, let pausedIn, let bar = asked.lastIndex(of: "|"),
-           let kind = [CaptureChoices.Kind.camera, .microphone, .cameraAndMicrophone]
-               .first(where: { $0.suffix == String(asked[asked.index(after: bar)...]) }) {
-            let origin = String(asked[..<bar])
+        // A private window's keeps no answer to look at again: it is given
+        // as it was answered, once resumed.
+        if decision == .grant, let pausedIn, let media {
             let again = {
-                let refused = kind == .cameraAndMicrophone ? CaptureChoices.combinedBlocked(origin: origin)
-                    : CaptureChoices.mediaDecision(kind, origin: origin) == false
+                let refused: Bool
+                switch media.type {
+                case _ where media.shy: refused = false
+                case .camera: refused = CaptureChoices.mediaDecision(.camera, origin: media.site) == false
+                case .microphone: refused = CaptureChoices.mediaDecision(.microphone, origin: media.site) == false
+                default: refused = CaptureChoices.combinedBlocked(origin: media.site)
+                }
                 decide(refused ? .deny : .grant)
             }
             if pausedIn.holdWhilePaused(again: again, drop: { decide(.deny) }) { return }
@@ -11530,6 +11538,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             decideTab = tab(for: webView) ?? (peekTab?.built === webView ? peekTab : nil)
             askedAbout = shy ? "" : key
             askedRevision = shy ? nil : revision
+            askedMedia = (type, site, shy) // [savannah]
             asking = CaptureAsk(host: host, wants: wants)
         }, drop: { decisionHandler(.deny) })
     }
@@ -11667,6 +11676,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         guard !permissionBusy else { return give(.deny) }
         decide = give
         decideTab = tab
+        askedMedia = nil // [savannah] location: never held
         askedAbout = tab.shy ? "" : key
         askedRevision = tab.shy ? nil : CaptureChoices.revision(for: "capture." + key)
         let named = Browser.extensionScheme(origin.protocol) ? Browser.extensionName(origin.host) : origin.host
@@ -11697,6 +11707,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                 decisionHandler(decision == .grant)
             }
             decideTab = tab
+            askedMedia = nil // [savannah] never held
             askedAbout = "\(site)|notifications"
             askedRevision = revision
             asking = CaptureAsk(host: origin.host, wants: "notifications")
@@ -11736,6 +11747,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             else { return completionHandler(false) }
             decide = { completionHandler($0 == .grant) }
             decideTab = tab
+            askedMedia = nil // [savannah] never held
             askedAbout = ""
             askedRevision = nil
             asking = CaptureAsk(host: domain, wants: "cookies", under: current)

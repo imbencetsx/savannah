@@ -457,12 +457,20 @@ if [ -n "$IDENTITY" ]; then
   PQ_PUBLIC="$(sed -n 's/.*static let postQuantumKey = "\([A-Za-z0-9+/=]*\)".*/\1/p' Sources/Search/Updater.swift)"
   if [ -n "${SEARCH_MLDSA_KEY_FILE:-}" ] || [ -n "${SEARCH_MLDSA_KEYCHAIN:-}" ]; then
     [ -n "$PQ_PUBLIC" ] || { echo "asked to sign the feed with ML-DSA, but Updater.postQuantumKey is empty" >&2; exit 1; }
+    # A trial signature: the key there, and the one whose public half the
+    # app carries (mldsa.swift sign refuses another), before anything goes.
+    PQ_TRIAL="$(mktemp -d)"
+    echo '{}' > "$PQ_TRIAL/feed.json"
     if [ -n "${SEARCH_MLDSA_KEY_FILE:-}" ]; then
       [ -r "$SEARCH_MLDSA_KEY_FILE" ] || { echo "SEARCH_MLDSA_KEY_FILE: can't read $SEARCH_MLDSA_KEY_FILE" >&2; exit 1; }
+      swift scripts/mldsa.swift sign "$PQ_TRIAL/feed.json" "$PQ_TRIAL/feed.sig" "$PQ_PUBLIC" < "$SEARCH_MLDSA_KEY_FILE" >/dev/null \
+        || { rm -rf "$PQ_TRIAL"; echo "SEARCH_MLDSA_KEY_FILE doesn't sign for Updater.postQuantumKey — nothing replaced" >&2; exit 1; }
     else
-      security find-generic-password -s "$SEARCH_MLDSA_KEYCHAIN" >/dev/null 2>&1 \
-        || { echo "SEARCH_MLDSA_KEYCHAIN: no keychain item $SEARCH_MLDSA_KEYCHAIN" >&2; exit 1; }
+      security find-generic-password -s "$SEARCH_MLDSA_KEYCHAIN" -w \
+        | swift scripts/mldsa.swift sign "$PQ_TRIAL/feed.json" "$PQ_TRIAL/feed.sig" "$PQ_PUBLIC" >/dev/null \
+        || { rm -rf "$PQ_TRIAL"; echo "SEARCH_MLDSA_KEYCHAIN doesn't sign for Updater.postQuantumKey — nothing replaced" >&2; exit 1; }
     fi
+    rm -rf "$PQ_TRIAL"
   elif [ -n "$PQ_PUBLIC" ] && [ "$STEP" = "ship" ]; then
     echo "Updater.postQuantumKey is set: ship signs the feed with ML-DSA too — set SEARCH_MLDSA_KEY_FILE or SEARCH_MLDSA_KEYCHAIN" >&2
     exit 1

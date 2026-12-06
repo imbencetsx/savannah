@@ -105,6 +105,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
   the same way when turned off from outside; each switch beside a label
   says its own name; a script's @match keeps its query as written; a
   release's feed goes with its own payloads, and publish.sh checks them.
+- A password typed into a sign-in the page then hides and sends by itself
+  is offered as it was typed while it showed, never read from the hidden
+  box; "Always allow" for an agent is remembered only once it has reached
+  its space; a private window's camera yes, held while paused, waits too.
 - Settings in a very narrow tab puts each row's control under its words,
   which broke a letter to a line beside a picker; the sections' menu and
   Find a setting stay inside the tab, whatever the section's width, and

@@ -1001,7 +1001,8 @@ final class AgentControl: ObservableObject {
         // Let in only to a space that is there: one asked for that isn't
         // (or went while you were asked) is answered as Don't Allow is, and
         // a refusal remembers nothing, "Always allow" ticked or not.
-        let allow = allow && Self.reachable(session)
+        // [savannah] and gone to before anything is said or remembered: one it can't reach leaves consent and trust as they were
+        let allow = allow && Self.reachable(session) && arrive(session) // [savannah]
         session.consent.answer(allow: allow, seesTabs: seesTabs)
         Self.log.notice("\(allow ? "allowed" : "not allowed", privacy: .public)\(allow && seesTabs ? ", with your tabs" : "", privacy: .public)")
         // Remembered only as ticked, and only a program that can be: the
@@ -1021,7 +1022,7 @@ final class AgentControl: ObservableObject {
         }
         let hello = session.hello
         session.hello = nil
-        if allow, arrive(session) {
+        if allow { // [savannah] arrived above
             hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "profile": Self.profileName(session),
                     "space": Self.spaceName(session)])
             began(session)
