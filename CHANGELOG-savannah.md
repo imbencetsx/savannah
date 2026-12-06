@@ -29,8 +29,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
   a card; turned off, what was there comes back. While it is on, the tab
   you're on is raised off the column, the pinned tabs are tiles, the rows
   are roomier, the card is rounder with a shadow, and a space with no colour
-  is washed with a soft gradient. With Liquid Glass on, the rows and tiles
-  are glass. `Tests/savannah/look.py` pictures the window in each state.
+  is washed with a soft gradient (a regular window's only: a private one
+  keeps its own look). With Liquid Glass on, the rows and tiles are glass.
+  Two pages side by side are lifted too, turning it off puts back the side
+  and the icons the column had, and the pinned squares follow Bigger pinned
+  squares. `swift test --filter ArcModeTests`; `Tests/savannah/look.py`
+  pictures the window in each state.
 - Spoof Mode › Stay active, off until you turn it on: the page moves the pointer a little now and then on spoofed websites, and while the Mac is idle the app moves it into the page in the window in front, to help Teams and similar sites keep showing you available. `swift test --filter SpoofStayActiveTests`, `python3 Tests/savannah/spoof_presence.py`
 - Settings › Appearance › Window › Glass tuning (Experimental), off unless turned on: the glass's own blur and saturation, its brightness, and a colour of your own over it, Frosted or Liquid Glass. `swift test --filter GlassTuneTests`
 - Settings › Appearance › Tabs › Sidebar sizing (Experimental), off unless turned on: the column's rows, gaps, icons, address bar and top bar in points, and where the traffic lights sit. `swift test --filter SidebarLightsTests`

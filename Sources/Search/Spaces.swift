@@ -466,7 +466,7 @@ extension Browser {
     /// made, as the dot has.
     var wash: SpaceLook? {
         if makingSpace { return nil } // [savannah] begin: Arc mode's gradient where the space has no colour
-        return (showsSpaces ? washSpace.look : nil) ?? ArcMode.wash(prefs)
+        return (showsSpaces ? washSpace.look : nil) ?? ArcMode.wash(in: self)
         // Search: showsSpaces && !makingSpace ? washSpace.look : nil
         // [savannah] end
     }

@@ -421,6 +421,7 @@ final class PaneStage: NSView {
                 shadow.cornerRadius = corner
                 shadow.cornerCurve = .continuous
                 shadow.maskedCorners = corners
+                ArcMode.lift(shadow, on: card) // [savannah] Arc mode's card lifted with a shadow
             }
         }
     }

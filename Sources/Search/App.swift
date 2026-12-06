@@ -734,7 +734,7 @@ struct ContentView: View {
                                                      height: chrome.height - roomed.height),
                                       scale: displayScale))
                 .modifier(CardEdge(on: cards && !browser.prefs.splitView && !browser.homeBehindChrome, insets: cardInsets,
-                                   corner: cardCorner, scale: ArcMode.softCard(browser.prefs) ? 0 : displayScale)) // [savannah] Arc mode's card lifted with a shadow
+                                   corner: cardCorner, scale: displayScale, lifted: ArcMode.softCard(browser.prefs))) // [savannah] Arc mode's card lifted with a shadow
                 // The page's own view cut to the card, on the same frames.
                 .modifier(CardClip(card: cardInsets, corner: cardCorner, scale: displayScale,
                                    on: cards && !browser.homeBehindChrome, squareTop: rowsInCard))
@@ -763,7 +763,7 @@ struct ContentView: View {
             if rowsInCard {
                 // On the card's own edges: not past the band an auto-hidden
                 // column's edge keeps free (`side`), which the rows leave.
-                CardHead(scale: displayScale)
+                CardHead(scale: displayScale, corner: ArcMode.cardRadius(browser.prefs, search: Metrics.cardRadius)) // [savannah] Arc mode
                     .frame(height: chrome.height - Metrics.cardGap)
                     .padding(.leading, sideOnRight ? farGap : chrome.width)
                     .padding(.trailing, sideOnRight ? chrome.width : farGap)

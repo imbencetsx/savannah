@@ -85,10 +85,11 @@ struct Toolbar: View {
 struct CardHead: View {
     /// The screen's scale, for a hairline one pixel wide (CardEdge).
     let scale: CGFloat
+    var corner: CGFloat = Metrics.cardRadius // [savannah] the card's own (Arc mode's rounder one)
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: Metrics.cardRadius,
-                                           topTrailingRadius: Metrics.cardRadius, style: .continuous)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: corner, // [savannah]
+                                           topTrailingRadius: corner, style: .continuous) // [savannah]
         let line = 1 / max(scale, 1)
         shape
             .fill(Palette.ground)

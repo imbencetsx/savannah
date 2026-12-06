@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import XCTest
 @testable import Search
@@ -8,7 +9,7 @@ import XCTest
 /// roomier sizes and a softer card, and none of it with Arc mode off.
 @MainActor
 final class ArcModeTests: XCTestCase {
-    private let keys = ["sidebar", "sidebar.icons", "sidebar.position", "layout.cards", "sidebar.roomy",
+    private let keys = ["sidebar", "sidebar.icons", "sidebar.position", "layout.cards", "sidebar.roomy", "sidebar.roomy.squares",
                         ArcMode.key, ArcMode.beforeKey, SidebarMeasure.onKey, SidebarMeasure.settingsKey]
     private var saved: [(String, Any?)] = []
 
@@ -148,5 +149,146 @@ final class ArcModeTests: XCTestCase {
         XCTAssertFalse(SettingsIndex.apply(ArcMode.key, "yes", to: prefs), "only a switch's value")
         XCTAssertTrue(SettingsIndex.apply(ArcMode.key, false, to: prefs))
         XCTAssertFalse(prefs.arcMode)
+    }
+
+    // MARK: - after the second review
+
+    /// The side and the icons under a layout come back too, after a
+    /// relaunch: the right-hand column of icons, not the left one.
+    func testTheSideAndIconsComeBackAfterARelaunch() {
+        let prefs = Preferences()
+        prefs.tabsLayout = .right
+        prefs.tabsLayout = .icons
+        XCTAssertEqual(prefs.sidePosition, .right)
+        prefs.setArcMode(true)
+        XCTAssertEqual(prefs.tabsLayout, .left)
+
+        let relaunched = Preferences()
+        XCTAssertTrue(relaunched.arcMode)
+        relaunched.setArcMode(false)
+        XCTAssertEqual(relaunched.tabsLayout, .icons)
+        XCTAssertEqual(relaunched.sidePosition, .right, "the icons on the right, where they were")
+        XCTAssertTrue(Preferences().sideIcons)
+        XCTAssertEqual(Preferences().sidePosition, .right)
+    }
+
+    /// The tabs across the top keep the side and icons chosen under them.
+    func testTheTopLayoutKeepsTheSideUnderIt() {
+        let prefs = Preferences()
+        prefs.tabsLayout = .right
+        prefs.tabsLayout = .top
+        prefs.setArcMode(true)
+        prefs.setArcMode(false)
+        XCTAssertEqual(prefs.tabsLayout, .top)
+        prefs.tabsLayout = .icons
+        XCTAssertEqual(prefs.sidePosition, .right, "the column comes back on the right")
+    }
+
+    /// What an earlier build kept (the layout alone) still goes back.
+    func testAnEarlierBuildsLayoutStillGoesBack() {
+        let prefs = Preferences()
+        prefs.setArcMode(true)
+        Store.settings.set(["layout": TabsLayout.top.rawValue], forKey: ArcMode.beforeKey)
+        prefs.setArcMode(false)
+        XCTAssertEqual(prefs.tabsLayout, .top)
+    }
+
+    /// Bigger pinned squares off: Arc mode's shorter tiles even with roomy
+    /// rows, as Search's are.
+    func testThePinnedSquaresFollowBiggerPinnedSquares() {
+        let prefs = Preferences()
+        prefs.setArcMode(true)
+        prefs.roomyTabs = true
+        prefs.roomySquares = false
+        XCTAssertEqual(prefs.sideRow, 38, "the rows still roomy")
+        XCTAssertEqual(prefs.pinSquare, 44, "the squares the smaller ones")
+        prefs.roomySquares = true
+        XCTAssertEqual(prefs.pinSquare, 50)
+        XCTAssertEqual(ArcMode.size(.pinHeight, roomy: true, squares: false), 44)
+        XCTAssertEqual(ArcMode.size(.pinHeight, roomy: false, squares: true), 44)
+    }
+
+    /// The window's own wash and its strength, as a real window has them:
+    /// Rich in a regular window, nothing in a private one.
+    func testARegularWindowIsWashedAndAPrivateOneIsNot() {
+        _ = NSApplication.shared
+        let prefs = Shared.prefs
+        let spaces = prefs.usesSpaces, arc = prefs.arcMode
+        let regular = Browser(record: WindowRecord())
+        let secret = Browser(record: WindowRecord(), privateWindow: true)
+        defer {
+            prefs.setArcMode(arc)
+            prefs.usesSpaces = spaces
+            for browser in [regular, secret] { browser.closeAll() }
+        }
+        prefs.usesSpaces = false
+        prefs.setArcMode(false)
+        XCTAssertNil(regular.wash, "Search's: no wash")
+        XCTAssertEqual(regular.washStrength, .subtle)
+
+        prefs.setArcMode(true)
+        XCTAssertEqual(regular.wash, .gradient(ArcMode.gradient))
+        XCTAssertEqual(regular.washStrength, .rich, "in colour, as Arc's window is")
+        XCTAssertFalse(secret.regularWindow)
+        XCTAssertNil(secret.wash, "a private window keeps its own look")
+        XCTAssertEqual(secret.washStrength, .subtle)
+    }
+
+    /// The focused pane's row on a tile is lighter than the tile, and the
+    /// titles not in front dark enough to read on the coloured ground.
+    func testTheRowOnATileIsLighterAndTheTitlesReadable() throws {
+        let greys = ArcMode.arcGreys
+        let light = try XCTUnwrap(NSAppearance(named: .aqua))
+        func grey(_ colour: Color) -> (white: CGFloat, alpha: CGFloat) {
+            var white: CGFloat = 0, alpha: CGFloat = 0
+            light.performAsCurrentDrawingAppearance {
+                NSColor(colour).usingColorSpace(.deviceGray)?.getWhite(&white, alpha: &alpha)
+            }
+            return (white, alpha)
+        }
+        let tile = grey(greys.tile), onTile = grey(greys.washOnTile), hover = grey(greys.hoverOnTile)
+        XCTAssertEqual(onTile.white, 1, accuracy: 0.01, "white, never darker than the tile")
+        XCTAssertGreaterThan(onTile.alpha, tile.alpha)
+        XCTAssertEqual(hover.white, 1, accuracy: 0.01)
+        XCTAssertLessThan(hover.alpha, onTile.alpha)
+
+        // Black ink over the Rich wash at its lightest, the gradient's
+        // first colour toned into the light window's ground.
+        let muted = grey(greys.muted)
+        XCTAssertEqual(muted.white, 0, accuracy: 0.01)
+        let ground: CGFloat = 0.9 // sRGB, lighter than the wash ever is
+        let text = ground * (1 - muted.alpha)
+        func luminance(_ value: CGFloat) -> CGFloat {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let contrast = (luminance(ground) + 0.05) / (luminance(text) + 0.05)
+        XCTAssertGreaterThanOrEqual(contrast, 4.5, "inactive titles at 4.5:1")
+    }
+
+    /// The stage's cards (two pages side by side) lifted as the window's
+    /// card is, only in Arc mode and only where there is a card.
+    func testTheStagesCardsAreLiftedInArcMode() {
+        let prefs = Shared.prefs
+        let arc = prefs.arcMode
+        defer { prefs.setArcMode(arc) }
+        let ground = CALayer()
+        prefs.setArcMode(true)
+        ArcMode.lift(ground, on: true)
+        XCTAssertEqual(ground.shadowOpacity, Swift.Float(CardEdge.shadow), accuracy: 0.001)
+        XCTAssertGreaterThan(ground.shadowRadius, 0)
+        ArcMode.lift(ground, on: false)
+        XCTAssertEqual(ground.shadowOpacity, 0, "no card, no shadow")
+        prefs.setArcMode(false)
+        ArcMode.lift(ground, on: true)
+        XCTAssertEqual(ground.shadowOpacity, 0, "Search's crisp card")
+    }
+
+    func testTheSwitchSaysItIsTheLookOnly() throws {
+        let row = try XCTUnwrap(SettingsIndex.item(ArcMode.key))
+        let more = try XCTUnwrap(row.more)
+        XCTAssertFalse(more.contains("Set Up Like Arc"), "the preset ranks first for its own name")
+        XCTAssertTrue(more.contains("look only"))
+        XCTAssertTrue(more.contains("pinned squares"))
+        XCTAssertEqual(SettingsIndex.find("set up like arc").first?.id, "arc.setup")
     }
 }

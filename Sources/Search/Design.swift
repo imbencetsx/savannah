@@ -120,7 +120,7 @@ struct Greys {
         if scheme == .dark && browser.glassy && browser.prefs.glassStyle.usesLiquidGlass {
             return liquidDark
         }
-        if let arc = ArcMode.greys(browser.prefs, onFrame: onFrame) { return arc } // [savannah] Arc mode's raised rows
+        if let arc = ArcMode.greys(for: browser, onFrame: onFrame) { return arc } // [savannah] Arc mode's raised rows
         return onFrame ? .frame : .white
     }
 
@@ -858,6 +858,7 @@ struct CardEdge: ViewModifier {
     /// the white of the page meets the window's grey on a sharp line. Zero
     /// keeps the soft card other cards are (the side panel, downloads).
     var scale: CGFloat = 0
+    var lifted = false // [savannah] Arc mode: a shadow under the crisp card too
 
     // One shape of view, on or off: a page whose view were rebuilt as the
     // card comes and goes (the tabs across the top, a video taking the
@@ -872,6 +873,7 @@ struct CardEdge: ViewModifier {
             .background {
                 if crisp {
                     shape.fill(on ? Palette.ground : .clear)
+                        .shadow(color: .black.opacity(on && lifted ? CardEdge.shadow : 0), radius: 6, y: 1) // [savannah]
                 } else {
                     shape
                         .fill(on ? Palette.ground : .clear)

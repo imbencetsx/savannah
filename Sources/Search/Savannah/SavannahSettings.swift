@@ -35,7 +35,7 @@ enum SavannahSettings {
     private static let beside: [(SettingsItem, after: String)] = [
         (SettingsItem(id: "look.arc", group: "window", icon: "sparkles",
                       title: "Arc mode", detail: "Tabs in a column, the page on a soft card, the window in colour",
-                      more: "Drawn the way Arc, Zen and Dia draw their windows: the tab you're on raised off the column, the pinned tabs as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. For Arc's habits as well, use Set Up Like Arc.",
+                      more: "How the window looks, drawn the way Arc, Zen and Dia draw theirs: the tab you're on raised off the column, the pinned squares as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. It changes the look only: for how Arc behaves, see Coming from Arc? in Spaces & Pins.",
                       keys: [ArcMode.key],
                       words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"]),
          after: "tabs.layout"),

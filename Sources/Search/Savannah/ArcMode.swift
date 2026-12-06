@@ -23,8 +23,9 @@ import SwiftUI
 // paint over either.
 //
 // Hooks in Search's files, each marked: Greys.chrome (Design.swift),
-// Browser.wash (Spaces.swift), the page's card (App.swift), the stored
-// switch (Prefs.swift).
+// Browser.wash (Spaces.swift), the page's card (App.swift and CardEdge in
+// Design.swift), the stage's cards (PaneStage.swift), the stored switch
+// (Prefs.swift).
 enum ArcMode {
     static let key = "look.arc"
     /// What turning it on changed, to put back when it is turned off.
@@ -43,11 +44,17 @@ enum ArcMode {
         prefs.arcMode ? .gradient(gradient) : nil
     }
 
+    /// The wash for one window: only a regular one. A private window keeps
+    /// its own look, and a website's popup its plain one.
+    @MainActor static func wash(in browser: Browser) -> SpaceLook? {
+        browser.regularWindow ? wash(browser.prefs) : nil
+    }
+
     /// How strongly Arc mode's own gradient is laid on: Rich, so the window
     /// is in colour as Arc's is. A space's own colour keeps its own
     /// strength; nil for Search's answer.
     @MainActor static func strength(_ browser: Browser) -> SpaceStrength? {
-        guard browser.prefs.arcMode, let wash = browser.wash, wash == .gradient(gradient),
+        guard browser.prefs.arcMode, browser.regularWindow, let wash = browser.wash, wash == .gradient(gradient),
               !browser.showsSpaces || browser.washSpace.look == nil else { return nil }
         return .rich
     }
@@ -64,12 +71,33 @@ enum ArcMode {
         return arcGreys
     }
 
+    /// The column's greys in one window: Arc mode's only on the window's
+    /// own ground, not over a Home background showing through the column,
+    /// which has Search's.
+    @MainActor static func greys(for browser: Browser, onFrame: Bool) -> Greys? {
+        guard !(browser.homeBehindChrome && !browser.folded) else { return nil }
+        return greys(browser.prefs, onFrame: onFrame)
+    }
+
     static let arcGreys = Greys(
         wash: tone(light: 0.84, dark: 0.135), hover: tone(light: 0.42, dark: 0.065),
         tile: tone(light: 0.5, dark: 0.075), pinLive: tone(light: 0.96, dark: 0.17),
         markLive: tone(light: 0.84, dark: 0.135),
-        washOnTile: Greys.frame.washOnTile, hoverOnTile: Greys.frame.hoverOnTile,
-        muted: Greys.frame.muted, faint: Greys.frame.faint, controlInk: Palette.muted)
+        // The focused pane's row in Split View, on a tile: lighter again,
+        // never darker than the tile under it.
+        washOnTile: tone(light: 0.68, dark: 0.1), hoverOnTile: tone(light: 0.3, dark: 0.04),
+        // Titles not in front, dark enough to read on the coloured ground
+        // (4.5:1 on Rich's wash in a light window).
+        muted: ink(light: 0.56, dark: 0.5459), faint: ink(light: 0.2, dark: 0.2649), controlInk: Palette.muted)
+
+    /// Black at one strength in a light window, white at another in a
+    /// dark one: the column's text.
+    private static func ink(light: CGFloat, dark: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(white: 1, alpha: dark) : NSColor(white: 0, alpha: light)
+        })
+    }
 
     /// White at one strength in a light window and another in a dark one.
     private static func tone(light: CGFloat, dark: CGFloat) -> Color {
@@ -81,13 +109,15 @@ enum ArcMode {
     // MARK: - sizes
 
     /// Arc mode's size for one of the column's measures, roomier than
-    /// Search's; nil for Search's own.
-    static func size(_ measure: SidebarMeasure, roomy: Bool) -> CGFloat? {
+    /// Search's; nil for Search's own. The pinned squares are the taller
+    /// ones only with Bigger pinned squares on too, as Search's are
+    /// (SideBar.square).
+    static func size(_ measure: SidebarMeasure, roomy: Bool, squares: Bool = true) -> CGFloat? {
         switch measure {
         case .tabHeight, .addressHeight: return roomy ? 38 : 34
         case .tabText: return roomy ? 14 : 13
         case .tabIcon, .pinnedTabIcon: return roomy ? 17 : 16
-        case .pinHeight: return roomy ? 50 : 44
+        case .pinHeight: return roomy && squares ? 50 : 44
         case .tabSpacing: return 3
         default: return nil
         }
@@ -106,6 +136,17 @@ enum ArcMode {
     /// Whether the window's card is the soft one, with a shadow, rather
     /// than Search's crisp edge on whole pixels.
     @MainActor static func softCard(_ prefs: Preferences) -> Bool { prefs.arcMode }
+
+    /// The shadow under one of the stage's cards (PaneStage), as CardEdge
+    /// lifts the window's: Arc mode's, or none, Search's.
+    @MainActor static func lift(_ ground: CALayer, on card: Bool) {
+        let lifted = card && softCard(Shared.prefs)
+        ground.shadowColor = NSColor.black.cgColor
+        ground.shadowOpacity = lifted ? Swift.Float(CardEdge.shadow) : 0
+        ground.shadowRadius = 6
+        // The stage is flipped: down is up its y.
+        ground.shadowOffset = CGSize(width: 0, height: 1)
+    }
 }
 
 // MARK: - on and off
@@ -119,7 +160,11 @@ extension Preferences {
         if on {
             var before: [String: Any] = [:]
             if tabsLayout != .left {
-                before["layout"] = tabsLayout.rawValue
+                // The three keys the layout is made of, as Set Up Like Arc
+                // keeps them: a top layout keeps a side and icons under it.
+                before["sidebar"] = sidebar
+                before["sideIcons"] = sideIcons
+                before["sidePosition"] = sidePosition.rawValue
                 tabsLayout = .left
             }
             if !cards {
@@ -132,8 +177,15 @@ extension Preferences {
             arcMode = false
             let before = Store.settings.dictionary(forKey: ArcMode.beforeKey) ?? [:]
             // Only what is still as Arc mode left it goes back.
-            if let raw = before["layout"] as? String, let layout = TabsLayout(rawValue: raw), tabsLayout == .left {
-                tabsLayout = layout
+            if tabsLayout == .left {
+                if let shown = before["sidebar"] as? Bool, let icons = before["sideIcons"] as? Bool,
+                   let raw = before["sidePosition"] as? String, let position = SidebarPosition(rawValue: raw) {
+                    sidePosition = position
+                    sideIcons = icons
+                    sidebar = shown
+                } else if let raw = before["layout"] as? String, let layout = TabsLayout(rawValue: raw) {
+                    tabsLayout = layout // kept by an earlier build
+                }
             }
             if before["cards"] as? Bool == false, cards { cards = false }
             Store.settings.removeObject(forKey: ArcMode.beforeKey)

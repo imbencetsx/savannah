@@ -20,13 +20,15 @@ bundle identifier, and so the browser data, of a local Search build.
 **Settings › Appearance › Window › Arc mode** draws the window the way Arc,
 Zen and Dia draw theirs. Turning it on puts the tabs in a column on the left
 and the page on a card; turning it off puts back what you had. While it is
-on, the tab you're on is a light row raised off the column, the pinned tabs
-are taller tiles (Arc's Favorites, Zen's Essentials), the rows are roomier,
-the page's card is rounder and lifted with a shadow, and a space with no
-colour of its own is washed with a soft gradient. With **Liquid Glass** on
-(Tabs › Liquid Glass, Glass on pinned squares) the rows and tiles are glass.
-Sizes chosen in Sidebar sizing still win. For Arc's habits (spaces, peek,
-tabs that close after 12 hours) as well, use **Set Up Like Arc**.
+on, the tab you're on is a light row raised off the column, the pinned
+squares are tiles (Arc's Favorites, Zen's Essentials), the rows are roomier,
+the page's card is rounder and lifted with a shadow (two pages side by side
+too), and a space with no colour of its own is washed with a soft gradient.
+A private window keeps its own look. With **Liquid Glass** on (Tabs › Liquid
+Glass, Glass on pinned squares) the rows and tiles are glass. Sizes chosen
+in Sidebar sizing, and Bigger pinned squares, still win. Arc mode is the
+look only: for Arc's habits (spaces, peek, tabs that close after 12 hours),
+see **Spaces & Pins › Coming from Arc?**.
 
 ### Spoof Mode
 
