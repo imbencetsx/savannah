@@ -110,6 +110,12 @@ enum FloatingAddress {
 
     @MainActor private static var opened: [ObjectIdentifier: Opened] = [:]
 
+    /// The field put away (Browser.editing): what this edit decided goes
+    /// with it, at once, so an edit opened straight after decides afresh.
+    @MainActor static func ended(_ browser: Browser) {
+        opened[ObjectIdentifier(browser)] = nil
+    }
+
     @MainActor private static func opening(_ browser: Browser) -> Opened {
         let id = ObjectIdentifier(browser)
         guard browser.editing else {

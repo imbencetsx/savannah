@@ -87,8 +87,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
   and selects what was typed.
 - ⌘T with a peek in front opens the floating field over the peek, not a
   blank tab under it. Return opens the new tab and puts the peek away, as
-  choosing another tab does (unless Peek stays with its tab), and closing
-  the peek while typing leaves the field and its words where they are.
+  choosing another tab does (unless Peek stays with its tab), Shift-Return
+  too, and closing the peek while typing leaves the field and its words
+  where they are. ⌘L after ⌘T there edits the peek, and the field keeps
+  clear of the peek's buttons beside it.
 - The window no longer redraws its content twice per step of a sidebar
   drag while the field is closed.
 - A site chip in a narrow field no longer leaves the words no room: its

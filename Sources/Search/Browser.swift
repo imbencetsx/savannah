@@ -473,6 +473,7 @@ final class Browser: NSObject, ObservableObject {
             // page, and with the line turned off, nowhere at all (#1374).
             if !editing, inlineEdit { inlineEdit = false }
             if !editing { editingPeek = false }
+            if !editing { FloatingAddress.ended(self) } // [savannah] the next edit decides its own place
         }
     }
     /// The field was raised by ⌘L over a peek: it shows the peek's address,
@@ -10138,7 +10139,7 @@ final class Browser: NSObject, ObservableObject {
         let peek = words == nil && peekInFront ? peekTab?.shownURL : nil
         typed = words ?? peek?.absoluteString ?? shownAddress
         editing = true
-        editingPeek = peek != nil
+        editingPeek = peek != nil || (peekInFront && peekTab != nil) // [savannah] the peek in front, whatever the field carried
         focusRequest += 1
     }
 
@@ -10199,6 +10200,7 @@ final class Browser: NSObject, ObservableObject {
         if launching || active == nil { // [savannah] empty window
             // The floating field and an empty window open a tab on Return.
             open(url, foreground: true, from: active, loose: true)
+            FloatingAddress.leavePeek(self) // [savannah] another tab, as select puts a peek away
         } else if editingPeek, peekInFront, let peek = peekTab { // [savannah] the peek, as Return goes
             peek.go(to: url) // [savannah]
         } else {

@@ -26,6 +26,10 @@ struct OasisOmnibox: View {
     nonisolated private static let fieldHeight: CGFloat = 76
     nonisolated static let maximumWidth: CGFloat = 640
 
+    /// Over a peek, room kept either side for its buttons beside the panel
+    /// (close, open as a tab, keep beside), which the field would cover.
+    nonisolated static let peekRoom: CGFloat = 120
+
     nonisolated static func fieldWidth(in width: CGFloat) -> CGFloat {
         min(maximumWidth, max(0, width - 64))
     }
@@ -111,7 +115,7 @@ struct OasisOmnibox: View {
                     if let anchor {
                         anchored(at: anchor, in: geometry)
                     } else {
-                        content(width: Self.fieldWidth(in: geometry.size.width), height: geometry.size.height)
+                        content(width: Self.fieldWidth(in: geometry.size.width - (browser.peekInFront ? Self.peekRoom : 0)), height: geometry.size.height)
                     }
                 }
                 // The address bar can sit in the title bar's band.
