@@ -64,6 +64,9 @@ struct SettingsPanel: View {
     /// What's New › Worth a look, read once as the section opens: a row
     /// switched on there stays rather than vanishing under the hand.
     @State private var worth: [String]?
+    /// The tab's width: too narrow, no rail beside the section. [savannah]
+    @State private var tabWidth: CGFloat = 0 // [savannah]
+    private var railless: Bool { !SettingsFit.railFits(tabWidth) } // [savannah]
 
     enum Page: String, CaseIterable, Identifiable {
         case general, appearance, themes, tabs, browsing, spaces, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] spoof
@@ -172,13 +175,17 @@ struct SettingsPanel: View {
     /// the rest.
     private var tabbed: some View {
         HStack(spacing: 0) {
+            if !railless { // [savannah]
             pages
             Rectangle().fill(Palette.hairline).frame(width: 1)
+            } // [savannah]
             content
                 .padding(.top, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .safeAreaInset(edge: .top, spacing: 0) { if railless { sectionMenu } } // [savannah]
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabWidth = $0 } // [savannah]
         .onAppear { follow(asked) }
         .onChange(of: asked) { _, asked in follow(asked) }
         .onChange(of: page) { _, page in
@@ -267,6 +274,39 @@ struct SettingsPanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.wash.opacity(0.45), in: Rectangle())
     }
+
+    // [savannah] begin: a tab too narrow for the rail beside the section (a
+    // wide sidebar in a small window) has the sections in a menu above it,
+    // with Find a setting beside it, rather than the rail taking it all.
+    private var sectionMenu: some View {
+        // Side by side, or in a very narrow tab one over the other: one
+        // layout either way, so Find a setting keeps what's typed and the keys.
+        let layout = SettingsFit.menuBesideFind(tabWidth)
+            ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        return layout {
+            Menu {
+                ForEach(Array(Page.blocks.enumerated()), id: \.offset) { index, block in
+                    if index > 0 { Divider() }
+                    ForEach(block) { item in
+                        Button { query = ""; page = item } label: { Label(item.title, systemImage: item.icon) }
+                    }
+                }
+            } label: {
+                Label(page.title, systemImage: page.icon)
+                    .font(.system(size: 13, weight: .medium))
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel("Settings section")
+            .accessibilityValue(page.title)
+            FindField(text: $query, focus: $finding)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Palette.wash.opacity(0.45))
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
+    }
+    // [savannah] end
 
     /// Where each section's row is, for the white to go to.
     private struct RowSpots: PreferenceKey {
@@ -1828,6 +1868,7 @@ struct SettingRow<Control: View>: View {
         .padding(.trailing, 14)
         .padding(.vertical, 10)
         .background(lit ? Palette.hover : .clear)
+        .environment(\.switchLabel, title) // [savannah] its switch says the row's name
     }
 }
 
@@ -2093,6 +2134,7 @@ struct Ticks: View {
 
 struct Switch: View {
     @Binding var on: Bool
+    @Environment(\.switchLabel) private var label // [savannah]
 
     var body: some View {
         Capsule()
@@ -2111,6 +2153,7 @@ struct Switch: View {
             // as a Toggle is: its role, On or Off, and Space to flip it
             .accessibilityElement()
             .accessibilityAddTraits(.isToggle)
+            .switchNamed(label)
             .accessibilityValue(on ? "On" : "Off")
             .accessibilityAction { withAnimation(Motion.settle) { on.toggle() } }
             .focusable()

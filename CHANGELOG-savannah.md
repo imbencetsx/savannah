@@ -68,6 +68,19 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Settings in a tab too narrow for its section list beside it (a wide
+  sidebar in a small window) has the sections in a menu above the page,
+  beside Find a setting, rather than the list taking the whole tab.
+- Every switch in Settings says its setting's name to VoiceOver.
+- A Spoof Mode website's Subdomains switch keeps the keys when it's
+  flipped with Space: the row lays out by the name's widest, so switching
+  never moves it, and it's the same switch whichever way the row is laid.
+- Widening the sidebar in Arc mode never shrinks the pinned squares: they
+  stop at 2.4 times their height and the room left goes at the row's end.
+- A split on one line in a narrow sidebar shows each page's icon alone,
+  its cross in the icon's place under the pointer, never running under
+  the page.
+
 - Settings' switches are switches to VoiceOver (a toggle, On or Off) and
   to the keyboard (Space flips one), and the site panel's symbol tiles say
   what they do.

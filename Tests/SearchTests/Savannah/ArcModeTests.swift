@@ -385,13 +385,19 @@ final class ArcModeTests: XCTestCase {
     func testWidePinnedSquaresStaySquares() throws {
         let prefs = Preferences()
         prefs.setArcMode(true)
-        let (room, gap, square): (CGFloat, CGFloat, CGFloat) = (400, 6, 44)
-        let slots = try XCTUnwrap(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4, room: room, gap: gap, square: square))
-        let width = (room - CGFloat(slots[0] - 1) * gap) / CGFloat(slots[0])
-        XCTAssertLessThanOrEqual(width, square * ArcMode.widest)
-        XCTAssertEqual(slots[0], slots[1], "one size from row to row")
-        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4, room: 200, gap: gap, square: square), [3, 3],
-                       "a narrow column as before")
+        let (gap, square): (CGFloat, CGFloat) = (6, 44)
+        func width(_ room: CGFloat) -> CGFloat {
+            let fits = Int((room + gap) / (square + gap))
+            let slots = ArcMode.pinSlots(prefs, rows: [3], fits: fits) ?? [3]
+            return ArcMode.pinWidth(prefs, (room - CGFloat(slots[0] - 1) * gap) / CGFloat(slots[0]), square: square)
+        }
+        XCTAssertLessThanOrEqual(width(400), square * ArcMode.widest)
+        // Round 10: a point wider never takes a place away and shrinks them.
+        for room in stride(from: CGFloat(120), through: 440, by: 1) {
+            XCTAssertGreaterThanOrEqual(width(room + 1), width(room), "at \(room)")
+        }
+        prefs.setArcMode(false)
+        XCTAssertEqual(ArcMode.pinWidth(prefs, 160, square: square), 160, "Search's, with Arc mode off")
     }
 
     /// The address's buttons in Arc mode read at 3:1 on a light Vivid wash

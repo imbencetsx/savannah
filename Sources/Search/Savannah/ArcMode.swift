@@ -115,16 +115,17 @@ enum ArcMode {
     /// row's spare places left empty at its end, so a square keeps its size
     /// from row to row as Favorites and Essentials do; nil for Search's,
     /// each row filling the column.
-    /// A wide column keeps squares, not bars: no wider than `widest` times
-    /// their height, the room left over at the rows' end.
-    @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int,
-                                    room: CGFloat = 0, gap: CGFloat = 0, square: CGFloat = 0) -> [Int]? {
+    @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int) -> [Int]? {
         guard prefs.arcMode, let most = rows.max() else { return nil }
-        var places = rows.count == 1 ? max(most, min(3, fits)) : most
-        if square > 0, room > 0 {
-            places = max(places, Int(((room + gap) / (square * widest + gap)).rounded(.up)))
-        }
-        return rows.map { _ in places }
+        return rows.map { _ in rows.count == 1 ? max(most, min(3, fits)) : most }
+    }
+
+    /// A pinned square's width in a wide column: no wider than `widest`
+    /// times its height in Arc mode, the room left over at the row's end,
+    /// so widening the column never takes a place away and shrinks the
+    /// rest. Search's width otherwise.
+    @MainActor static func pinWidth(_ prefs: Preferences, _ width: CGFloat, square: CGFloat) -> CGFloat {
+        prefs.arcMode ? min(width, square * widest) : width
     }
 
     /// The widest a pinned square is, against its height.

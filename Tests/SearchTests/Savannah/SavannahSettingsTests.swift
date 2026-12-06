@@ -45,3 +45,24 @@ final class SavannahSettingsTests: XCTestCase {
         XCTAssertLessThanOrEqual(try XCTUnwrap(SettingsIndex.item("launcher.little")).detail.count, 90)
     }
 }
+
+/// Round 10: Settings in a narrow tab, and the split line's room.
+final class SettingsFitTests: XCTestCase {
+    func testANarrowTabHasTheSectionsInAMenu() {
+        XCTAssertTrue(SettingsFit.railFits(720))
+        XCTAssertTrue(SettingsFit.railFits(SettingsFit.leastTabbed))
+        XCTAssertFalse(SettingsFit.railFits(190), "a 440 sidebar in a 640 window")
+        XCTAssertTrue(SettingsFit.railFits(0), "unmeasured yet: as before")
+        XCTAssertFalse(SettingsFit.menuBesideFind(190), "the field under the menu")
+        XCTAssertTrue(SettingsFit.menuBesideFind(500))
+    }
+
+    func testANarrowSplitLineShowsTheMarkAlone() {
+        // A 120-point column's line, two pages: no room for a title.
+        XCTAssertLessThan(SplitLine.titleRoom(104, count: 2, mark: 16), Metrics.tabTitleRoom)
+        // A 300-point one has it.
+        XCTAssertGreaterThanOrEqual(SplitLine.titleRoom(284, count: 2, mark: 16), Metrics.tabTitleRoom)
+        // A bigger mark takes from the title.
+        XCTAssertLessThan(SplitLine.titleRoom(200, count: 2, mark: 22), SplitLine.titleRoom(200, count: 2, mark: 16))
+    }
+}

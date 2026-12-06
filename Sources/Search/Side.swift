@@ -1335,8 +1335,8 @@ struct SideBar: View {
         let fits = Int((room + gap) / (square + gap))
         let rows = SideBar.pinRows(count, most: min(4, max(1, fits)))
         // A row of fewer than three keeps three places.
-        let slots = ArcMode.pinSlots(prefs, rows: rows, fits: fits, room: room, gap: gap, square: square) ?? rows.map { rows.count == 1 ? max($0, min(3, fits)) : $0 } // [savannah] Arc mode's even grid
-        let widths = slots.map { max(20, (room - CGFloat($0 - 1) * gap) / CGFloat($0)) }
+        let slots = ArcMode.pinSlots(prefs, rows: rows, fits: fits) ?? rows.map { rows.count == 1 ? max($0, min(3, fits)) : $0 } // [savannah] Arc mode's even grid
+        let widths = slots.map { ArcMode.pinWidth(prefs, max(20, (room - CGFloat($0 - 1) * gap) / CGFloat($0)), square: square) } // [savannah] squares, not bars
         let height = min(square, widths.min() ?? square)
         var cells: [CGRect] = []
         for (row, n) in rows.enumerated() {

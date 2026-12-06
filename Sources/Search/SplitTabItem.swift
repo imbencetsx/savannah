@@ -40,6 +40,8 @@ struct SplitTabItem: View {
     @State var hovered: Tab.ID? = nil
     /// Carried and about to come apart: the half that stays dims.
     @ObservedObject private var separation = PairSeparation.shared
+    /// The line's width, for what each page's title gets of it. [savannah]
+    @State private var lineWidth: CGFloat = 0 // [savannah]
 
     private var stacked: Bool { width == nil }
     /// In the column, its pages side by side on one line rather than a line
@@ -68,6 +70,7 @@ struct SplitTabItem: View {
                     }
                 }
                 .frame(height: height)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { lineWidth = $0 } // [savannah]
             } else if stacked {
                 VStack(spacing: 0) {
                     ForEach(pages.indices, id: \.self) { index in
@@ -146,7 +149,9 @@ struct SplitTabItem: View {
             joinedBefore: index > 0 && lit(pages[index - 1]),
             joinedAfter: index < pages.count - 1 && lit(pages[index + 1]),
             height: height,
-            titleRoom: width.map { ($0 - (count - 1)) / count - SplitTabHalf.fixed },
+            titleRoom: width.map { ($0 - (count - 1)) / count - SplitTabHalf.fixed }
+                // [savannah] one line in a narrow column: the mark alone, as across the top
+                ?? (oneLine && lineWidth > 0 ? SplitLine.titleRoom(lineWidth, count: pages.count, mark: prefs.sideMark(pinned: false)) : nil), // [savannah]
             interactive: interactive,
             pill: pill,
             hovered: $hovered
@@ -196,6 +201,9 @@ private struct SplitTabHalf: View {
     /// Too narrow for three letters or so of a title (Metrics.tabTitleRoom):
     /// the mark alone, as a narrow tab has, never the mark and a lone "…".
     private var narrow: Bool { titleRoom.map { $0 < Metrics.tabTitleRoom } ?? false }
+    /// A narrow page on a line of the column: the pointer on it, its cross
+    /// takes the mark's place, there being no room for both. [savannah]
+    private var crossForMark: Bool { stacked && narrow && hovering && interactive && browser.editingTab == nil } // [savannah]
     let interactive: Bool
     let pill: Namespace.ID
     @Binding var hovered: Tab.ID?
@@ -349,7 +357,7 @@ private struct SplitTabHalf: View {
                 // one under the other. Across the top the half under the
                 // pointer has its own, taking its place from the title, as a
                 // tab's does (#2108).
-                if interactive && stacked { closeButton }
+                if interactive && stacked && (!narrow || crossForMark) { closeButton } // [savannah] narrow: the cross in the mark's place
                 else if interactive && hovering && browser.editingTab == nil {
                     closeButton
                         .help(first ? "Close the left page" : last ? "Close the right page" : "Close this page")
@@ -366,7 +374,7 @@ private struct SplitTabHalf: View {
                 .frame(height: 16)
         } else {
             HStack(spacing: stacked ? 8 : 5) {
-                if prefs.glyph == .icons || !tab.isBlank || narrow {
+                if (prefs.glyph == .icons || !tab.isBlank || narrow) && !crossForMark { // [savannah]
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, // [savannah]
                          size: stacked ? prefs.sideMark(pinned: false) : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded) // [savannah] Sidebar sizing's
                         .frame(width: stacked ? prefs.sideMark(pinned: false) : 13, height: stacked ? prefs.sideMark(pinned: false) : 13) // [savannah]
