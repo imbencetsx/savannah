@@ -60,8 +60,12 @@ try:
         lag = max(abs(f["lights"] - (f["column"] - rest)) for f in tr if not f["lightsHidden"])
         t.ok(f"{name}: the buttons ride the column's frames", lag <= 9, lag)
         folded = tr[-1] if name == "away" else tr[0]
-        t.ok(f"{name}: folded, the page is the whole window, square",
-             folded["card"] == [0, 0, W, H] and folded["radius"] == 0, folded)
+        # [savannah] begin: folded, still a card (FoldedCard): its gap all
+        # round and its corners, where Search went edge to edge and square
+        t.ok(f"{name}: folded, the page is still a card, gap and corners",
+             folded["card"][0] == 8 and W - folded["card"][0] - folded["card"][2] == 8
+             and folded["radius"] == 10, folded)
+        # [savannah] end
         out = tr[0] if name == "away" else tr[-1]
         t.ok(f"{name}: out, the card has its gap and corners",
              W - out["card"][0] - out["card"][2] == 8 and out["radius"] == 10, out)
@@ -94,7 +98,8 @@ try:
             im = Image.open(f["file"]).convert("RGB")
             H = im.size[1] / s
             px = lambda x, y: im.getpixel((int(x * s), int(y * s)))
-            page = px(1200 - 20, H / 2)
+            # [savannah] what shows round the column's corner: the window's ground round the folded card (FoldedCard)
+            page = px(1200 - 2, H - 2) # [savannah]
             edge = px(12, H - 40)       # the column's own left edge, above the corner's curve
             ground = px(48, H - 68)
             gap = px(4, H - 40)         # the gap between the window's edge and the card

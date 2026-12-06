@@ -9,6 +9,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- With the sidebar closed (⌘S), the page stays a card: its gap all round
+  and its rounded corners, as in Zen and Arc, rather than edge to edge
+  with square corners.
 - In Arc mode, with the address bar in sight, the tab you're on shows its
   title, not the address again, in the column and in a split's row alike; a
   page that isn't secure still says so. A port is shown whole or not at all.

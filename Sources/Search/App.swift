@@ -921,7 +921,7 @@ struct ContentView: View {
     /// Not for a column hidden until the pointer reaches the edge
     /// (Settings' Hide the column…): that is how it rests, and the page
     /// keeps its card, gap, edge and corners (idea 1522).
-    private var edgeToEdge: Bool { cards && browser.folded && !browser.prefs.sideHides }
+    private var edgeToEdge: Bool { cards && browser.folded && !browser.prefs.sideHides && !FoldedCard.keeps } // [savannah] FoldedCard
 
     /// The card's corners: square edge to edge.
     private var cardCorner: CGFloat { ArcMode.cardRadius(browser.prefs, search: cards && !edgeToEdge ? Metrics.cardRadius : 0) } // [savannah] Arc mode
