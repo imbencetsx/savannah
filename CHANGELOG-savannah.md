@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Find on Page (⌘F) sits centred at the top of the page, on the same Liquid
+  Glass as the closed sidebar, with its tint and Glass tuning. Every match
+  is marked down the page's right edge, the one you're on larger and
+  orange, and each step brings that match to the middle of the screen and
+  flashes it.
 - With the sidebar closed (⌘S), the page stays a card: its gap all round
   and its rounded corners, as in Zen and Arc, rather than edge to edge
   with square corners.

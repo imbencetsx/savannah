@@ -855,12 +855,13 @@ struct ContentView: View {
                 }
                 // Developer Mode's bar, for a site in it (DevMode.swift).
                 .overlay(alignment: .bottomTrailing) { DevBar(browser: browser, tab: tab) }
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .top) { // [savannah] FindGlass: centred (Search: .topTrailing)
                     if browser.finding {
                         FindBar(browser: browser)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                 }
+                .overlay { if browser.finding { FindMarks(browser: browser) } } // [savannah] FindGlass: where the matches lie
                 .overlay(alignment: .topTrailing) {
                     if let assistant = browser.assisting, assistant.tab == tab.id {
                         AssistantPanel(browser: browser, assistant: assistant)

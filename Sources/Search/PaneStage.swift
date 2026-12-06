@@ -173,6 +173,7 @@ final class PaneStage: NSView {
     fileprivate var split: TabSplit?
     private var focused: Tab.ID?
     private var findBar: FindHost?
+    private var findMarks: FindMarksHost? // [savannah] FindGlass
     private var findWidth: CGFloat?
 
     /// The controls belong to the stage so they stay above WebKit, below
@@ -181,6 +182,8 @@ final class PaneStage: NSView {
         guard let browser else {
             findBar?.removeFromSuperview()
             findBar = nil
+            findMarks?.removeFromSuperview() // [savannah]
+            findMarks = nil // [savannah]
             findWidth = nil
             return
         }
@@ -188,6 +191,9 @@ final class PaneStage: NSView {
             let bar = FindHost(rootView: FindBar(browser: browser))
             bar.rootView.onPillFrame = { [weak bar] in bar?.pillFrame = $0 }
             findBar = bar
+            let marks = FindMarksHost(rootView: FindMarks(browser: browser)) // [savannah] FindGlass
+            findMarks = marks // [savannah]
+            addSubview(marks, positioned: .above, relativeTo: nil) // [savannah]
             addSubview(bar, positioned: .above, relativeTo: nil)
         }
         needsLayout = true
@@ -539,14 +545,14 @@ final class PaneStage: NSView {
             let page = focused.flatMap { id in tabs.firstIndex { $0.id == id } }
                 .flatMap { frames.indices.contains($0) ? frames[$0] : nil }
             bar.isHidden = page == nil || page?.width == 0
+            findMarks?.isHidden = bar.isHidden // [savannah]
             if let page, page.width > 0 {
                 if findWidth != page.width {
                     findWidth = page.width
                     bar.rootView.availableWidth = page.width
                 }
-                let width = min(390, page.width)
-                bar.frame = CGRect(x: page.maxX - width, y: page.minY,
-                                   width: width, height: min(60, page.height))
+                bar.frame = Self.findFrame(on: page) // [savannah] FindGlass: centred (Search: at the trailing corner)
+                findMarks?.frame = Self.marksFrame(on: page) // [savannah]
             }
         }
         if let host = pairingCard {

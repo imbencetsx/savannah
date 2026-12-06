@@ -19,6 +19,9 @@ final class PageFind {
         let wholeWordsAvailable: Bool
         let available: Bool
         let stale: Bool
+        /// Where the matches lie, as fractions of the page's height (FindGlass). // [savannah]
+        var marks: [Double] = [] // [savannah]
+        var at: Double? = nil // [savannah]
     }
 
     /// Matches measured at a time. Each one is a range whose boxes are asked
@@ -95,7 +98,8 @@ final class PageFind {
                 nativeFallback: false,
                 wholeWordsAvailable: true,
                 available: true,
-                stale: false
+                stale: false, // [savannah]
+                marks: FindGlass.marks(result), at: FindGlass.at(result) // [savannah] FindGlass
             )
         } catch {
             guard generation >= newestGeneration else { return Self.staleResult }
@@ -193,6 +197,7 @@ final class PageFind {
 
     const answer = (status, count = 0, index = 0, more = false) => ({ status, count, index, more });
     if (epoch < state.generation) return answer("stale");
+    \#(FindGlass.pageScript) // [savannah] FindGlass: the flash and the marks
 
     function sameRange(left, right) {
         try {
@@ -681,6 +686,7 @@ final class PageFind {
             } catch (_) {}
         }
         state.current = match;
+        savannahFlash(match); // [savannah] FindGlass: every step, flashed where it lands
     }
 
     // The selection alone is drawn pale grey while the find bar has the keys,
@@ -1014,10 +1020,10 @@ final class PageFind {
             const rect = range.getBoundingClientRect();
             const margin = 24;
             const scroller = win.document.scrollingElement;
-            if (scroller && rect.top < margin) scroller.scrollTop += rect.top - margin;
-            else if (scroller && rect.bottom > win.innerHeight - margin) {
-                scroller.scrollTop += rect.bottom - win.innerHeight + margin;
-            }
+            // [savannah] begin: FindGlass, the match to the middle of the screen
+            // (Search: only far enough to show it, `margin` from the edge)
+            if (scroller) scroller.scrollTop += rect.top + rect.height / 2 - win.innerHeight / 2;
+            // [savannah] end
             if (scroller && rect.left < margin) scroller.scrollLeft += rect.left - margin;
             else if (scroller && rect.right > win.innerWidth - margin) {
                 scroller.scrollLeft += rect.right - win.innerWidth + margin;
@@ -1116,6 +1122,6 @@ final class PageFind {
     state.index = ((target % total) + total) % total;
     mark(state.matches[state.index]);
     paint();
-    return answer("ok", total, state.index + 1, !state.complete || !!state.cut);
+    return savannahMarks(answer("ok", total, state.index + 1, !state.complete || !!state.cut), changed || rebuilt); /* [savannah] FindGlass; a block comment, as WebKit closes the function on this line */
     """#
 }
