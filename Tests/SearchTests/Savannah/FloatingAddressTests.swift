@@ -29,6 +29,8 @@ final class FloatingAddressTests: XCTestCase {
         prefs.addressFloats = true
         XCTAssertFalse(FloatingAddress.inline(prefs, search: true), "the floating field instead")
         XCTAssertFalse(FloatingAddress.inline(prefs, search: false))
+        XCTAssertTrue(FloatingAddress.inline(prefs, search: true, blank: true),
+                      "a blank tab's address, in the bar that was clicked, not the field in the middle")
         prefs.addressFloats = false
         XCTAssertTrue(FloatingAddress.inline(prefs, search: true), "Search's, edited where it stands")
         XCTAssertFalse(FloatingAddress.inline(prefs, search: false))
@@ -106,6 +108,34 @@ final class FloatingAddressTests: XCTestCase {
         XCTAssertNil(FloatingAddress.anchor(for: browser), "not laid out: in the middle")
     }
 
+    /// Each bar keeps its own place, and only the one in sight is opened
+    /// over: a bar from the layout before, still laid out or gone, is not.
+    func testOnlyTheBarInSightIsOpenedOver() throws {
+        let prefs = Shared.prefs
+        let saved = (prefs.addressLine, prefs.addressFloats)
+        let browser = Browser(record: WindowRecord())
+        defer {
+            browser.closeAll()
+            prefs.addressLine = saved.0
+            prefs.addressFloats = saved.1
+        }
+        prefs.addressLine = true
+        prefs.addressFloats = true
+        let tab = browser.open(try XCTUnwrap(URL(string: "about:blank#bars")), foreground: true)
+        browser.select(tab)
+        guard browser.addressLineInSight else { throw XCTSkip("the address bar isn't in sight in this layout") }
+
+        let here = FloatingAddress.bar(in: browser)
+        let elsewhere: FloatingAddress.Bar = here == .side ? .top : .side
+        let bar = CGRect(x: 16, y: 44, width: 200, height: 30)
+        FloatingAddress.place(browser, CGRect(x: 600, y: 8, width: 300, height: 28), at: elsewhere)
+        XCTAssertNil(FloatingAddress.anchor(for: browser), "another layout's bar")
+        FloatingAddress.place(browser, bar, at: here)
+        XCTAssertEqual(FloatingAddress.anchor(for: browser), bar, "the bar in sight, whatever the other said last")
+        FloatingAddress.forget(browser, at: here)
+        XCTAssertNil(FloatingAddress.anchor(for: browser), "gone from the window: in the middle")
+    }
+
     /// Over the bar, a little wider on either side, never past the window.
     func testTheAnchoredFieldStaysInTheWindow() {
         let room = CGSize(width: 1200, height: 800)
@@ -125,6 +155,20 @@ final class FloatingAddressTests: XCTestCase {
         let shifted = OasisOmnibox.anchoredFrame(CGRect(x: 16, y: 40, width: 200, height: 30),
                                                  origin: CGPoint(x: 0, y: 28), room: room)
         XCTAssertEqual(shifted.midY, 27, accuracy: 0.5, "in this view's own coordinates")
+
+        // Above the page, beside the window's buttons, in a narrow window.
+        let toolbar = CGRect(x: 150, y: 12, width: 300, height: 28)
+        let beside = OasisOmnibox.anchoredFrame(toolbar, origin: .zero, room: CGSize(width: 660, height: 600))
+        XCTAssertGreaterThanOrEqual(beside.minX, toolbar.minX - 4, "never over the window's buttons")
+        XCTAssertLessThanOrEqual(beside.maxX, 652, "narrowed to the room there is")
+        XCTAssertGreaterThan(beside.width, toolbar.width)
+    }
+
+    /// ⌘T's field in the middle of a pane, with its chip and send button,
+    /// fits a pane as wide as this; a narrower one has it drawn by the window.
+    func testANarrowPaneLeavesTheFieldToTheWindow() {
+        XCTAssertGreaterThanOrEqual(OasisOmnibox.fieldWidth(in: FloatingAddress.roomyPane), 360)
+        XCTAssertLessThan(OasisOmnibox.fieldWidth(in: 250), 360, "Sol's compact split: too narrow")
     }
 
     func testSettingsHasItsSwitchUnderTheAddressBar() throws {

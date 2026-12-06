@@ -69,7 +69,16 @@ a patch listed in [PATCHES.md](PATCHES.md).
 ### Fixed
 
 - Shift-Return over a peek searches in the peek, as Return goes there,
-  rather than in the tab behind it.
+  rather than in the tab behind it; so does a suggestion clicked there.
+- The field opened from the address bar goes to the bar in sight: after
+  the tabs move to the top or the column to the other side it no longer
+  opens where the bar was. Above the page in a narrow window it stays clear
+  of the window's buttons and narrows to fit.
+- A click beside that field puts it away, a locked site with it, where
+  Escape lets go of the site first.
+- A blank tab's address bar, clicked, is edited in the bar, not in the
+  field in the middle.
+- ⌘T in a split's pane too narrow for the field opens it over the window.
 - A site chip in a narrow field no longer leaves the words no room: its
   name gives way first.
 - The picked suggestion's second line reads on the light selection.

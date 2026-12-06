@@ -66,10 +66,20 @@ struct AddressLine: View {
 
     var body: some View {
         // The tab says when its address changes; the browser only which tab.
-        if let tab = browser.active {
-            Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id) // [savannah]
+        // [savannah] begin: where Zen's field opens, this bar's place, kept
+        // across tabs and let go of when the bar goes
+        Group {
+            if let tab = browser.active {
+                Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id)
+            }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { FloatingAddress.place(browser, $0, at: bar) }
+        .onDisappear { FloatingAddress.forget(browser, at: bar) }
+        // [savannah] end
     }
+
+    /// Which of Search's three bars this is. [savannah]
+    private var bar: FloatingAddress.Bar { inSidebar ? .side : cardAtEnd ? .top : .toolbar }
 
     private struct Shown: View {
         @ObservedObject var browser: Browser
@@ -147,7 +157,7 @@ struct AddressLine: View {
             .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
-            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = FloatingAddress.inline(browser.prefs, search: true) } } // [savannah] Zen's floating address
+            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = FloatingAddress.inline(browser.prefs, search: true, blank: tab.isBlank) } } // [savannah] Zen's floating address
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {
@@ -156,7 +166,7 @@ struct AddressLine: View {
                         .offset(y: height + 4)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0; FloatingAddress.place(browser, $0) } // [savannah] where Zen's field opens
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .onChange(of: browser.editingInline, initial: true) { _, on in watch(on) }
             .onDisappear { watch(false) }
         }

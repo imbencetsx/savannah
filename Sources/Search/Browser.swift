@@ -595,7 +595,7 @@ final class Browser: NSObject, ObservableObject {
     /// The field in the middle of the window, idea 753): drawn by the
     /// window rather than by the page's pane.
     var fieldOnWindow: Bool {
-        (prefs.fieldOnWindow || FloatingAddress.anchored(self)) && editing && !editingInline && active.map { !$0.isBlank } ?? false // [savannah] or where the address bar is
+        (prefs.fieldOnWindow || FloatingAddress.anchored(self) || FloatingAddress.cramped(self)) && editing && !editingInline && active.map { !$0.isBlank } ?? false // [savannah] or where the address bar is, or a narrow pane's
     }
     /// An empty tab can also use the window's centre. An empty side of a
     /// split keeps its own field so it is clear where typing will open a page.
@@ -10057,6 +10057,8 @@ final class Browser: NSObject, ObservableObject {
             }
         } else if launching || aside || active == nil { // [savannah] empty window
             open(offer.url, foreground: true, from: active, loose: true)
+        } else if editingPeek, peekInFront, let peek = peekTab { // [savannah] the peek, as Return goes
+            peek.go(to: offer.url) // [savannah]
         } else {
             active?.go(to: offer.url) // [savannah]
         }
@@ -10115,7 +10117,7 @@ final class Browser: NSObject, ObservableObject {
     /// raised over the page, took the keys while the bar sat there unused
     /// (idea 1435). ⌘T's field stays where it is.
     func edit() {
-        inlineEdit = FloatingAddress.inline(prefs, search: addressLineInSight) // [savannah] Zen's floating address
+        inlineEdit = FloatingAddress.inline(prefs, search: addressLineInSight, blank: active?.isBlank == true) // [savannah] Zen's floating address
         // Again while it is up over the page: put away, as Escape would.
         if editing, !summoning, !launching, active?.isBlank == false {
             putAway()

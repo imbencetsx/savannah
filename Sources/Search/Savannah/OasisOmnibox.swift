@@ -180,13 +180,22 @@ struct OasisOmnibox: View {
     // MARK: - opened where the address bar is
 
     /// Where the field opened from the address bar goes in this view: over
-    /// the bar, a little wider on either side, kept inside the window.
+    /// the bar, a little wider on either side, kept inside the window. A bar
+    /// in the title bar's band (above the page, or with the tabs on top)
+    /// sits beside the window's buttons: the field grows away from them,
+    /// never over them, and narrows when there is no more room.
     nonisolated static func anchoredFrame(_ anchor: CGRect, origin: CGPoint, room: CGSize) -> CGRect {
-        let width = max(0, min(max(anchor.width + 8, anchoredWidth), room.width - 16))
-        let x = min(max(8, anchor.minX - origin.x - 4), max(8, room.width - width - 8))
-        let y = max(4, anchor.midY - origin.y - anchoredHeight / 2)
+        let bar = anchor.offsetBy(dx: -origin.x, dy: -origin.y)
+        let lead = bar.midY < titleBand ? max(8, bar.minX - 4) : 8
+        let width = max(0, min(max(bar.width + 8, anchoredWidth), room.width - 8 - lead))
+        let x = min(max(lead, bar.minX - 4), max(lead, room.width - width - 8))
+        let y = max(4, bar.midY - anchoredHeight / 2)
         return CGRect(x: x, y: y, width: width, height: anchoredHeight)
     }
+
+    /// How far down the window's buttons reach: a bar centred above this
+    /// is in their row.
+    nonisolated static let titleBand: CGFloat = 40
 
     @ViewBuilder
     private func anchored(at anchor: CGRect, in geometry: GeometryProxy) -> some View {
@@ -202,7 +211,7 @@ struct OasisOmnibox: View {
                 Rectangle()
                     .fill(.black.opacity(0.06))
                     .contentShape(Rectangle())
-                    .onTapGesture { browser.dismiss() }
+                    .onTapGesture { putAway() }
                     .transition(.opacity)
                 VStack(alignment: .leading, spacing: 8) {
                     compactField
@@ -218,6 +227,13 @@ struct OasisOmnibox: View {
             }
         }
         .frame(width: room.width, height: room.height, alignment: .topLeading)
+    }
+
+    /// A click beside the field: all of it goes, a locked site with it,
+    /// where Escape lets go of the site first.
+    private func putAway() {
+        browser.siteChip = nil
+        browser.dismiss()
     }
 
     /// The field as the address bar's own, grown: its type and height,
