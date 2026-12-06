@@ -182,15 +182,44 @@ struct OasisOmnibox: View {
     /// Where the field opened from the address bar goes in this view: over
     /// the bar, a little wider on either side, kept inside the window. A bar
     /// in the title bar's band (above the page, or with the tabs on top)
-    /// sits beside the window's buttons: the field grows away from them,
-    /// never over them, and narrows when there is no more room.
-    nonisolated static func anchoredFrame(_ anchor: CGRect, origin: CGPoint, room: CGSize) -> CGRect {
+    /// sits beside the window's buttons, `lights` in the window, on either
+    /// side of it: the field grows away from them, never over them, and
+    /// where that leaves too little room it opens under the band instead.
+    nonisolated static func anchoredFrame(_ anchor: CGRect, origin: CGPoint, room: CGSize, lights: CGRect? = nil) -> CGRect {
         let bar = anchor.offsetBy(dx: -origin.x, dy: -origin.y)
-        let lead = bar.midY < titleBand ? max(8, bar.minX - 4) : 8
-        let width = max(0, min(max(bar.width + 8, anchoredWidth), room.width - 8 - lead))
-        let x = min(max(lead, bar.minX - 4), max(lead, room.width - width - 8))
-        let y = max(4, bar.midY - anchoredHeight / 2)
+        var lead: CGFloat = 8
+        var end = room.width - 8
+        let banded = bar.midY < titleBand
+        if banded {
+            if let lights = lights?.offsetBy(dx: -origin.x, dy: -origin.y), !lights.isEmpty {
+                if lights.maxX <= bar.midX { lead = max(lead, lights.maxX + 8) } else { end = min(end, lights.minX - 8) }
+            } else {
+                lead = max(lead, bar.minX - 4)
+            }
+        }
+        let y: CGFloat
+        if banded, end - lead < leastWidth {
+            // Too tight beside the buttons: under them, the window's width.
+            (lead, end) = (8, room.width - 8)
+            y = titleBand + 4
+        } else {
+            y = max(4, bar.midY - anchoredHeight / 2)
+        }
+        let width = max(0, min(max(bar.width + 8, anchoredWidth), end - lead))
+        let x = min(max(lead, bar.minX - 4), max(lead, end - width))
         return CGRect(x: x, y: y, width: width, height: anchoredHeight)
+    }
+
+    /// The narrowest the field opens beside the window's buttons: the
+    /// words, a site chip and the room between.
+    nonisolated static let leastWidth: CGFloat = 320
+
+    /// The window's own buttons, in its coordinates (top left), if shown.
+    @MainActor static func lights(in window: NSWindow?) -> CGRect? {
+        guard let window, let close = window.standardWindowButton(.closeButton),
+              let zoom = window.standardWindowButton(.zoomButton), !close.isHiddenOrHasHiddenAncestor else { return nil }
+        let frame = close.convert(close.bounds, to: nil).union(zoom.convert(zoom.bounds, to: nil))
+        return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
     }
 
     /// How far down the window's buttons reach: a bar centred above this
@@ -200,7 +229,7 @@ struct OasisOmnibox: View {
     @ViewBuilder
     private func anchored(at anchor: CGRect, in geometry: GeometryProxy) -> some View {
         let room = geometry.size
-        let place = Self.anchoredFrame(anchor, origin: geometry.frame(in: .global).origin, room: room)
+        let place = Self.anchoredFrame(anchor, origin: geometry.frame(in: .global).origin, room: room, lights: Self.lights(in: browser.window))
         let listHeight = max(0, min(360, room.height - place.maxY - 24))
         let showsList = hasSuggestions && listHeight > 0
         ZStack(alignment: .topLeading) {
@@ -508,6 +537,13 @@ private struct GlassSiteChip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Searching \(site.name)")
     }
+}
+
+/// The site searched, in the address bar's own field (AddressLine), as the
+/// floating field shows it: a locked site in sight wherever it is typed.
+struct SiteChipInline: View {
+    let site: SearchSite
+    var body: some View { GlassSiteChip(site: site, glass: false) }
 }
 
 /// "Search Reddit", first in the list, with the key that takes it.

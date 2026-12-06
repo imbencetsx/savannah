@@ -72,13 +72,22 @@ a patch listed in [PATCHES.md](PATCHES.md).
   rather than in the tab behind it; so does a suggestion clicked there.
 - The field opened from the address bar goes to the bar in sight: after
   the tabs move to the top or the column to the other side it no longer
-  opens where the bar was. Above the page in a narrow window it stays clear
-  of the window's buttons and narrows to fit.
+  opens where the bar was. Above the page it stays clear of the window's
+  buttons on either side of it, and where that leaves too little room it
+  opens under them.
 - A click beside that field puts it away, a locked site with it, where
   Escape lets go of the site first.
 - A blank tab's address bar, clicked, is edited in the bar, not in the
-  field in the middle.
-- ⌘T in a split's pane too narrow for the field opens it over the window.
+  field in the middle, with what was typed there, and a locked site shows
+  in the bar too. ⌘L straight after opening a blank tab no longer leaves
+  the keys with the window.
+- ⌘T in a split's pane too narrow for the field opens it over the window,
+  decided as it opens: resizing the window while typing no longer moves it
+  and selects what was typed.
+- ⌘T with a peek in front opens the floating field over the peek, not a
+  blank tab under it.
+- The window no longer redraws its content twice per step of a sidebar
+  drag while the field is closed.
 - A site chip in a narrow field no longer leaves the words no room: its
   name gives way first.
 - The picked suggestion's second line reads on the light selection.

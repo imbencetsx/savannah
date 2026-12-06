@@ -595,7 +595,9 @@ final class Browser: NSObject, ObservableObject {
     /// The field in the middle of the window, idea 753): drawn by the
     /// window rather than by the page's pane.
     var fieldOnWindow: Bool {
-        (prefs.fieldOnWindow || FloatingAddress.anchored(self) || FloatingAddress.cramped(self)) && editing && !editingInline && active.map { !$0.isBlank } ?? false // [savannah] or where the address bar is, or a narrow pane's
+        let cramped = FloatingAddress.cramped(self) // [savannah] begin: or where the address bar is, or a narrow pane's
+        return editing && !editingInline && (active.map { !$0.isBlank } ?? false)
+            && (prefs.fieldOnWindow || cramped || FloatingAddress.anchored(self)) // [savannah] end
     }
     /// An empty tab can also use the window's centre. An empty side of a
     /// split keeps its own field so it is clear where typing will open a page.
@@ -5693,7 +5695,9 @@ final class Browser: NSObject, ObservableObject {
         // [savannah] begin: a window left empty (showNothing) gets the floating
         // field too, so Escape leaves it empty rather than with a blank tab.
         // Search: guard prefs.floatingNewTab, let tab = active, !tab.isBlank, !peekInFront else {
-        guard prefs.floatingNewTab, active.map({ !$0.isBlank }) ?? true, !peekInFront else {
+        // Search's `!peekInFront` let ⌘T open a blank tab under the peek, its
+        // field covered: the floating field is drawn over the peek instead.
+        guard prefs.floatingNewTab, active.map({ !$0.isBlank }) ?? true else {
             newTab()
             return
         }

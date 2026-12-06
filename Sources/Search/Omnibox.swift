@@ -595,6 +595,27 @@ struct AddressField: NSViewRepresentable {
     /// back, and left the window with them: nothing had them.
     private static let shown = NSMapTable<Browser, Field>.weakToWeakObjects()
 
+    // [savannah] begin: the keys to the field on show when the window was
+    // left holding them, the caret after its words (FloatingAddress.settleKeys)
+    @MainActor static func keysToShown(for browser: Browser) {
+        guard let window = browser.window, !(window.firstResponder is NSText), window.attachedSheet == nil else { return }
+        // The field last made, or else the bar's own: the one in the middle
+        // made again on its way out can be the last made, out of sight.
+        let made = shown.object(forKey: browser).flatMap { $0.window === window && !$0.isHiddenOrHasHiddenAncestor ? $0 : nil }
+        guard let field = made ?? fields(in: window.contentView).first(where: { !$0.centered && !$0.isHiddenOrHasHiddenAncestor }),
+              field.currentEditor() == nil else { return }
+        window.makeFirstResponder(field)
+        guard let editor = field.currentEditor() as? NSTextView else { return }
+        editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
+    }
+
+    @MainActor private static func fields(in view: NSView?) -> [Field] {
+        guard let view else { return [] }
+        let here: [Field] = (view as? Field).map { [$0] } ?? []
+        return here + view.subviews.flatMap { fields(in: $0) }
+    }
+    // [savannah] end
+
     func makeNSView(context: Context) -> Field {
         let field = Field()
         if takesKeys { Self.shown.setObject(field, forKey: browser) }

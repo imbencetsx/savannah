@@ -89,9 +89,54 @@ enum FloatingAddress {
     /// site chip and send button: the window draws it instead, high up.
     nonisolated static let roomyPane: CGFloat = 424
 
+    /// Decided as the field opens and kept while it is up: a window resized
+    /// across the line would otherwise move the field from the pane to the
+    /// window, a new field that selects what was typed, for the next key to
+    /// replace. Not over a peek, whose field is the window's already.
     @MainActor static func cramped(_ browser: Browser) -> Bool {
-        guard browser.editing, browser.activeSplit != nil,
-              let width = browser.active?.built?.bounds.width, width > 0 else { return false }
-        return width < roomyPane
+        let id = ObjectIdentifier(browser)
+        guard browser.editing, !browser.peekInFront, browser.activeSplit != nil else {
+            opened[id] = nil
+            return false
+        }
+        if let was = opened[id], was.tab == browser.activeID, was.launching == browser.launching { return was.cramped }
+        let width = browser.active?.built?.bounds.width ?? 0
+        let now = width > 0 && width < roomyPane
+        opened[id] = Opened(tab: browser.activeID, launching: browser.launching, cramped: now)
+        return now
+    }
+
+    private struct Opened {
+        let tab: Tab.ID?
+        let launching: Bool
+        let cramped: Bool
+    }
+
+    @MainActor private static var opened: [ObjectIdentifier: Opened] = [:]
+
+    /// A click on the address bar. A blank tab's field in the middle may
+    /// already be up: the bar takes over from it, with what was typed.
+    @MainActor static func click(_ browser: Browser, blank: Bool) {
+        if !browser.editing {
+            browser.edit()
+            browser.inlineEdit = inline(browser.prefs, search: true, blank: blank)
+        } else if blank, !browser.editingInline, !browser.launching, !browser.summoning {
+            let words = browser.typed
+            browser.edit()
+            browser.inlineEdit = true
+            if !words.isEmpty { browser.typed = words }
+        }
+    }
+
+    /// The bar's field just came up in place of another (a blank tab's in
+    /// the middle, on its way out): the keys can be left with the window as
+    /// that one goes. Given to the bar's field, if nothing else took them.
+    @MainActor static func settleKeys(_ browser: Browser) {
+        for delay in [0.15, 0.45, 0.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak browser] in
+                guard let browser, browser.editing, browser.editingInline else { return }
+                AddressField.keysToShown(for: browser)
+            }
+        }
     }
 }

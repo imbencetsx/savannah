@@ -162,6 +162,22 @@ final class FloatingAddressTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(beside.minX, toolbar.minX - 4, "never over the window's buttons")
         XCTAssertLessThanOrEqual(beside.maxX, 652, "narrowed to the room there is")
         XCTAssertGreaterThan(beside.width, toolbar.width)
+
+        // The column on the right: the buttons are past the bar's end.
+        let lightsRight = CGRect(x: 469, y: 18, width: 46, height: 14)
+        let before = OasisOmnibox.anchoredFrame(CGRect(x: 120, y: 12, width: 300, height: 28), origin: .zero,
+                                                room: CGSize(width: 900, height: 600), lights: lightsRight)
+        XCTAssertLessThanOrEqual(before.maxX, lightsRight.minX - 8, "stops short of the buttons")
+        XCTAssertEqual(before.midY, 26, accuracy: 0.5, "still on the bar")
+
+        // Too little room beside them: under the band, the window's width.
+        let tight = OasisOmnibox.anchoredFrame(CGRect(x: 150, y: 12, width: 120, height: 28), origin: .zero,
+                                               room: CGSize(width: 380, height: 600),
+                                               lights: CGRect(x: 9, y: 18, width: 46, height: 14))
+        XCTAssertLessThan(380 - 8 - 63, OasisOmnibox.leastWidth)
+        XCTAssertGreaterThanOrEqual(tight.minY, OasisOmnibox.titleBand, "under the buttons")
+        XCTAssertGreaterThanOrEqual(tight.minX, 8)
+        XCTAssertLessThanOrEqual(tight.maxX, 372)
     }
 
     /// ⌘T's field in the middle of a pane, with its chip and send button,

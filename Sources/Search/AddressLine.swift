@@ -108,6 +108,7 @@ struct AddressLine: View {
         var body: some View {
             HStack(spacing: 6) {
                 if browser.editingInline {
+                    if let site = browser.siteChip { SiteChipInline(site: site) } // [savannah] the site searched, in sight
                     AddressField(browser: browser, size: inSidebar ? browser.prefs.sidebarSize(.addressText) - 1 : 12) // [savannah]
                 } else {
                     // [savannah] begin: the site, in ink, sized, with the address as help
@@ -157,7 +158,7 @@ struct AddressLine: View {
             .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
-            .onTapGesture { if !browser.editing { browser.edit(); browser.inlineEdit = FloatingAddress.inline(browser.prefs, search: true, blank: tab.isBlank) } } // [savannah] Zen's floating address
+            .onTapGesture { FloatingAddress.click(browser, blank: tab.isBlank) } // [savannah] Zen's floating address
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {
@@ -167,7 +168,7 @@ struct AddressLine: View {
                 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .onChange(of: browser.editingInline, initial: true) { _, on in watch(on) }
+            .onChange(of: browser.editingInline, initial: true) { _, on in watch(on); if on { FloatingAddress.settleKeys(browser) } } // [savannah]
             .onDisappear { watch(false) }
         }
 
