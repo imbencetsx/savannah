@@ -48,8 +48,9 @@ hook:
 - Search's comments stay as Search wrote them. A comment that no longer
   holds for savannah gets a `[savannah]` line after it, not a rewrite.
 
-`./savannah.sh untagged` lists every change to Search's files with no mark
-on it or around it; it should say "every change to Search is marked
+`./savannah.sh untagged` lists every line changed in Search's files with no
+mark of its own or block around it (a mark on the line before doesn't
+cover the next), files not yet added to git included; it should say "every change to Search is marked
 [savannah]" before anything is committed. `./savannah.sh footprint` shows how
 much of Search savannah changes, file by file.
 
@@ -112,6 +113,9 @@ much of Search savannah changes, file by file.
 
 ## Merging a new Search
 
+0. Once per clone, add Search as the `upstream` remote (a fresh clone has
+   only savannah's, and the merge stops until it's there):
+   `git remote add upstream https://github.com/driceroland/Search.git`
 1. `./savannah.sh merge`: fetches Search, merges its main on a branch of its
    own, `merge-search-<version>`, and lists the conflicts.
 2. For each conflict, find the patch above and keep it, or apply the rule:
@@ -120,5 +124,9 @@ much of Search savannah changes, file by file.
    `SiteCard` and carry what applies over to savannah's own versions.
 4. `swift build`, `swift test` (compare failures with Search's own: a test
    that fails in Search fails here too, and a few tests drive the real mouse
-   and fail where nobody is at the Mac), `./savannah.sh untagged`.
+   and fail where nobody is at the Mac), `./savannah.sh untagged`. While
+   the merge is still open (conflicts settled, not yet committed) it counts
+   against the Search being merged, `MERGE_HEAD`, so Search's own incoming
+   changes (its `VERSION`, say) are never taken for unmarked patches; once
+   committed, against the merge base as ever.
 5. CHANGELOG-savannah.md says what changed for savannah; CHANGELOG.md stays Search's.

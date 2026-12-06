@@ -211,6 +211,7 @@ struct PairingCodeField: View {
         .accessibilityElement()
         .accessibilityLabel("Verification code")
         .accessibilityValue(code.isEmpty ? "Empty" : code.map(String.init).joined(separator: " "))
+        .accessibilityAction(.default) { if !checking { focus.wrappedValue = true } } // [savannah] VoiceOver's way to the unseen field
         .onChange(of: typed) { _, now in
             let digits = String(now.filter { $0.isASCII && $0.isNumber }.prefix(6))
             if digits != now { typed = digits }

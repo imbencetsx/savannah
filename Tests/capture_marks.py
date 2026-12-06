@@ -27,6 +27,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_view as sv  # noqa: E402
 
+# [savannah] begin: WebKit's pretend devices come with macOS 15.4
+# (ExtensionCapture.mockDevices); before it, the page would reach real ones.
+import platform  # noqa: E402
+if tuple(int(x) for x in (platform.mac_ver()[0] or "0").split(".")[:2]) < (15, 4):
+    print("skipped: pretend camera and microphone need macOS 15.4")
+    sys.exit(0)
+# [savannah] end
+
 sv.use("capture-marks")
 t = sv.T()
 

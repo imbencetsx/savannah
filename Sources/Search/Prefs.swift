@@ -411,9 +411,11 @@ final class Preferences: ObservableObject {
         didSet { store.set(roomyTabs, forKey: "sidebar.roomy") }
     }
     /// [savannah] Settings › Sidebar sizing, experimental (SidebarSizing.swift).
+    // [savannah] begin
     @Published var sidebarSizing: Bool {
         didSet { store.set(sidebarSizing, forKey: SidebarMeasure.onKey) }
     }
+    // [savannah] end
     // [savannah] begin: Arc mode (ArcMode.swift); turned on and off by setArcMode
     @Published var arcMode: Bool {
         didSet { store.set(arcMode, forKey: ArcMode.key) }
@@ -567,12 +569,14 @@ final class Preferences: ObservableObject {
     /// A pinned square at its tallest in the column (SideBar.square).
     var pinSquare: CGFloat { sidebarSize(.pinHeight) } // [savannah]
     /// [savannah] The sizes Sidebar sizing chose (SidebarSizing.swift).
+    // [savannah] begin
     @Published var sidebarSizes: [String: Double] {
         didSet {
             if sidebarSizes.isEmpty { store.removeObject(forKey: SidebarMeasure.settingsKey) }
             else { store.set(sidebarSizes, forKey: SidebarMeasure.settingsKey) }
         }
     }
+    // [savannah] end
 
     /// How wide the column is. Pulled by its edge, and remembered.
     @Published var sideWidth: CGFloat {

@@ -270,7 +270,7 @@ struct Command: Identifiable {
         Command("view.sitePanel", "Show Side Panel", .view, nil) { $0.toggleSitePanel() },
         Command("view.dusk", "Darken This Site", .view, KeyCombo("d", shift: true)) { $0.toggleDusk() },
         Command("view.spoof", "Spoof Mode for This Site", .view, KeyCombo("s", option: true)) { $0.toggleSpoof() }, // [savannah]
-        Command("view.spoofSettings", "Spoof Mode Settings…", .view, nil) { $0.showSpoofSettings() },
+        Command("view.spoofSettings", "Spoof Mode Settings…", .view, nil) { $0.showSpoofSettings() }, // [savannah]
         Command("view.duskPause", "Pause Darkening", .view, KeyCombo("d", shift: true, option: true)) { $0.pauseDusk() },
         Command("view.summarize", "Summarize Page", .view, nil) { $0.summarizePage() },
         Command("view.ask", "Ask About This Page…", .view, nil) { $0.askAboutPage() },

@@ -255,7 +255,7 @@ enum SiteCardPanel {
     /// it there, so a click anywhere but the card, or the button again,
     /// puts it away. `trailing`: lined up with the line's right end, where
     /// the button is (#1967).
-    static func toggle(for tab: Tab, in browser: Browser, under line: NSView, button: NSView, trailing: Bool = false,
+    static func toggle(for tab: Tab, in browser: Browser, under line: NSView, button: NSView, trailing: Bool = false, // [savannah]
                        hub: Bool = false) { // [savannah] hub
         guard !isShown else { return hide() }
         show(for: tab, in: browser, under: line, trailing: trailing, hub: hub) // [savannah] hub
@@ -272,7 +272,7 @@ enum SiteCardPanel {
     private static var clicks: Any?
 
     /// Under `field`, the tab's address, in `browser`'s window.
-    private static func show(for tab: Tab, in browser: Browser, under field: NSView, trailing: Bool = false,
+    private static func show(for tab: Tab, in browser: Browser, under field: NSView, trailing: Bool = false, // [savannah]
                              hub: Bool = false) { // [savannah] hub
         guard let window = field.window else { return }
         hide()
@@ -282,7 +282,7 @@ enum SiteCardPanel {
             browser.cancelTabEdit()
         }
         let card = hub ? AnyView(SiteHub(browser: browser, tab: tab, close: close)) // [savannah]
-            : AnyView(SiteCard(browser: browser, tab: tab, close: close))
+            : AnyView(SiteCard(browser: browser, tab: tab, close: close)) // [savannah]
         let host = FirstClick(rootView: AnyView(card.fixedSize()))
         let size = host.fittingSize
         let corner = hub ? SiteHubPanel.corner : MenuMetrics.corner // [savannah]

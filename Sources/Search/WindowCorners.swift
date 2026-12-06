@@ -84,11 +84,13 @@ enum WindowCorners {
     }
 
     /// The matching radius for a pane, even while the window animates [savannah]
+    // [savannah] begin
     /// between its round and square shapes.
     static func roundedRadius(of window: NSWindow) -> CGFloat {
         let radius = natural[ObjectIdentifier(window)] ?? Self.radius(of: window)
         return radius > flat ? CGFloat(radius) : Metrics.cardRadius
     }
+    // [savannah] end
 
     private static func apply(_ radius: Double, to window: NSWindow) {
         unsafeBitCast(window.method(for: setter), to: Set.self)(window, setter, radius)

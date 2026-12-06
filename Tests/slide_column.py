@@ -8,7 +8,7 @@ moved or resized, everything removed afterwards.
 Off by default: ⌘S folds the column on its short springs, as it always did.
 On: the column comes out on a 0.26 s ease-out and goes on a 0.22 s ease-in,
 the window's buttons riding with it on the same curve. The page resizes [savannah]
-with the column (see fold_flash.py). Under the Mac's Reduce Motion it fades in place
+with the column (see fold_flash.py). Under the Mac's Reduce Motion it fades in place [savannah]
 instead, where it did nothing at all; off, Reduce Motion still means at once.
 Read through the bench's `foldtime` and `settings`.
 """
@@ -28,7 +28,7 @@ def setting(): return sv.cmd({"do": "settings"})["values"].get("sidebar.slides")
 
 
 def positions(run):  # [savannah]
-    return [p["column"] for p in run["passes"] if isinstance(p.get("column"), (int, float))]
+    return [p["column"] for p in run["passes"] if isinstance(p.get("column"), (int, float))] # [savannah]
 
 
 try:
@@ -48,13 +48,13 @@ try:
     # [savannah] Search's line taken out here
     t.ok("on: hidden, the column folded", a["folded"], a)
     xs = positions(a)  # [savannah]
-    t.ok("on: the column slides off the edge", len(set(xs)) >= 5 and xs[-1] < xs[0], xs)
+    t.ok("on: the column slides off the edge", len(set(xs)) >= 5 and xs[-1] < xs[0], xs) # [savannah]
     time.sleep(0.5)
     b = fold()
     # [savannah] Search's line taken out here
     t.ok("on: shown, the column out", not b["folded"], b)
     xs = positions(b)  # [savannah]
-    t.ok("on: the column slides back in", len(set(xs)) >= 5 and xs[-1] > xs[0], xs)
+    t.ok("on: the column slides back in", len(set(xs)) >= 5 and xs[-1] > xs[0], xs) # [savannah]
 
     # Under the Mac's Reduce Motion the switch did nothing at all, which
     # read as a broken switch: the column now fades where it stands.

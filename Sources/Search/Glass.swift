@@ -16,7 +16,7 @@ import WebKit
 // which is out over the page when it shows at all, where the desktop would
 // show through the page.
 // [savannah] The folded column can wear its own Liquid Glass pane over the
-// page instead (foldedColumnGlass).
+// page instead (foldedColumnGlass). // [savannah]
 //
 // The layers, bottom up: the Mac's own blur of what is behind the window,
 // the tint and the grain. The tint is the space's own colour or gradient:
@@ -25,8 +25,10 @@ import WebKit
 // glass wears the colour instead, once, under all of them. Transparency
 // takes the colour off, down to the glass alone; the blur is always whole.
 // [savannah] With Liquid Glass, Transparency adjusts a neutral backing
+// [savannah] begin
 // beneath the space's colour instead; frosted, it runs on past Search's
 // most colour to all but solid (GlassGround.tintOpacity).
+// [savannah] end
 // Transparency and Grain are chosen where the colour is, in the space's
 // Colour… (see SpaceLookPicker), and hold for every space; with spaces off,
 // where there is no Colour…, in Settings under Glass.
@@ -114,7 +116,7 @@ struct GlassGround: View {
     let look: SpaceLook?
     /// The Mac's frosted blur whatever the style (see Browser.columnGlass).
     var frosted = false
-    /// The folded sidebar's glass samples the page through its own rounded pane.
+    /// The folded sidebar's glass samples the page through its own rounded pane. // [savannah]
     var floatingCorner: CGFloat? // [savannah]
     @Environment(\.washStrength) private var strength
     @Environment(\.washRoom) private var room
@@ -186,7 +188,7 @@ struct GlassGround: View {
     @ViewBuilder private var material: some View {
         if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *) {
             LiquidGlass(tune: prefs.activeGlassTune, corner: floatingCorner ?? 0, // [savannah]
-                        tint: floatingCorner.map { _ in NSColor.black.withAlphaComponent(scheme == .dark ? 0.18 : 0.07) })
+                        tint: floatingCorner.map { _ in NSColor.black.withAlphaComponent(scheme == .dark ? 0.18 : 0.07) }) // [savannah]
         } else {
             // The window's own ground leaves the page's card out of its blur
             // (GlassPanes); the column's, out over the page, doesn't.
@@ -269,17 +271,19 @@ final class GlassPanes: NSView {
     static let calm: TimeInterval = 0.3
 
     private let panes = (0..<4).map { _ in GlassPanes.pane() }
-    /// Glass tuning, for each pane (GlassTune.swift).
+    /// Glass tuning, for each pane (GlassTune.swift). // [savannah]
     var tune = GlassTune.standard { // [savannah]
+        // [savannah] begin
         didSet { for pane in panes { pane.tune = tune } }
     }
+        // [savannah] end
     private var settleTicket = 0
     /// The hole, in this view's coordinates; nil while the blur is whole.
     private(set) var hole: CGRect?
     private static let all = NSHashTable<GlassPanes>.weakObjects()
 
     static func pane() -> TunedEffectView { // [savannah] Search: NSVisualEffectView
-        let view = TunedEffectView()
+        let view = TunedEffectView() // [savannah]
         view.material = .underWindowBackground
         view.blendingMode = .behindWindow
         view.state = .active
@@ -304,8 +308,10 @@ final class GlassPanes: NSView {
         all.allObjects.filter { $0.window === window }.map { glass in
             let box = { (r: CGRect) in [r.minX, r.minY, r.width, r.height].map { Double($0) } }
             return ["bounds": box(glass.bounds), "hole": glass.hole.map(box) ?? [], "why": why,
+                    // [savannah] begin
                     "panes": glass.panes.map { box($0.frame) },
                     // Glass tuning: each pane's backdrop, as it is drawn.
+                    // [savannah] end
                     "tuned": glass.panes.map { GlassTuner.report($0) }] // [savannah]
         }
     }

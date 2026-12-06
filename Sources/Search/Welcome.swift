@@ -94,8 +94,10 @@ struct WelcomePanel: View {
     private var welcome: some View {
         VStack(spacing: 22) {
             Image(nsImage: NSApp.applicationIconImage) // [savannah]
+                // [savannah] begin
                 .resizable()
                 .frame(width: 72, height: 72)
+                // [savannah] end
             VStack(spacing: 10) {
                 Text(BrowserBrand.name) // [savannah]
                     .font(.system(size: 34, weight: .medium))

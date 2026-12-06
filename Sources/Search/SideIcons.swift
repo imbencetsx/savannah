@@ -91,7 +91,7 @@ enum IconTiles {
 struct IconTile: View {
     @Environment(\.greys) private var greys
     @Environment(\.liquidTabs) private var liquid // [savannah]
-    @Environment(\.inSpaceMap) private var inMap
+    @Environment(\.inSpaceMap) private var inMap // [savannah]
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
@@ -295,11 +295,13 @@ struct IconTile: View {
     private var ground: some View {
         if live {
             // With the Liquid Glass tab on, the glass the rows have, gliding [savannah]
+            // [savannah] begin
             // from tile to tile, is its ground (LiquidTab.swift); in the map
             // of the spaces beside the column, where no glass is laid, the grey.
+            // [savannah] end
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(liquid && !inMap ? Color.clear : greys.pinLive) // [savannah]
-                .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil))
+                .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: liquid && !inMap ? tab.id : nil)) // [savannah]
         } else if browser.selectedTabIDs.contains(tab.id) {
             RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.wash)
         } else if hovering {
@@ -309,13 +311,15 @@ struct IconTile: View {
 }
 
 /// A button that mutes or unmutes the tab. Essentials place a high-contrast [savannah]
-/// badge over the favicon. Other tiles place it on the tile's corner.
+/// badge over the favicon. Other tiles place it on the tile's corner. // [savannah]
 struct CornerSpeaker: View {
     @ObservedObject var tab: Tab
     var iconBadgeSize: CGFloat? = nil // [savannah]
 
+    // [savannah] begin
     private var size: CGFloat { iconBadgeSize ?? 13 }
     private var actionTitle: String { tab.muted ? "Unmute Tab" : "Mute Tab" }
+    // [savannah] end
 
     /// Whether a tile or a square of `tab` wears it: its page plays sound,
     /// or was muted, and isn't on its way (the ring has the place then).
@@ -325,16 +329,20 @@ struct CornerSpeaker: View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5)) // [savannah]
+                // [savannah] begin
                 .foregroundStyle(iconBadgeSize == nil ? Palette.muted : Color.white)
                 .frame(width: size, height: size)
                 .background(iconBadgeSize == nil ? Palette.ground : Color(white: 0.24), in: Circle())
+                // [savannah] end
                 .overlay(Circle().strokeBorder(Palette.hairline, lineWidth: 0.5))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(actionTitle) // [savannah]
+        // [savannah] begin
         .help(actionTitle)
         .offset(x: iconBadgeSize == nil ? 3 : 0, y: iconBadgeSize == nil ? 3 : 0)
+        // [savannah] end
     }
 }
 

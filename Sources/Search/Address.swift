@@ -60,17 +60,22 @@ enum Address {
         let head = text.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
         guard !head.contains("@") else { return nil }   // an email address
         // An unbracketed IPv6 literal is the whole host. A port needs brackets. [savannah]
+        // [savannah] begin
         if head.contains(":"), IPv6Address(String(head)) != nil {
             return URL(string: "http://[\(head)]" + text.dropFirst(head.count))
         }
+        // [savannah] end
 
+        // [savannah] begin
         let hostEnd = head.firstIndex(of: "]").map { head.index(after: $0) }
             ?? head.firstIndex(of: ":") ?? head.endIndex
         let host = head[..<hostEnd].lowercased()
         let port = head[hostEnd...]
         let goodPort = port.isEmpty || (port.first == ":" && port.dropFirst().allSatisfy { $0.isASCII && $0.isNumber }
                                          && UInt16(port.dropFirst()) != nil)
+        // [savannah] end
 
+        // [savannah] begin
         let octets = host.split(separator: ".", omittingEmptySubsequences: false)
         let ipv4 = octets.count == 4 && octets.allSatisfy {
             $0.allSatisfy { $0.isASCII && $0.isNumber } && UInt8($0) != nil
@@ -86,11 +91,14 @@ enum Address {
         // ports were checked here: Foundation says whether it is an address,
         // so example.com:… isn't handed to search on our word alone.
         guard goodPort else { return directHTTP ? nil : URL(string: "https://" + text) }
+        // [savannah] end
 
         // Local servers and IP literals commonly serve HTTP. A supplied [savannah]
+        // [savannah] begin
         // scheme is handled above, so HTTPS can always be requested explicitly.
         let local = host.hasSuffix(".localhost") || lanName(host)
         return URL(string: (directHTTP || local ? "http://" : "https://") + text)
+        // [savannah] end
     }
 
     /// A name that only means something on a home or office network: Bonjour
@@ -115,9 +123,11 @@ enum Address {
     }
 
     private static func hostLabel(_ label: Substring) -> Bool { // [savannah]
+        // [savannah] begin
         !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
             && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
     }
+        // [savannah] end
 
     private static func looksLikeDomain(_ host: String) -> Bool { // [savannah]
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)

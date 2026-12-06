@@ -197,6 +197,8 @@ enum Zen {
                 at = folder.parent
             }
             guard !live else { continue }
+            // [savannah] stopped by the limit with a folder still above: unknown whether it is live, so not brought
+            if seen.count >= 64, let id = at, folders[id] != nil, !seen.contains(id) { continue } // [savannah]
             tree.place(.item(item), in: chain, space: space, names: folders.mapValues { $0.name })
         }
         return ArcSidebar(favorites: essentials, favoritesByProfile: ["Default": essentials],

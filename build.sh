@@ -14,7 +14,7 @@
 #                                if there is one in the keychain
 #                                [savannah]: the DMG is the Savannah volume with
 #                                [savannah].app in it, copied to
-#                                build/Savannah-<version>-<arch>.dmg
+#                                build/Savannah-<version>-<arch>.dmg # [savannah]
 #   ./build.sh release ship    + both notarised, the DMG stapled
 #
 #   SEARCH_ARCH=x86_64 ./build.sh release ship
@@ -371,7 +371,7 @@ PLIST
 # plain names above stay "Search", matching the folder, since a folder named
 # otherwise reads to macOS as renamed by hand, and then the folder wins.
 # [savannah] The plain names above are savannah's; the folder and the
-# executable stay Search, stable for the probes.
+# executable stay Search, stable for the probes. # [savannah]
 if [ "$DEV" = 1 ]; then
   mkdir -p "$APP/Contents/Resources/en.lproj"
   printf '"CFBundleDisplayName" = "%s";\n"CFBundleName" = "%s";\n' "$SHOWN" "$SHOWN" \
@@ -467,9 +467,11 @@ if [ -x "$DMGBUILD" ] \
   && swift Installer/background.swift "$ART" >/dev/null \
   && tiffutil -cathidpicheck "$ART/background.png" "$ART/background@2x.png" -out "$ART/background.tiff" >/dev/null 2>&1
 then
+  # [savannah] begin: $BRANDED, $VOLUME
   "$DMGBUILD" -s Installer/dmg.py \
     -D app="$BRANDED" -D background="$ART/background.tiff" -D icon="$APP/Contents/Resources/AppIcon.icns" \
-    "$VOLUME" "$DMG" >/dev/null # [savannah] $BRANDED, $VOLUME
+    "$VOLUME" "$DMG" >/dev/null
+  # [savannah] end
 else
   echo "note: no dmgbuild — a plain disk image, without its window laid out" >&2
   STAGE="build/dmg"
@@ -484,8 +486,10 @@ rm -rf "$ART"
 [ -n "$IDENTITY" ] && codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 echo "packed: $DMG"
 # [savannah] The copy named for the version, made once the DMG is final
+# [savannah] begin
 # (stapled, for ship).
 BRANDED_DMG="$OUT/$VOLUME-$VERSION-$ARCH.dmg"
+# [savannah] end
 
 # The ZIP is what the updater fetches, and its hash is what the updater
 # checks before opening it.

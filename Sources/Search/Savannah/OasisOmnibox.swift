@@ -150,7 +150,7 @@ struct OasisOmnibox: View {
                 let showsList = !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil
                 let showsTiles = over && HomeTiles.showing(browser)
 
-                field
+                field(tight: Self.tight(width))
                     .frame(width: width)
                     // In ⌘T's floating field, site chips sit under the list
                     // (or right under the field when there is none), so
@@ -323,7 +323,13 @@ struct OasisOmnibox: View {
 
     // MARK: - in the middle
 
-    private var field: some View {
+    /// A field narrower than this (a blank page of 192 points) keeps its
+    /// words and its send button inside it: less air, a smaller least
+    /// room for the words, no word of where Return goes.
+    nonisolated static let tightField: CGFloat = 300
+    nonisolated static func tight(_ width: CGFloat) -> Bool { width < tightField }
+
+    private func field(tight: Bool) -> some View {
         // Match the circular ends of the AppKit backdrop beneath the fill.
         let capsule = Capsule(style: .circular)
         let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -333,13 +339,14 @@ struct OasisOmnibox: View {
                     .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }
             AddressField(browser: browser, tab: tab, size: 23, centered: true, textColor: dark ? .white : Palette.NS.ink)
-                .frame(minWidth: Self.wordsRoom, maxWidth: .infinity)
+                .frame(minWidth: tight ? 48 : Self.wordsRoom, maxWidth: .infinity)
                 .layoutPriority(1)
                 .frame(height: 32)
             // Where Return goes, while there are words to send: ⌘T's field
-            // and ⌘L's look the same, and ⌘T over ⌘L keeps the words.
-            if hasWords, browser.active?.isBlank == false {
-                Text(browser.launching ? "New tab" : "This tab")
+            // and ⌘L's look the same, and ⌘T over ⌘L keeps the words; over
+            // a peek, the peek.
+            if hasWords, browser.active?.isBlank == false, !tight {
+                Text(browser.launching ? "New tab" : browser.editingPeek ? "Peek" : "This tab")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(dark ? Color.white.opacity(0.7) : Palette.ink.opacity(0.62))
                     .lineLimit(1)
@@ -365,8 +372,8 @@ struct OasisOmnibox: View {
         .foregroundStyle(dark ? Color.white : Palette.ink)
         .animation(Motion.quick, value: browser.siteChip)
         .frame(minHeight: Self.fieldHeight)
-        .padding(.leading, 28)
-        .padding(.trailing, 19)
+        .padding(.leading, tight ? 14 : 28)
+        .padding(.trailing, tight ? 8 : 19)
         .background {
             if dark {
                 capsule.fill(

@@ -41,7 +41,7 @@ final class ColumnCarryTests: XCTestCase {
         slot.shown.first?.frame = slot.bounds
         browser.window = window
         browser.columnRows = nil
-        addTeardownBlock { ColumnCarry.cancel(in: slot) }
+        addTeardownBlock { ColumnCarry.cancel(in: slot); withExtendedLifetime(window) {} } // [savannah] browser.window is weak: kept till the test is done
         return (browser, slot)
     }
 

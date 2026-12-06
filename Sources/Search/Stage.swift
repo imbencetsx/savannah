@@ -112,7 +112,7 @@ struct Page: View {
 
             if let failure = tab.failure {
                 ConnectionErrorPage(tab: tab, message: failure) // [savannah]
-                    .id(tab.failedAt)
+                    .id(tab.failedAt) // [savannah]
                     .transition(.opacity)
             }
 

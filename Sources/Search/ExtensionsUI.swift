@@ -231,6 +231,7 @@ struct ExtensionsPage: View {
                                 .textSelection(.enabled)
                         }
                     }
+                    .layoutPriority(1) // [savannah] a narrow tab squeezed the name out first
                     Spacer(minLength: 8)
                     if sites {
                         RunsOn(item: item, extensions: extensions)

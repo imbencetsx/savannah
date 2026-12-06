@@ -24,6 +24,7 @@ final class ExtensionPinnedTabTests: XCTestCase {
     }
 
     func testActionTargetExcludesTheBackgroundFallback() async throws { // [savannah]
+        // [savannah] begin
         _ = NSApplication.shared
         let (folder, context) = try await context()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -36,20 +37,27 @@ final class ExtensionPinnedTabTests: XCTestCase {
         let privateTab = Tab(shy: true)
         let active = Tab()
         let extensions = Extensions.shared
+        // [savannah] end
 
+        // [savannah] begin
         browser.showRow([pin, privateTab], active: privateTab.id)
         XCTAssertTrue(extensions.activeAdapter(of: browser, for: context)?.tab === pin)
         XCTAssertNil(extensions.activeAdapter(of: browser, for: context, allowingPrivateFallback: false))
+        // [savannah] end
 
+        // [savannah] begin
         browser.activeID = nil
         XCTAssertNil(extensions.activeAdapter(of: browser, for: context))
         browser.activeID = pin.id
         XCTAssertNil(extensions.activeAdapter(of: browser, for: context, allowingPrivateFallback: false))
+        // [savannah] end
 
+        // [savannah] begin
         browser.showRow([pin, active], active: active.id)
         XCTAssertTrue(extensions.activeAdapter(of: browser, for: context, allowingPrivateFallback: false)?.tab === active)
         XCTAssertTrue(pin.asleep)
     }
+        // [savannah] end
 
     func testAnExtensionsPinIsForThisRunOnlyAndNeverSaved() async throws {
         _ = NSApplication.shared

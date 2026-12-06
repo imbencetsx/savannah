@@ -360,6 +360,7 @@ enum YouTubeAds {
                 if (!cutFirst && !stripped[id]) return;
                 var at = seconds(query.get('t') || query.get('start')), href = location.href;
                 var until = Date.now() + 10000, retried = false, kickAt = 0;
+                var watchedPause = null, pausedByThem = false; // [savannah] a pause after the kick, at 0:00 too
                 (function look() {
                   if (location.href !== href || Date.now() > until) return;
                   var player = document.getElementById('movie_player');
@@ -382,7 +383,14 @@ enum YouTubeAds {
                     // was still booting and the video is still black 2.5s later, retry once.
                     // Paused by the person meanwhile: theirs, never restarted.
                     // A video held black stays paused === false (#2051 review).
-                    if (video && video.paused && video.currentTime > 0) return;
+                    // [savannah] begin: told by the pause itself, not by
+                    // the time: paused at the very start it read as 0.
+                    if (video && watchedPause !== video) {
+                      watchedPause = video;
+                      try { video.addEventListener('pause', function () { pausedByThem = true; }, { once: true }); } catch (e) {}
+                    }
+                    if (video && video.paused && (video.currentTime > 0 || pausedByThem)) return;
+                    // [savannah] end
                     if (!retried && Date.now() - kickAt >= 2500) {
                       retried = true;
                       kicked[id] = Date.now();
@@ -435,7 +443,7 @@ enum YouTubeAds {
             }
             var token = {};
             watching[id] = token;
-            var until = Date.now() + 15000, since = 0, playingSince = 0;
+            var until = Date.now() + 15000, since = 0, playingSince = 0, played = false; // [savannah] played: seen playing at all
             (function look() {
               try {
                 if (watching[id] !== token) return;
@@ -451,6 +459,7 @@ enum YouTubeAds {
                   // reused <video> transiently holding the previous video's
                   // currentTime/readyState on a related click never aborts the watch (#2028).
                   if (videoPlaying(video)) {
+                    played = true; // [savannah]
                     if (!playingSince) playingSince = Date.now();
                     if (Date.now() - playingSince >= 300) { delete watching[id]; return; }
                     setTimeout(look, 100);
@@ -461,10 +470,14 @@ enum YouTubeAds {
                   // Only on the way out of playing: reset every look, since
                   // would never reach its second.
                   if (playingSince) {
-                    if (video && video.paused) { delete watching[id]; return; }
+                    // [savannah] its pause check is below, kept past a stall
                     playingSince = 0;
                     since = 0;
                   }
+                  // [savannah] begin: played once, then paused: theirs, however
+                  // long ago it played (a stall between reset playingSince)
+                  if (played && video && video.paused) { delete watching[id]; return; }
+                  // [savannah] end
                   // A video starts within a second of the player having it;
                   // one held stays black for 5 or more. Only one still not
                   // playing a second after the player has it is started again, at

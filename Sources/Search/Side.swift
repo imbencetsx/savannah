@@ -244,7 +244,7 @@ struct SideBar: View {
     /// off the left and the door under the zoom button (idea 1010).
     @MainActor static func lights(_ width: CGFloat, lightsAway: Bool, fold: Bool, prefs: Preferences) -> CGFloat {
         lightsAway ? 0 : max(0, min(Metrics.sideLights + Lights.shift, // [savannah]
-                                    width - 20 - helmWidth(width, lightsAway: lightsAway, fold: fold, prefs: prefs) - foldDoor(fold)))
+                                    width - 20 - helmWidth(width, lightsAway: lightsAway, fold: fold, prefs: prefs) - foldDoor(fold))) // [savannah]
     }
     /// The fold door, when asked for, only where it fits clear of the zoom
     /// button (Metrics.sideLightsLeast): narrower, it goes, as Safari's does,
@@ -526,7 +526,7 @@ struct SideBar: View {
                 if browser.columnGlass {
                     GlassGround(prefs: prefs, look: browser.wash, frosted: true)
                 } else if browser.foldedColumnGlass { // [savannah] a folded column floats on glass
-                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner)
+                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner) // [savannah]
                 } else if overHome {
                     Palette.ground.opacity(HomeBackground.chromeTint)
                 } else if browser.columnGround {
@@ -1011,6 +1011,7 @@ struct SideBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(shown) { line in
                         previewLine(line, row: row, pill: pill)
+                            .environment(\.sidePreviewCopy, true) // [savannah]
                             .padding(.bottom, line.after)
                     }
                 }
@@ -1151,7 +1152,7 @@ struct SideBar: View {
         let pins = browser.squarePins.count
         let pinBlock = pins == 0 ? 0 : (pinCells(pins).map(\.maxY).max() ?? 0) + 10
         let address = !icons && prefs.addressLine && !prefs.toolbar && browser.active != nil // [savannah] the address line's own height
-            ? prefs.sidebarSize(.addressHeight) + 6 : 0
+            ? prefs.sidebarSize(.addressHeight) + 6 : 0 // [savannah]
         return top + address + (prefs.extensionsAtAddressShown ? extensionRows : 0) + pinBlock + marksHeight + rowsHeight // [savannah]
     }
 
@@ -1382,7 +1383,7 @@ struct SideBar: View {
                                      land: { land(tab, $0) }) { browser.move(tab, to: $0) })
             }
             if let ghost, let tab = crossingTab {
-                PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height,
+                PinGhost(tab: tab, width: all[ghost].width, height: all[ghost].height, // [savannah]
                          iconSize: prefs.pinMark(in: min(all[ghost].width, all[ghost].height))) // [savannah]
             }
         } }
@@ -2157,13 +2158,7 @@ struct SideBar: View {
         // The column's menu on a right-click, as round it.
         .overlay { RightClick(menu: columnMenu) }
         // Where it is drawn, for the bench (`columnscroll`). Test runs only.
-        .background {
-            if Store.testing {
-                Color.clear
-                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { SideBar.newTabRow = $0 }
-                    .onDisappear { SideBar.newTabRow = nil }
-            }
-        }
+        .modifier(NewTabRowMeasure()) // [savannah] the row's own, never a preview copy's (Store.testing only, as before)
     }
 
     /// The doors from one end of the column to the other, the top fading
@@ -2888,7 +2883,7 @@ private struct SideRow: View, Equatable {
                     // The page is translated (Translate.swift).
                     TranslateSign(tab: tab, colour: colour)
                     TitleAtRest(label: tab.label, rest: rest, shown: atRest, hovering: hovering,
-                                size: prefs.sideTitle, colour: ink, roomy: true, dim: putAway || dim, memory: memory, tidy: tab.glint,
+                                size: prefs.sideTitle, colour: ink, roomy: true, dim: putAway || dim, memory: memory, tidy: tab.glint, // [savannah]
                                 unread: tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil) // [savannah] unread count by the title
                 }
             }

@@ -821,9 +821,11 @@ struct Helm: View {
             // greyed, so the row doesn't shift when a tab arrives.
             Helm.stack(vertical) {
                 // [savannah] arrows, not chevrons, at Sidebar sizing's width
+                // [savannah] begin
                 if !browser.prefs.hidesBack { Door(icon: "arrow.left", width: buttonWidth) {} }
                 if !browser.prefs.hidesForward { Door(icon: "arrow.right", width: buttonWidth) {} }
                 if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise", width: buttonWidth) {} }
+                // [savannah] end
             }
             .opacity(Helm.dimmed)
             .allowsHitTesting(false)
@@ -840,7 +842,7 @@ struct Helm: View {
         @ObservedObject var tab: Tab
         @ObservedObject var nav: Navigation
         let vertical: Bool // [savannah] Search: var vertical = false
-        let buttonWidth: CGFloat
+        let buttonWidth: CGFloat // [savannah]
 
         var body: some View {
             let back = !tab.isBlank && nav.canGoBack
@@ -881,7 +883,7 @@ struct Helm: View {
                     icon: nav.loading ? "xmark" : "arrow.clockwise",
                     // Stop's ⌘. is the Mac's own, not one of Settings › Shortcuts.
                     help: nav.loading ? "Stop   ⌘." : "Reload",
-                    shortcut: nav.loading ? nil : "view.reload",
+                    shortcut: nav.loading ? nil : "view.reload", // [savannah]
                     width: buttonWidth // [savannah]
                 ) {
                     if nav.loading { tab.stop() } else { browser.reload() }
@@ -1266,7 +1268,7 @@ private struct TabPill: View, Equatable {
                 // The page is translated (Translate.swift).
                 TranslateSign(tab: tab, colour: colour)
                 TitleAtRest(label: tab.label, rest: rest, shown: atRest, hovering: hovering,
-                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint,
+                            size: 12.5, colour: colour, roomy: false, dim: dim, record: tab.id, memory: memory, tidy: tab.glint, // [savannah]
                             unread: tab.pin == nil || prefs.showsPinCounts ? tab.unreadBesideTitle : nil) // [savannah] unread count by the title
             }
 
@@ -1505,7 +1507,7 @@ struct Carried: ViewModifier {
                         // of it as soon as it is elsewhere.
                         let crossed = !overPage && cross?(value.location) == true
                         if !overPage, vertical, let browser, // [savannah] Sidebar sizing's inset; Search: 10
-                           value.location.x < -browser.prefs.sideInset || value.location.x > browser.prefs.columnWidth - browser.prefs.sideInset {
+                           value.location.x < -browser.prefs.sideInset || value.location.x > browser.prefs.columnWidth - browser.prefs.sideInset { // [savannah]
                             overPage = true
                             travel = Carried.leading(of: index, in: steps) - start
                         }
@@ -2351,9 +2353,11 @@ struct TabMenu: View {
         // to. Not the tab on screen, nor one that has to stay awake (#310).
         // Something typed asks first (idea 1654).
         // [savannah] Unload Tab in place of Search's Put to Sleep (sleepByHand):
+        // [savannah] begin
         // a pin too, marked unloaded by hand, and kept so across launches.
         Button("Unload Tab") { browser.unload(tab) }
             .disabled(browser.unloadReason(tab) != nil)
+        // [savannah] end
         Divider()
         if browser.putsAway(tab) {
             // A grouped tab's page: put away, as its minus does, or closed

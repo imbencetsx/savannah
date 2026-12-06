@@ -693,7 +693,7 @@ struct ContentView: View {
             // again thirty times a second, the page juddered along its right
             // edge and overshot the window with the spring (see `room`).
             // [savannah] Except a sidebar toggle: the page resizes with its
-            // animation (followsSidebar). A drag or the strip still slides.
+            // animation (followsSidebar). A drag or the strip still slides. // [savannah]
             //
             // With the tabs down the side the page is a card on the window's
             // ground: a gap on the far side and along the bottom here, at the
@@ -1397,9 +1397,11 @@ struct ContentView: View {
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
             // [savannah] Set elsewhere with Sidebar sizing (experimental).
+            // [savannah] begin
             .onChange(of: Lights.centre) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
+            // [savannah] end
             .onChange(of: browser.prefs.columnWidth) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
@@ -1413,7 +1415,7 @@ struct ContentView: View {
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
             // [savannah] GreyLights stand in for the window's buttons all the
-            // time, not only while away (Search's RestingLights came up here).
+            // time, not only while away (Search's RestingLights came up here). // [savannah]
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                 browser.tabSwitcher.cancel()
                 if browser.commandHeld { browser.commandHeld = false }
@@ -1801,7 +1803,7 @@ struct ContentView: View {
         Lights.keep(window, centreX: { window in
             browser.prefs.sidebar && browser.prefs.sidePosition == .right
                 ? window.frame.width - (edges.side ?? browser.prefs.columnWidth) + Lights.centre.x
-                // Stacked down the column of icons, they stay in its middle.
+                // Stacked down the column of icons, they stay in its middle. // [savannah]
                 : browser.prefs.iconColumn ? Lights.stackedX : Lights.centre.x // [savannah]
         }, vertical: { _ in browser.prefs.iconColumn }, drop: { _ in
             browser.columnFloats ? Metrics.cardGap : 0

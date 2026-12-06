@@ -161,4 +161,30 @@ final class GreyLights: NSView {
 
     /// Let the native buttons handle clicks and accessibility.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// The window or the app coming to the front or going behind: the grey
+    /// made again for it, and shown again with the pointer away from the
+    /// buttons. Mouse moves alone told it only while the window had the keys.
+    private var watching: [NSObjectProtocol] = []
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        watching.forEach(NotificationCenter.default.removeObserver)
+        watching = []
+        guard let window else { return }
+        let center = NotificationCenter.default
+        let names: [(NSNotification.Name, AnyObject?)] = [
+            (NSWindow.didBecomeKeyNotification, window), (NSWindow.didResignKeyNotification, window),
+            (NSApplication.didBecomeActiveNotification, NSApp), (NSApplication.didResignActiveNotification, NSApp),
+        ]
+        watching = names.map { name, object in
+            center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshHover() }
+            }
+        }
+    }
+
+    deinit {
+        watching.forEach(NotificationCenter.default.removeObserver)
+    }
 }

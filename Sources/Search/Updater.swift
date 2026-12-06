@@ -55,8 +55,10 @@ final class Updater: ObservableObject {
     }
 
     static var enabled: Bool { // [savannah]
+        // [savannah] begin
         overridden || (Bundle.main.infoDictionary?["SearchAllowsUpstreamUpdates"] as? Bool) != false
     }
+        // [savannah] end
 
     struct Release: Equatable {
         let version: String

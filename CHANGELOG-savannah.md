@@ -68,6 +68,25 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Settings in a tab under 500 points wide: the pictures in Appearance wrap
+  onto a second line instead of running off the edge, and every line under
+  a row stacks its control under its words. ⌘T's floating field over a
+  narrow page fits it, and says "Peek" when it will open in the peek.
+- A peek's floating field keeps the address under the page it was opened
+  over, as wide as that page, on a page Settings or History draws too.
+- The split line in a narrow sidebar: a page that plays or loads shows that
+  in the mark's place, and the cross takes the mark's place on hover.
+- Review fixes (PR #18): a bookmark row saves only what was changed in it;
+  the pairing code field is reachable with VoiceOver; tabs moved to another
+  window keep their order and aren't swallowed as blanks; form filling
+  skips hidden fields; a space swipe that another one overtook no longer
+  glides; History's spread opens the page it lists; full-screen honours
+  Reduce Motion; PDF exports wait their turn and keep the side scroll;
+  connection warnings clear with the page; the grey lights follow the
+  window becoming key; the navigation buttons under the lights fit a narrow
+  column; scripts for subframes run in subframes; a YouTube video paused
+  at its start, or after a stall, stays paused; an agent's session asking
+  for a space that is gone is refused before it is admitted.
 - Settings in a very narrow tab puts each row's control under its words,
   which broke a letter to a line beside a picker; the sections' menu and
   Find a setting stay inside the tab, whatever the section's width, and

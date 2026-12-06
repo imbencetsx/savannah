@@ -183,7 +183,7 @@ struct IPhoneAskNewTab: View {
         if !dismissed, IPhoneAsk.newTabShows(in: browser) {
             GeometryReader { page in
                 let width = OasisOmnibox.fieldWidth(in: page.size.width) // [savannah]
-                let grid = HomeGrid.height(browser, width: width)
+                let grid = HomeGrid.height(browser, width: width) // [savannah]
                 IPhoneAskLine(spot: .newTab, centred: true)
                     .frame(width: width) // [savannah]
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

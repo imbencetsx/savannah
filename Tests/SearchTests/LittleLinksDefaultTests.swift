@@ -2,8 +2,10 @@ import XCTest
 @testable import Search
 
 /// Links from other apps open as a full tab unless small windows are turned [savannah]
+// [savannah] begin
 /// on, new install or old (Preferences.settleLittleLinks), each in a
 /// settings suite of its own, removed afterwards.
+// [savannah] end
 final class LittleLinksDefaultTests: XCTestCase {
     private var suite = ""
     private var store: UserDefaults!

@@ -21,7 +21,7 @@ final class DefaultsOnTests: XCTestCase {
     /// "wheel.smooth" was on from 25 Nov 2026 until 27 Nov: off again, it
     /// cost about four times the CPU per notch.
     static let offKeys = ["fold.loadingLine", "search.suggest", "pages.bounce", "passwords.fill.prove", "tabs.lazy", "links.little.tabs", // [savannah]
-                          "wheel.smooth", "tabs.newAfterLast"]
+                          "wheel.smooth", "tabs.newAfterLast"] // [savannah]
 
     private func read(_ prefs: Preferences) -> [String: Bool] {
         ["privacy.httpsFirst": prefs.triesHTTPSFirst && HTTPSFirst.on,
@@ -101,7 +101,7 @@ final class DefaultsOnTests: XCTestCase {
                             // Off until 27 Nov 2026, on for everyone since.
                             "newtab.recent"]
     static let retiredOff = ["tabs.reading", "tabs.give", "reader.twins", "field.hidesPage", "tabs.clickAddressOnly", "pages.bounce", // [savannah]
-                             "tabs.newAfterLast"]
+                             "tabs.newAfterLast"] // [savannah]
 
     func testRetiredSwitchesAreFixedWhateverTheLineSays() {
         let store = Store.settings
@@ -252,7 +252,7 @@ final class DefaultsOnTests: XCTestCase {
         XCTAssertFalse(prefs.capturesPages || prefs.sitesStyles || SiteStyles.shared.on || prefs.homeGrid)
         XCTAssertFalse(prefs.lightMotion || prefs.floatMinimizes || Float.minimizes || prefs.pinFolders)
         XCTAssertFalse(prefs.commandBar || prefs.showsPlayer || prefs.showsPinCounts) // [savannah]
-        XCTAssertTrue(prefs.newTabAfterLast)
+        XCTAssertTrue(prefs.newTabAfterLast) // [savannah]
         XCTAssertFalse(prefs.meetPiP || MeetPiP.on || prefs.pinPreviews || prefs.holdsHistory || PageView.holdsHistory)
         XCTAssertFalse(prefs.showsUpdateReady || prefs.pinsKeepSite || prefs.recentInNewTab)
         XCTAssertTrue(prefs.showsReading && prefs.tabsGive && prefs.readsTwins && prefs.fieldHidesPage

@@ -402,7 +402,7 @@ final class Bench {
             }
         }
 
-        // Spoof Mode, Unload Tab, connection warnings and Glass tuning (SavannahBench).
+        // Spoof Mode, Unload Tab, connection warnings and Glass tuning (SavannahBench). // [savannah]
         if SavannahBench.handles(verb, request, browser, answer, find: { find($0, in: $1) }, missing: missing) { return } // [savannah]
         switch verb {
         case "layouts":
@@ -1877,6 +1877,7 @@ final class Bench {
             let steps = max(1, request["steps"] as? Int ?? 12)
             let from = window.frame
             // Animated, as AppKit animates it: a live resize, start to end, [savannah]
+            // [savannah] begin
             // as a hand dragging the corner has (Glass tuning, GlassTune.swift).
             if request["animate"] as? Bool == true {
                 var frame = from
@@ -1888,6 +1889,7 @@ final class Bench {
                 }
                 return
             }
+            // [savannah] end
             func step(_ n: Int) {
                 let t = CGFloat(n) / CGFloat(steps)
                 var frame = from
@@ -6230,10 +6232,12 @@ final class Bench {
             let deeper = request["security"] as? Bool == true
             // On the ground: off screen there is no glass to stand on.
             // "hub": the address bar's panel (SiteHub) instead. [savannah]
+            // [savannah] begin
             let content: AnyView = request["hub"] as? Bool == true
                 ? AnyView(SiteHub(browser: browser, tab: tab) {}.fixedSize().background(Color(nsColor: .windowBackgroundColor)))
                 : AnyView(SiteCard(browser: browser, tab: tab, deeper: deeper) {}.fixedSize().background(Palette.ground))
             let host = NSHostingView(rootView: content)
+            // [savannah] end
             host.frame = NSRect(origin: .zero, size: host.fittingSize)
             let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.appearance = NSApp.effectiveAppearance

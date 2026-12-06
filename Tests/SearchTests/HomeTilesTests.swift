@@ -380,6 +380,7 @@ final class HomeTilesTests: XCTestCase {
         let saved = browser.bookmarks.roots
         let was = browser.prefs.homeTiles
         let instant = Motion.instant // [savannah]
+        // [savannah] begin
         defer {
             Motion.instant = instant
             browser.prefs.homeTiles = was
@@ -388,6 +389,7 @@ final class HomeTilesTests: XCTestCase {
         }
         // Capture the settled field in this host, which never joins a window.
         Motion.instant = true
+        // [savannah] end
         browser.prefs.homeTiles = true
         let names = ["Mail", "Calendar", "News", "GitHub", "Figma", "Music", "Docs", "Maps", "Photos", "Weather", "Notes", "The Very Long Name of a Newspaper Site"]
         // Two icons known, as browsing would have left them; the rest letters.

@@ -123,7 +123,7 @@ struct UserScriptPattern: Equatable, Sendable {
             hostRegex = escapeRegex(hostPart)
         }
 
-        let pathRegex = globToRegex(pathPart)
+        let pathRegex = globToRegex(unescapingUnreserved(pathPart)) // [savannah] the pattern's escapes as the address's (normalized): /%61dmin/ is /admin/
         return UserScriptPattern(raw: trimmed, regexPattern: "^\(schemeRegex)://\(hostRegex)\(pathRegex)$")
     }
 
@@ -532,7 +532,8 @@ final class UserScripts: ObservableObject {
     /// Returns nothing when disabled, for private tabs, or for non-http(s) URLs.
     func scripts(for url: URL?, shy: Bool = false) -> [WKUserScript] {
         guard on, !shy, let url else { return [] }
-        return loaded.filter { $0.matches(url) }.map(\.script)
+        // [savannah] a script for frames too goes in whatever the page's own address: a frame of its may be one it matches, and the check in `wrap` keeps it to those
+        return loaded.filter { $0.matches(url) || !$0.script.isForMainFrameOnly }.map(\.script) // [savannah]
     }
 
     /// Creates the Scripts folder if needed and opens it in Finder.

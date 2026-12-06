@@ -78,8 +78,10 @@ final class SettingsIndexTests: XCTestCase {
             XCTAssertEqual(prefs.floatOwn, .tabs)
             XCTAssertEqual(prefs.peekChoice, .shift)
             XCTAssertTrue(prefs.floatingNewTab) // [savannah]
+            // [savannah] begin
             prefs.floatingNewTab = false
             XCTAssertFalse(Preferences().floatingNewTab)
+            // [savannah] end
             // Nothing written just for reading them.
             for key in ["pins.home", "pins.peek", "pages.120.mode", "swipe.history", "tabs.address"] {
                 XCTAssertNil(Store.settings.object(forKey: key), key)
@@ -144,8 +146,10 @@ final class SettingsIndexTests: XCTestCase {
                 prefs.glass = true
                 prefs.usesSpaces = true
                 // [savannah] Transparency and Grain stay in Settings with
+                // [savannah] begin
                 // spaces on too, beside the space's Colour….
                 XCTAssertTrue(SettingsIndex.applies(row, prefs))
+                // [savannah] end
                 prefs.usesSpaces = false
                 XCTAssertTrue(SettingsIndex.applies(row, prefs))
             }
@@ -287,12 +291,12 @@ final class SettingsIndexTests: XCTestCase {
             let layout = prefs.tabsLayout
             XCTAssertFalse(prefs.looksLikeArc)
             // Floating new tabs, floating video and peek are already on. [savannah]
-            XCTAssertEqual(prefs.setUpLikeArc().count, 6)
+            XCTAssertEqual(prefs.setUpLikeArc().count, 6) // [savannah]
             XCTAssertTrue(prefs.looksLikeArc)
             prefs.restore(before)
             XCTAssertEqual(prefs.tabsLayout, layout)
             XCTAssertFalse(prefs.usesSpaces || prefs.listsPins || prefs.pinsKeepSite) // [savannah]
-            XCTAssertTrue(prefs.floatingNewTab)
+            XCTAssertTrue(prefs.floatingNewTab) // [savannah]
             XCTAssertEqual(prefs.tabLife, .never)
             XCTAssertFalse(prefs.swipeBackCloses)
         }

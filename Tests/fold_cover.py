@@ -6,9 +6,9 @@ split suite's harness: started hidden in a world of its own, no window shown,
 moved or resized, everything removed afterwards.
 
 With Reduce animations on, the sidebar waits for a slow page's new frame [savannah]
-before hiding, up to 0.12 s. The strip of the page that has yet to draw is
-covered with its background colour until WebKit catches up.
-Animated sidebar toggles resize the viewport as they move (fold_flash.py).
+before hiding, up to 0.12 s. The strip of the page that has yet to draw is [savannah]
+covered with its background colour until WebKit catches up. [savannah]
+Animated sidebar toggles resize the viewport as they move (fold_flash.py). [savannah]
 
 And ⌘S with the column out over the page (the pointer at the edge brought
 it): it stays where it is. It was put away for a frame, the page bare where

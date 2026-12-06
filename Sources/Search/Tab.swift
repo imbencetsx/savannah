@@ -567,7 +567,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
     }
     /// [savannah] Where a failed load can go on from (ConnectionWarnings.swift).
-    let connection = TabConnection()
+    let connection = TabConnection() // [savannah]
     /// Tries at a page that failed on its lookup (DNSRetry.swift).
     private(set) lazy var dnsRetry: DNSRetry = {
         dnsRetryMade = true
@@ -1310,7 +1310,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         if let name, !name.isEmpty { return name }
         if let page { return page.title }
         let host = pageAddress?.host() // [savannah] unread counts (Unread.title)
-        if atPinnedPage, let pinTitle, !pinTitle.isEmpty { return Unread.title(pinTitle, host: host) }
+        if atPinnedPage, let pinTitle, !pinTitle.isEmpty { return Unread.title(pinTitle, host: host) } // [savannah]
         if popup, let host = address?.host(), !host.isEmpty {
             return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         }
@@ -1350,6 +1350,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // extension can hand over one of its own.
         FrameRate.apply(to: configuration.preferences)
         ClickIDs.apply(to: configuration.preferences, shy: shy)
+        Web.tabLinks(configuration.preferences) // [savannah] the switch as it is now: turned since the configuration was made, it reached only pages already open
         let web = PageView(frame: .zero, configuration: configuration)
         // The trackpad pinch is WebKit's own: it magnifies what is on screen
         // and lets you move around inside it, the way pinching does everywhere

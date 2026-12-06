@@ -19,8 +19,10 @@ import SwiftUI
 // The tabs of the column with titles, of the row across the top and the
 // pinned squares (unless Glass on pinned squares is off), which have a pane
 // of their own over the grid. A pinned square in colour keeps its own
+// [savannah] begin
 // ground, as do the map of the spaces and two pages split. The column as
 // icons only has the glass glide from tile to tile as it does from row to
+// [savannah] end
 // row ([savannah]).
 //
 // Both panes are moved by one spring of their own (LensMotion) rather than

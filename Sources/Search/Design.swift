@@ -87,7 +87,7 @@ struct Greys {
     /// all but vanished into the colour.
     let faint: Color
     /// Secondary icons and labels, such as the address bar's buttons. [savannah]
-    let controlInk: Color
+    let controlInk: Color // [savannah]
     /// The hover of something that rests on `tile` (a pinned square): a
     /// step above it, short of `pinLive`. The plain `hover` is no darker
     /// than `tile` on the white (0.035 against 0.035), so a pin under the
@@ -108,6 +108,7 @@ struct Greys {
                              washOnTile: shade(0.0324, 0.0452), hoverOnTile: shade(0.0108, 0.0169),
                              muted: shade(0.4241, 0.5459), faint: shade(0.1309, 0.2649), controlInk: Palette.muted) // [savannah]
 
+    // [savannah] begin
     /// Lift the controls over the dark glass while letting the space tint
     /// show through. The window's glass and tint are drawn separately.
     private static let liquidDark = Greys(wash: .white.opacity(0.13), hover: .white.opacity(0.10),
@@ -115,14 +116,19 @@ struct Greys {
                                          washOnTile: .white.opacity(0.0492), hoverOnTile: .white.opacity(0.0164),
                                          muted: .white.opacity(0.63), faint: .white.opacity(0.36),
                                          controlInk: .white.opacity(0.65))
+    // [savannah] end
 
+    // [savannah] begin
     @MainActor static func chrome(for browser: Browser, onFrame: Bool = false, scheme: ColorScheme) -> Greys {
         if scheme == .dark && browser.glassy && browser.prefs.glassStyle.usesLiquidGlass {
             return liquidDark
         }
+    // [savannah] end
         if let arc = ArcMode.greys(for: browser, onFrame: onFrame) { return arc } // [savannah] Arc mode's raised rows
+        // [savannah] begin
         return onFrame ? .frame : .white
     }
+        // [savannah] end
 
     private static func shade(_ light: CGFloat, _ dark: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -246,8 +252,10 @@ enum Metrics {
     static let fullStrip: CGFloat = 52 // [savannah]
     @MainActor static var strip: CGFloat {
         let prefs = Shared.prefs // [savannah]
+        // [savannah] begin
         if prefs.sidebar, !prefs.iconColumn, !prefs.toolbar { return prefs.sidebarSize(.topBar) }
         return prefs.compactStrip && !prefs.sidebar ? 36 : fullStrip
+        // [savannah] end
     }
     /// With the tabs down the side the page is a card: this far from the
     /// window's edges (and from the column, folded away), and its corners

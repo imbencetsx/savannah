@@ -93,7 +93,7 @@ final class FullScreenTransition: NSObject, NSWindowDelegate {
     static func zoom(_ window: NSWindow, to frame: NSRect, within duration: TimeInterval, done: @escaping () -> Void) {
         window.alphaValue = 1
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = Motion.seconds(min(zoomTime, duration * 0.9))
+            context.duration = Motion.reduced ? 0 : Motion.seconds(min(zoomTime, duration * 0.9)) // [savannah] none with Reduce Motion
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             context.allowsImplicitAnimation = true
             window.animator().setFrame(frame, display: true)

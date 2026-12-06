@@ -1106,10 +1106,15 @@ final class AgentControl: ObservableObject {
         // "Always allow" is for a program, not a profile: a space of another
         // profile than the window's, or one that isn't there, is asked.
         let sameProfile = session.askedFor == nil || session.wanted.map { $0.profileID == session.browser?.profileID } == true
-        guard sameProfile, let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed,
+        // [savannah] begin: a space asked for that isn't there is asked
+        // about, before anything is allowed or remembered, and answered as
+        // Don't Allow is (answer), so names can't be tried.
+        let there = Self.reachable(session)
+        guard sameProfile, there, let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed,
                                            among: trust.remembered) else {
             if !trust.requirements(for: session.client).isEmpty {
-                let why = sameProfile ? "what started it didn't pass" : "it asked for a space of another profile"
+                let why = !there ? "the space it asked for isn't there" : sameProfile ? "what started it didn't pass" : "it asked for a space of another profile"
+        // [savannah] end
                 Self.log.notice("\(session.client, privacy: .public) is remembered, but \(why, privacy: .public): asking")
             }
             return
@@ -1122,10 +1127,19 @@ final class AgentControl: ObservableObject {
         seen.path = session.launcher?.path ?? entry.path
         trust.used(seen)
         Self.log.notice("allowed automatically: \(session.client, privacy: .public), started by \(session.launcher?.identifier ?? "", privacy: .public) of team \(session.launcher?.team ?? "", privacy: .public)")
-        _ = arrive(session)
-        admitted(session)
+        // [savannah] arrive and admitted: below, and only once it is there
         let hello = session.hello
         session.hello = nil
+        // [savannah] begin: allowed only once it is there
+        guard arrive(session) else {
+            hello?(AgentRefusal(code: "not_allowed", message: "You were not allowed to use Search").said)
+            DispatchQueue.main.async { [weak self, weak session] in
+                if let self, let session { self.end(session, "not allowed") }
+            }
+            return
+        }
+        admitted(session)
+        // [savannah] end
         hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "remembered": true, "profile": Self.profileName(session),
                 "space": Self.spaceName(session)])
         began(session)

@@ -54,9 +54,12 @@ extension Browser {
 }
 
 struct CopiedAddressToast: View { // [savannah]
+    // [savannah] begin
     let address: URL
     let text: String
+    // [savannah] end
 
+    // [savannah] begin
     var body: some View {
         HStack(spacing: 10) {
             Text(text)
@@ -80,3 +83,4 @@ struct CopiedAddressToast: View { // [savannah]
         .shadow(color: .black.opacity(0.20), radius: 10, y: 3)
     }
 }
+    // [savannah] end

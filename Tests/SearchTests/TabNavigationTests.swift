@@ -34,17 +34,21 @@ final class TabNavigationTests: XCTestCase {
     }
 
     func testHTTPFallbackRequiresTheMatchingFailedGET() throws { // [savannah]
+        // [savannah] begin
         let url = try XCTUnwrap(URL(string: "https://example.test:8443/path?q=1"))
         let get = Tab.NavigationAttempt(url: url, isGET: true)
         let form = Tab.NavigationAttempt(url: url, isGET: false)
         let other = Tab.NavigationAttempt(url: url.appendingPathComponent("other"), isGET: true)
+        // [savannah] end
 
+        // [savannah] begin
         XCTAssertEqual(HTTPSFirst.insecureFallback(for: url, code: NSURLErrorSecureConnectionFailed, attempt: get)?.absoluteString,
                        "http://example.test:8443/path?q=1")
         XCTAssertNil(HTTPSFirst.insecureFallback(for: url, code: NSURLErrorSecureConnectionFailed, attempt: form))
         XCTAssertNil(HTTPSFirst.insecureFallback(for: url, code: NSURLErrorSecureConnectionFailed, attempt: other))
         XCTAssertNil(HTTPSFirst.insecureFallback(for: url, code: NSURLErrorServerCertificateUntrusted, attempt: get))
     }
+        // [savannah] end
 
     func testNavFollowsTheLoadAndBackForward() async throws {
         let browser = Browser(record: WindowRecord())

@@ -776,7 +776,7 @@ struct Fold: View {
             // browser since: its buttons and pointer are that one's.
             if Browsers.tradedAway(window, from: browser) { return }
             // The floating card's corners follow the window's ([savannah]).
-            windowRadius = WindowCorners.roundedRadius(of: window)
+            windowRadius = WindowCorners.roundedRadius(of: window) // [savannah]
             window.standardWindowButton(.closeButton)?.superview?.isHidden = lightsOff && !window.styleMask.contains(.fullScreen)
             pointer.window = window
             watch()

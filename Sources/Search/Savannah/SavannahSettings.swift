@@ -127,16 +127,20 @@ enum SavannahSettings {
         switch item.id {
         case "window.glass.clear":
             // Settings has it with spaces on too (see `applies`).
-            detail = "Adjusts how much shows through the glass. Also in a space's Colour…"
+            if detail == "From the space's colour on the glass to clear glass" {
+                detail = "Adjusts how much shows through the glass. Also in a space's Colour…"
+            }
         case "tabs.liquid":
             // The glass rides the sidebar as icons only too (see `applies`).
             more = more?.replacingOccurrences(of: "It bends the tabs it passes over.",
                                               with: "It bends the tabs it passes over, and the sidebar as icons only too.")
         case "tabs.newAfterLast":
             // Savannah leaves no new tab by default (SavannahDefaults).
-            title = "Closing the last tab"
-            detail = "By default, the window shows a pin or stays empty"
-            words.append("new tab")
+            if title == "Leave a new tab when the last tab closes" {
+                title = "Closing the last tab"
+                detail = "By default, the window shows a pin or stays empty"
+                words.append("new tab")
+            }
         default: break
         }
         return SettingsItem(id: item.id, group: item.group, icon: item.icon,

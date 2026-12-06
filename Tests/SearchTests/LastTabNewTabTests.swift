@@ -3,7 +3,7 @@ import XCTest
 @testable import Search
 
 /// Closing the last regular tab selects a pin by default, or clears the [savannah]
-/// window. An earlier choice to leave a new tab beside pins still applies.
+/// window. An earlier choice to leave a new tab beside pins still applies. // [savannah]
 @MainActor
 final class LastTabNewTabTests: XCTestCase {
     override class func setUp() {
@@ -17,8 +17,10 @@ final class LastTabNewTabTests: XCTestCase {
         defer { if let saved { store.set(saved, forKey: "tabs.newAfterLast") } else { store.removeObject(forKey: "tabs.newAfterLast") } }
         store.removeObject(forKey: "tabs.newAfterLast")
         XCTAssertFalse(Preferences().newTabAfterLast) // [savannah]
+        // [savannah] begin
         store.set(true, forKey: "tabs.newAfterLast")
         XCTAssertTrue(Preferences().newTabAfterLast, "turned on, it stays on")
+        // [savannah] end
     }
 
     func testTheLastTabBesidePinsLeavesANewTab() throws {
@@ -81,15 +83,20 @@ final class LastTabNewTabTests: XCTestCase {
     func testLastViewedPinIsPicked() throws { // [savannah]
         try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
             let pin = pins[0] // [savannah]
+            // [savannah] begin
             pin.touch(at: Date().addingTimeInterval(-1))
             pins[1].touch(at: Date().addingTimeInterval(-2))
+            // [savannah] end
             browser.closeTab(tab)
+            // [savannah] begin
             XCTAssertEqual(browser.active?.id, pin.id)
             XCTAssertFalse(pin.asleep)
             XCTAssertFalse(browser.tabs.contains { $0.pin == nil }, "no new tab")
         }
     }
+            // [savannah] end
 
+    // [savannah] begin
     /// A blank tab beside pins all put down: to a pin, not closing the window.
     func testAnEmptyTabBesideSleepingPinsGoesToAPin() throws {
         try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
@@ -98,13 +105,17 @@ final class LastTabNewTabTests: XCTestCase {
             let fresh = try XCTUnwrap(browser.active)
             XCTAssertTrue(fresh.isBlank)
             browser.closeTab(tab)
+    // [savannah] end
             browser.select(fresh) // [savannah]
+            // [savannah] begin
             browser.closeTab(fresh)
             XCTAssertNotNil(browser.active?.pin, "a pin, woken")
             XCTAssertFalse(browser.tabs.contains { $0.pin == nil }, "no new tab")
         }
     }
+            // [savannah] end
 
+    // [savannah] begin
     /// The last open pin put down with nothing else open: the window empty,
     /// the pins still there, rather than a new tab or another pin (the bounce).
     func testThePinPutDownLastLeavesTheWindowEmpty() throws {
@@ -126,7 +137,9 @@ final class LastTabNewTabTests: XCTestCase {
             XCTAssertTrue(pin.asleep)
         }
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testProgrammaticCloseLeavesSleepingPinsAlone() throws {
         try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
             XCTAssertTrue(pins.allSatisfy(\.asleep))
@@ -136,7 +149,9 @@ final class LastTabNewTabTests: XCTestCase {
             XCTAssertTrue(pins.allSatisfy(\.asleep))
         }
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testPageCloseReturnsOnlyToAnAwakePinnedOpener() throws {
         for awake in [false, true] {
             try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
@@ -153,7 +168,9 @@ final class LastTabNewTabTests: XCTestCase {
             }
         }
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testTabSwitchingSelectsABackgroundTabFromAnEmptyWindow() throws {
         try withPinsAndOneTab(newTabAfterLast: false) { browser, _, tab in
             let prefs = browser.prefs
@@ -174,7 +191,9 @@ final class LastTabNewTabTests: XCTestCase {
             XCTAssertTrue(browser.active === background)
         }
     }
+    // [savannah] end
 
+    // [savannah] begin
     func testTakingSuggestionWithNoActiveTabOpensItInFront() throws {
         try withPinsAndOneTab(newTabAfterLast: false) { browser, pins, tab in
             browser.close(tab, wakingPins: false)
@@ -185,7 +204,9 @@ final class LastTabNewTabTests: XCTestCase {
             XCTAssertTrue(pins.allSatisfy(\.asleep))
         }
     }
+    // [savannah] end
 
+    // [savannah] begin
     /// The window's only tab, a page, with no pin: the window left empty.
     func testTheOnlyPageClosedLeavesTheWindowEmpty() throws {
         _ = NSApplication.shared
@@ -197,6 +218,7 @@ final class LastTabNewTabTests: XCTestCase {
             browser.closeFront()
             XCTAssertTrue(browser.tabs.isEmpty)
             XCTAssertNil(browser.active)
+    // [savannah] end
             // [savannah] begin: ⌘T over the empty window is the floating field;
             // Escape leaves the window empty, with no blank tab behind
             let floating = browser.prefs.floatingNewTab
@@ -210,17 +232,19 @@ final class LastTabNewTabTests: XCTestCase {
             XCTAssertTrue(browser.tabs.isEmpty, "Escape leaves the window empty")
             browser.prefs.floatingNewTab = false
             // [savannah] end
+            // [savannah] begin
             browser.launch()
             XCTAssertEqual(browser.tabs.count, 1)
             XCTAssertEqual(browser.active?.isBlank, true)
+            // [savannah] end
         }
     }
 
     private func withPinsAndOneTab(newTabAfterLast: Bool, _ body: (Browser, [Tab], Tab) throws -> Void) throws {
         try withTabs(pins: 2, newTabAfterLast: newTabAfterLast, body) // [savannah]
-    }
+    } // [savannah]
 
-    private func withTabs(pins count: Int, newTabAfterLast: Bool, _ body: (Browser, [Tab], Tab) throws -> Void) throws {
+    private func withTabs(pins count: Int, newTabAfterLast: Bool, _ body: (Browser, [Tab], Tab) throws -> Void) throws { // [savannah]
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let browser = Browser(record: WindowRecord())
@@ -228,18 +252,23 @@ final class LastTabNewTabTests: XCTestCase {
         let store = Store.settings
         let saved = store.object(forKey: "tabs.newAfterLast")
         let previousPreference = prefs.newTabAfterLast // [savannah]
+        // [savannah] begin
         let previousPins = Pins.defs(browser.spaceID)
         let previousRow = browser.readRow(browser.spaceID)
+        // [savannah] end
         defer {
             // [savannah] Search's line taken out here
             browser.closeAll()
             Pins.set(browser.spaceID, previousPins, from: browser) // [savannah]
+            // [savannah] begin
             browser.writeRow(browser.spaceID, previousRow, now: true)
             prefs.newTabAfterLast = previousPreference
             store.set(saved, forKey: "tabs.newAfterLast")
+            // [savannah] end
         }
         prefs.newTabAfterLast = newTabAfterLast
         for tab in browser.tabs { tab.close() } // [savannah]
+        // [savannah] begin
         let pins = try (0..<count).map { index in
             let address = try XCTUnwrap(URL(string: "about:blank#pin-\(index)"))
             let tab = Tab()
@@ -247,10 +276,13 @@ final class LastTabNewTabTests: XCTestCase {
             tab.pin = "\(index)"
             tab.home = address
             return tab
+        // [savannah] end
         }
         let loose = Tab() // [savannah]
+        // [savannah] begin
         loose.restore(url: try XCTUnwrap(URL(string: "about:blank#tab")), title: "Tab")
         browser.showRow(pins + [loose], active: loose.id)
         try body(browser, pins, loose)
+        // [savannah] end
     }
 }

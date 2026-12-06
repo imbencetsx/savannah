@@ -729,7 +729,7 @@ extension Browser {
             // Another profile's, in full screen: this column slides out on
             // Core Animation, and the switch comes a turn later, under it.
             // Only where switchSpace joins it: never rows parked for no switch.
-            if let step, merges, !spaces.contains(where: { $0.id == id }), Spaces.known[id] != nil,
+            if let step, showsSpaces, merges, !spaces.contains(where: { $0.id == id }), Spaces.known[id] != nil, // [savannah] showsSpaces: none to carry with them off
                ColumnCarry.start(self, step: step, speed: nil) {
                 ColumnCarry.afterTurn(self) { SpaceSwipe.switchProfile(self, to: id, arriving: step) }
                 return

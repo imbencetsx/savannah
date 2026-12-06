@@ -106,9 +106,11 @@ final class OmniboxTransitionTests: XCTestCase {
         }
 
         // [savannah] The field's capsule has its send button on the right
+        // [savannah] begin
         // (38 wide, 8 from the text, 19 in from the edge, against 28 on
         // the left): the text sits that much left of the capsule's middle.
         let lean: CGFloat = -(38 + 8 + 19 - 28) / 2
+        // [savannah] end
         for side in [SidebarPosition.left, .right] {
             prefs.sidePosition = side
             prefs.fieldOnWindow = false

@@ -18,6 +18,7 @@ final class Lights: NSObject {
     /// a unified toolbar put it, which Metrics.lights and sideLights are
     /// measured from. Down the strip's middle, however tall it is.
     // [savannah]: where a window without a toolbar has them, 16 in from the
+    // [savannah] begin
     // edge as in other apps, not a toolbar's 26 (the row's gaps below give
     // back the same 10, see Metrics.lights and sideLights).
     // With the titles in the column, Sidebar sizing (experimental) may set
@@ -34,6 +35,7 @@ final class Lights: NSObject {
     static var shift: CGFloat { centre.x - homeX }
     /// Stacked down the column of icons: its middle, as before.
     static let stackedX: CGFloat = 26
+    // [savannah] end
 
     private static var kept: [ObjectIdentifier: Lights] = [:]
 
@@ -159,7 +161,7 @@ final class Lights: NSObject {
     /// card carries them down (`drop`).
     private func band(_ window: NSWindow) -> CGFloat {
         // Set lower than the strip holds (Sidebar sizing), as tall as they need. [savannah]
-        vertical(window) ? Metrics.iconLights + drop(window) : max(Metrics.strip, Lights.centre.y + 12)
+        vertical(window) ? Metrics.iconLights + drop(window) : max(Metrics.strip, Lights.centre.y + 12) // [savannah]
     }
 
     /// Where one button goes: along the row, or down the column, the

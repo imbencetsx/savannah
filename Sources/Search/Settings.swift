@@ -185,7 +185,7 @@ struct SettingsPanel: View {
                 .padding(.top, 26)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .environment(\.settingsCompact, SettingsFit.compactRows(tabWidth)) // [savannah]
-        }
+        } // [savannah]
         // [savannah] begin: the pane's width, not the rows': a row that
         // can't be narrower made the tab wider than its pane, and the rail
         // stayed. Find a setting keeps the keys as the rail comes and goes.
@@ -615,7 +615,7 @@ struct SettingsPanel: View {
     }
 
     private func groups(of page: Page) -> some View {
-        ForEach(SettingsIndex.groups(of: page).filter { !SettingsIndex.items(in: $0.id).isEmpty }
+        ForEach(SettingsIndex.groups(of: page).filter { !SettingsIndex.items(in: $0.id).isEmpty } // [savannah]
                     .filter { $0.id != "updates" || Updater.enabled }) { group in // [savannah] no updater, no Updates
             GroupBlock(title: group.title, icon: group.icon) {
                 Card { rows(SettingsIndex.items(in: group.id).filter(shown), searched: false) }
@@ -724,7 +724,7 @@ struct SettingsPanel: View {
             }
             if !under.isEmpty {
                 lines(of: item)
-                    .padding(.leading, 52)
+                    .padding(.leading, SettingsFit.compactRows(tabWidth) ? 14 : 52) // [savannah] narrow: from the row's edge
                     .padding(.trailing, 14)
                     .padding(.bottom, 10)
             }
@@ -893,13 +893,19 @@ struct SettingsPanel: View {
                         pageControl(line)
                     }
                 } else {
-                    HStack(spacing: 10) {
-                        Text(line.id == "spaces.commandNumbers" ? title(of: line) : shortcuts.relabel(title(of: line)))
+                    // [savannah] begin: narrow, the control under its words,
+                    // as a row's; each named after its line.
+                    let words = line.id == "spaces.commandNumbers" ? title(of: line) : shortcuts.relabel(title(of: line))
+                    let stack = SettingsFit.compactRows(tabWidth)
+                    (stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))) {
+                        Text(words)
+                    // [savannah] end
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.ink)
                             .help(line.detail)
-                        Spacer(minLength: 8)
+                        if !stack { Spacer(minLength: 8) } // [savannah]
                         pageControl(line)
+                            .environment(\.switchLabel, words) // [savannah]
                     }
                     .id(line.id)
                 }
@@ -1917,7 +1923,7 @@ struct Pictures<Option: Hashable>: View {
     @Binding var selection: Option
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        WrapLayout(spacing: 14) { // [savannah] onto a second line where they don't fit
             ForEach(options, id: \.0) { option, title, picture in
                 let on = option == selection
                 Button { withAnimation(Motion.settle) { selection = option } } label: {

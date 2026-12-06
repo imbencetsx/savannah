@@ -32,7 +32,7 @@ enum PDFUnclip {
     if (!box) return false;
     const kept = [];
     for (let el = box; el; el = el.parentElement) {
-        kept.push([el, el.getAttribute('style'), el.scrollTop]);
+        kept.push([el, el.getAttribute('style'), el.scrollTop, el.scrollLeft]); // [savannah] across too
         const s = el.style;
         s.setProperty('overflow', 'visible', 'important');
         s.setProperty('height', 'auto', 'important');
@@ -51,7 +51,7 @@ enum PDFUnclip {
     for (const [el, style] of kept) {
         if (style === null) el.removeAttribute('style'); else el.setAttribute('style', style);
     }
-    for (const [el, , top] of kept) el.scrollTop = top;
+    for (const [el, , top, left] of kept) { el.scrollTop = top; el.scrollLeft = left || 0; } // [savannah]
     return kept.length;
     """
 
@@ -64,4 +64,33 @@ enum PDFUnclip {
     static func restore(_ web: WKWebView, then go: @escaping () -> Void) {
         web.callAsyncJavaScript(restore, arguments: [:], in: nil, in: Web.world) { _ in go() }
     }
+
+    // [savannah] begin: one export of a page at a time. Two at once let the
+    // second unclip what the first had, and the first put back the second's.
+    private static var waiting: [ObjectIdentifier: [(@escaping () -> Void) -> Void]] = [:]
+
+    /// `work` once every export of this page before it is done; it calls
+    /// what it is given when its page is put back.
+    static func inTurn(_ web: WKWebView, _ work: @escaping (_ done: @escaping () -> Void) -> Void) {
+        let id = ObjectIdentifier(web)
+        if waiting[id] != nil { waiting[id]?.append(work); return }
+        waiting[id] = []
+        run(id, work)
+    }
+
+    private static func run(_ id: ObjectIdentifier, _ work: @escaping (@escaping () -> Void) -> Void) {
+        var ran = false
+        work {
+            guard !ran else { return }
+            ran = true
+            if var next = waiting[id], !next.isEmpty {
+                let first = next.removeFirst()
+                waiting[id] = next
+                run(id, first)
+            } else {
+                waiting[id] = nil
+            }
+        }
+    }
+    // [savannah] end
 }

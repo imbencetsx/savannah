@@ -73,13 +73,16 @@ final class FollowFileTests: XCTestCase {
             // Pinned extensions at the address (#1793).
             "extensionsAtAddress",
             // The sidebar's own sizes: rows, gaps and icons (savannah). [savannah]
+            // [savannah] begin
             "sidebarSizes",
             // Sidebar sizing switched on or off (experimental).
             "sidebarSizing",
             // Glass tuning, switched on or off, and what it is tuned to (experimental).
             "glassTuning", "glassTune",
+            // [savannah] end
             // Bigger pinned squares with Roomier tabs (idea 1484).
             "roomySquares",
+            "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
         ])
     }
 

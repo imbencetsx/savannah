@@ -60,7 +60,7 @@ def main():
         sv.cmd({"do": "select", "id": a})
         st = sv.sp("closeTab", id=a)
         t.ok("putting the pin down leaves no selected tab", not st["activeID"] and not loose(st), st)  # [savannah]
-        blank = sv.sp("newTab")["resultID"]
+        blank = sv.sp("newTab")["resultID"] # [savannah]
         sv.cmd({"do": "field", "text": "abc"})
         st = sv.sp("closeTab", id=blank)
         t.ok("⌘W on it beside the pin put down keeps it on screen", st["activeID"] == blank, st)

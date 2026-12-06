@@ -336,11 +336,11 @@ final class HostPipeTests: XCTestCase {
         let (script, _) = try host("""
         send({"echo": read()["n"]})
         """)
-        func open() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1 }
+        func open() throws -> Int { try openDescriptors() } // [savannah] a count that failed fails the test, not -1 under any baseline
         // One round first, for what Foundation keeps for good.
         for n in 0..<41 {
             if n == 1 { try await Task.sleep(nanoseconds: UInt64((HostPipe.killGrace + 0.5) * 1e9)) }
-            let before = n == 1 ? open() : nil
+            let before = n == 1 ? try open() : nil // [savannah]
             let pipe = HostPipe(program: script, origin: "chrome-extension://madeupmadeupmadeupmadeupmadeupma/", wholeGroup: false)
             try pipe.start()
             let reply = try await pipe.request(["n": n]) as? [String: Int]
@@ -349,7 +349,7 @@ final class HostPipeTests: XCTestCase {
             if let before { baseline = before }
         }
         try await Task.sleep(nanoseconds: UInt64((HostPipe.killGrace + 1) * 1e9))
-        XCTAssertLessThanOrEqual(open(), baseline + 2, "descriptors left open by 40 one-shot messages")
+        XCTAssertLessThanOrEqual(try open(), baseline + 2, "descriptors left open by 40 one-shot messages") // [savannah]
     }
     private var baseline = 0
 
@@ -627,7 +627,7 @@ extension HostPipeTests {
         """
     }
 
-    private func openDescriptors() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1 }
+    private func openDescriptors() throws -> Int { try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count } // [savannah] throws, not -1
 
     func testAChildThatLeftTheGroupKeepsTheConnectionAndGoesWithThePort() async throws {
         let childFile = folder.appendingPathComponent("child.pid")
@@ -697,7 +697,7 @@ extension HostPipeTests {
         for n in 0..<24 {
             if n == 1 {
                 try await Task.sleep(for: .seconds(HostPipe.killGrace + 1))
-                baseline = openDescriptors()
+                baseline = try openDescriptors() // [savannah]
             }
             let pipe: HostPipe
             if n % 2 == 0 {
@@ -718,7 +718,7 @@ extension HostPipeTests {
         try await Task.sleep(for: .seconds(HostPipe.killGrace + 1))
         let left = (pids + files).filter { alive($0) }
         XCTAssertTrue(settle(5) { (self.pids + files).allSatisfy { !self.alive($0) } }, "processes left: \(left.map(\.lastPathComponent))")
-        XCTAssertLessThanOrEqual(openDescriptors(), baseline + 2, "descriptors left open by 24 connections")
+        XCTAssertLessThanOrEqual(try openDescriptors(), baseline + 2, "descriptors left open by 24 connections") // [savannah]
         withExtendedLifetime(kept) {}
     }
 }

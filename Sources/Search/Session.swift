@@ -48,7 +48,7 @@ enum Session {
 
         var manuallyUnloaded: Bool? = nil // [savannah]
 
-        enum CodingKeys: String, CodingKey { case url, title, pin, name, home, groupID, pinID, touched, letGo, listed, muted, twinID, lifted, unseen, manuallyUnloaded }
+        enum CodingKeys: String, CodingKey { case url, title, pin, name, home, groupID, pinID, touched, letGo, listed, muted, twinID, lifted, unseen, manuallyUnloaded } // [savannah]
     }
 
     struct Shape: Codable {

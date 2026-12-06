@@ -44,6 +44,13 @@ final class SavannahSettingsTests: XCTestCase {
         XCTAssertEqual(row.title, "Make \(BrowserBrand.name) open email links")
         XCTAssertLessThanOrEqual(try XCTUnwrap(SettingsIndex.item("launcher.little")).detail.count, 90)
     }
+
+    // A rewording keyed to Search's words: while they are Search's
+    // words, savannah's take their place.
+    func testRewordedRowsSaySavannahsWords() throws {
+        XCTAssertEqual(try XCTUnwrap(SettingsIndex.item("tabs.newAfterLast")).title, "Closing the last tab")
+        XCTAssertTrue(try XCTUnwrap(SettingsIndex.item("window.glass.clear")).detail.hasPrefix("Adjusts how much"))
+    }
 }
 
 /// Round 10: Settings in a narrow tab, and the split line's room.
@@ -67,5 +74,25 @@ final class SettingsFitTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(SplitLine.titleRoom(284, count: 2, mark: 16), Metrics.tabTitleRoom)
         // A bigger mark takes from the title.
         XCTAssertLessThan(SplitLine.titleRoom(200, count: 2, mark: 22), SplitLine.titleRoom(200, count: 2, mark: 16))
+    }
+}
+
+/// Round 12: Settings' pictures wrap, and a narrow field keeps its parts.
+final class NarrowLayoutTests: XCTestCase {
+    func testPicturesWrapOnlyWhereTheyDontFit() {
+        let tiles: [CGFloat] = [82, 82, 82, 82]
+        XCTAssertEqual(WrapLayout.lines(tiles, room: 400, spacing: 14), [[0, 1, 2, 3]], "one line, as an HStack")
+        XCTAssertEqual(WrapLayout.lines(tiles, room: 200, spacing: 14), [[0, 1], [2, 3]])
+        XCTAssertEqual(WrapLayout.lines(tiles, room: 60, spacing: 14), [[0], [1], [2], [3]], "never an empty line")
+    }
+
+    func testSettingsRowsStackBelowFiveHundred() {
+        XCTAssertTrue(SettingsFit.compactRows(420), "Sol's 420-point Appearance")
+        XCTAssertFalse(SettingsFit.compactRows(560))
+    }
+
+    func testANarrowBlankFieldIsTight() {
+        XCTAssertTrue(OasisOmnibox.tight(OasisOmnibox.fieldWidth(in: 192)))
+        XCTAssertFalse(OasisOmnibox.tight(OasisOmnibox.fieldWidth(in: 640)))
     }
 }

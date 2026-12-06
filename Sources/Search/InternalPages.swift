@@ -141,6 +141,8 @@ struct InternalPageView: View {
             // and over the tabs column, seen through with Glass on (idea
             // 833). Held to the pane, from its leading edge, and cut there.
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { FloatingAddress.pageWidths[tab.id] = $0 } // [savannah] for ⌘T's field
+            .onDisappear { FloatingAddress.pageWidths[tab.id] = nil } // [savannah]
             .background(Palette.ground)
             .clipShape(Metrics.cardOutline(corner, squareTop: squareTop))
             // In a pair, a click on this page makes it the one with the keys,

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # [savannah] changed below
-"""Putting down the last open pin (#1480), in a hidden probe.
+"""Putting down the last open pin (#1480), in a hidden probe. [savannah]
 
 Build first (`./build.sh`), then `python3 Tests/close_blank_beside_pins.py`
 from a worktree. Putting down the last open pin clears the selection. [savannah]
-With a pin still open, ⌘T then ⌘W returns to that pin.
+With a pin still open, ⌘T then ⌘W returns to that pin. [savannah]
 """
 import sys
 from pathlib import Path

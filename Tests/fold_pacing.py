@@ -67,7 +67,7 @@ try:
         clear = [p["middle"].get("clearPages", 0) for p in presses]
         t.ok(f"{name}: the page is never drawn clear mid-slide", not any(clear), clear)
         widths = [p["pageWidths"] for p in presses]  # [savannah]
-        t.ok(f"{name}: the page resizes with every press", all(len(w) >= 5 for w in widths), widths)
+        t.ok(f"{name}: the page resizes with every press", all(len(w) >= 5 for w in widths), widths) # [savannah]
     # #1250 kept: a window made wider still clears its page's own ground
     # while WebKit catches up, and gives it back; made narrower, nothing
     # is left undrawn, so nothing is cleared.

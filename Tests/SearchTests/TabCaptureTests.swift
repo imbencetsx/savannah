@@ -58,7 +58,7 @@ final class TabCaptureTests: XCTestCase {
         browser.close(tab)
         try await ended(web)
         XCTAssertTrue(browser.tabs.isEmpty) // [savannah]
-        XCTAssertNil(browser.active)
+        XCTAssertNil(browser.active) // [savannah]
     }
 
     func testClosingPinnedTabEndsCaptureAndKeepsPin() async throws {

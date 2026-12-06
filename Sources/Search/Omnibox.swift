@@ -567,10 +567,12 @@ struct AddressField: NSViewRepresentable {
     /// Its type, smaller in the address line (AddressLine.swift).
     var size: CGFloat = 15.5
     /// [savannah] Centred, in a colour of its own: OasisOmnibox's.
+    // [savannah] begin
     var centered: Bool = false
     var textColor: NSColor = Palette.NS.ink
+    // [savannah] end
 
-    init(browser: Browser, tab: Tab.ID? = nil, size: CGFloat = 15.5,
+    init(browser: Browser, tab: Tab.ID? = nil, size: CGFloat = 15.5, // [savannah]
          centered: Bool = false, textColor: NSColor = Palette.NS.ink) { // [savannah] centered, textColor
         self.browser = browser
         self.typing = browser.typing
@@ -674,7 +676,7 @@ struct AddressField: NSViewRepresentable {
         switch browser.fieldMode {
         case .blank: return "Enter a web address"
         case .newTab: return "New tab: enter a web address"
-        case .thisTab: return "This tab: enter a web address"
+        case .thisTab: return browser.editingPeek ? "Peek: enter a web address" : "This tab: enter a web address" // [savannah] over a peek, the peek
         case .switcher: return "Switch to an open tab"
         }
     }
@@ -685,7 +687,7 @@ struct AddressField: NSViewRepresentable {
         switch browser.fieldMode {
         case .blank: return "Address"
         case .newTab: return "Address, new tab"
-        case .thisTab: return "Address, this tab"
+        case .thisTab: return browser.editingPeek ? "Address, Peek" : "Address, this tab" // [savannah]
         case .switcher: return "Switch to an open tab"
         }
     }
@@ -729,7 +731,7 @@ struct AddressField: NSViewRepresentable {
             DispatchQueue.main.async { coordinator.showPlaceholder(in: field) }
         }
         // [savannah] The centred field's words stay the same as the mode changes.
-        if centered, field.accessibilityLabel() != Self.accessibilityName(for: browser) { field.setAccessibilityLabel(Self.accessibilityName(for: browser)) }
+        if centered, field.accessibilityLabel() != Self.accessibilityName(for: browser) { field.setAccessibilityLabel(Self.accessibilityName(for: browser)) } // [savannah]
 
         if coordinator.answered != browser.focusRequest {
             coordinator.answered = browser.focusRequest

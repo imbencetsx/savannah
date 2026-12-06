@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 enum SidebarMeasure: String, CaseIterable, Identifiable {
     case width, inset, topBar, lightsLeft, lightsTop, navigationButton, addressHeight, addressText, addressButton
@@ -193,9 +193,45 @@ extension SideBar {
     /// smaller where the row has less room beside the lights.
     @MainActor static func navigationButton(_ width: CGFloat, lightsAway: Bool, fold: Bool, prefs: Preferences) -> CGFloat {
         let count = CGFloat(prefs.rowHelmDoors)
-        guard count > 0, !helmBelow(width, lightsAway: lightsAway, prefs: prefs) else { return prefs.sidebarSize(.navigationButton) }
+        guard count > 0 else { return prefs.sidebarSize(.navigationButton) }
+        // On a row of their own under the lights: as wide as set, but never
+        // past that row's width either.
+        if helmBelow(width, lightsAway: lightsAway, prefs: prefs) {
+            return max(14, min(prefs.sidebarSize(.navigationButton), floor((width - 20 - (count - 1) * 4) / count)))
+        }
         let lightsRoom = lightsAway ? 0 : Metrics.sideLightsLeast + Lights.shift
         let room = width - 20 - lightsRoom - foldDoor(fold) - (count - 1) * 4
         return max(14, min(prefs.sidebarSize(.navigationButton), floor(room / count)))
+    }
+}
+
+// MARK: - the New tab row, for the bench
+
+private struct SidePreviewCopyKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Drawn as a copy in the space's preview, not the column's own row.
+    var sidePreviewCopy: Bool {
+        get { self[SidePreviewCopyKey.self] }
+        set { self[SidePreviewCopyKey.self] = newValue }
+    }
+}
+
+/// Where the column's New tab row is drawn, for the bench (`columnscroll`),
+/// test runs only: measured by the row itself, never by the preview's copy
+/// of it, which wrote over it and cleared it as it went.
+struct NewTabRowMeasure: ViewModifier {
+    @Environment(\.sidePreviewCopy) private var copy
+
+    func body(content: Content) -> some View {
+        content.background {
+            if Store.testing, !copy {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { SideBar.newTabRow = $0 }
+                    .onDisappear { SideBar.newTabRow = nil }
+            }
+        }
     }
 }

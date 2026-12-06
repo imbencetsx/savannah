@@ -686,7 +686,7 @@ final class Links: NSObject, NSApplicationDelegate {
         text.path = "hello@searchbrowser.app"
         text.queryItems = [
             URLQueryItem(name: "subject", value: "\(BrowserBrand.name) feedback — \(Updater.version) (\(Updater.build))"), // [savannah]
-            URLQueryItem(name: "body", value: "\n\n—\n\(BrowserBrand.name) \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"),
+            URLQueryItem(name: "body", value: "\n\n—\n\(BrowserBrand.name) \(Updater.version), build \(Updater.build), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"), // [savannah]
         ]
         guard let url = text.url else { return }
         // With a webmail chosen, its compose page, in a tab of the window in
@@ -711,16 +711,20 @@ final class Links: NSObject, NSApplicationDelegate {
     private static let probe = URL(string: "https://example.com")!
 
     /// True when this app is where links from other apps go. Any copy of [savannah]
+    // [savannah] begin
     /// it counts: macOS names the default by its identifier, and with a
     /// build lying elsewhere on the disk it may answer with that copy.
+    // [savannah] end
     static var isDefault: Bool {
         guard let handler = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return false }
         return DefaultApp.isOurs(handler) // [savannah]
     }
 
     /// Asks macOS to send http and https here, and web pages opened from [savannah]
+    // [savannah] begin
     /// Finder. The system puts up its own confirmation; the answer arrives
     /// through `done`, on the main thread.
+    // [savannah] end
     static func becomeDefault(_ done: @escaping (Bool) -> Void) {
         let app = Bundle.main.bundleURL
         DefaultApp.claim() // [savannah]
@@ -734,24 +738,29 @@ final class Links: NSObject, NSApplicationDelegate {
             }
         }
         // As Safari and Chrome take them when made the default: a page [savannah]
+        // [savannah] begin
         // double-clicked in Finder opens here too. Not asked about, and not
         // part of the answer.
         for type in [UTType.html, UTType(importedAs: "public.xhtml")] {
             group.enter()
             NSWorkspace.shared.setDefaultApplication(at: app, toOpen: type) { _ in group.leave() }
         }
+        // [savannah] end
         group.notify(queue: .main) { done(worked) }
     }
 }
 
 /// This copy of the app as the Mac's default for something. [savannah]
+// [savannah] begin
 enum DefaultApp {
     /// An app that is this one: this copy, or another with its identifier.
     static func isOurs(_ app: URL) -> Bool {
         app.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL
             || (Bundle(url: app)?.bundleIdentifier).map { $0 == Bundle.main.bundleIdentifier } == true
     }
+// [savannah] end
 
+    // [savannah] begin
     /// Before asking to be the default: this copy registered afresh, so
     /// that macOS, naming the default by its identifier, sends links to the
     /// copy that asked rather than to a build lying elsewhere on the disk.
@@ -759,3 +768,4 @@ enum DefaultApp {
         LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
     }
 }
+    // [savannah] end

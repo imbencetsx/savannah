@@ -10,22 +10,28 @@ import SwiftUI
 /// as likely to be a year ("Dune (2021) - IMDb") as anything waiting.
 enum Unread {
     enum Presentation { // [savannah]
+        // [savannah] begin
         case unchanged, hidden, badge
     }
+        // [savannah] end
 
+    // [savannah] begin
     static func presentation(for host: String?) -> Presentation {
         guard let host = host?.lowercased() else { return .unchanged }
         if host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be" { return .hidden }
         if host == "instagram.com" || host.hasSuffix(".instagram.com") { return .badge }
         return .unchanged
     }
+    // [savannah] end
 
+    // [savannah] begin
     static func title(_ title: String, host: String?) -> String {
         guard presentation(for: host) != .unchanged, count(in: title) != nil,
               let close = title.firstIndex(of: ")") else { return title }
         let name = title[title.index(after: close)...].trimmingCharacters(in: .whitespaces)
         return name.isEmpty ? title : name
     }
+    // [savannah] end
 
     /// The count as the badge shows it, nil for none: "3", "12+", "99+".
     static func count(in title: String) -> String? {
@@ -65,7 +71,7 @@ struct UnreadBadge: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 4) // [savannah]
-            .frame(minWidth: 14, minHeight: 14)
+            .frame(minWidth: 14, minHeight: 14) // [savannah]
             // Its own size, whatever it is offered: hung from a point, it
             // was offered none, and "97" spilled out of a one-digit circle.
             .fixedSize()
@@ -104,10 +110,14 @@ extension Tab {
     /// it sleeps, when the last count it heard could be long out of date.
     var unread: String? {
         guard !asleep, Unread.presentation(for: pageAddress?.host()) != .hidden else { return nil } // [savannah]
+        // [savannah] begin
         return Unread.count(in: title)
     }
+        // [savannah] end
 
+    // [savannah] begin
     var unreadBesideTitle: String? {
         Unread.presentation(for: pageAddress?.host()) == .badge ? unread : nil
+    // [savannah] end
     }
 }

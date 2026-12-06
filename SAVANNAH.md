@@ -12,6 +12,9 @@ tools and tests; the app people use is `[savannah].app`, the same bundle under
 savannah's name (copy it to Applications as `[savannah].app`). It shares the
 bundle identifier, and so the browser data, of a local Search build.
 `./build.sh release dmg` makes `build/Savannah-<version>-<arch>.dmg`.
+For Intel Macs (`SEARCH_ARCH=x86_64 ./build.sh …`), the same go under
+`build/intel/`: `build/intel/Search.app` and
+`build/intel/Savannah-<version>-x86_64.dmg`.
 
 ## What savannah adds
 
@@ -46,7 +49,7 @@ Feature changes apply to open pages at once, frames included, without a reload.
 | --- | --- |
 | Focus & document visibility | The page is always visible and focused; blur/focus, visibility and the pointer leaving the page are hidden. |
 | Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden; when the share ends it goes back to the window's size. Real fullscreen requests still work. |
-| Selective keyboard listener filtering | Characters typed into text boxes reach the page; shortcuts and other keys don't. |
+| Selective keyboard listener filtering | Plain keys reach the page, in text boxes or not (typing, Space, the arrows, a player's own keys); shortcuts held with ⌘, ⌃ or ⌥, a modifier on its own and the function keys stay hidden. |
 | Clipboard event protection | Copy, cut and paste events are hidden from page scripts. |
 | Force enable right-click menu | Pages cannot block the context menu. |
 | Text selection protection | Selection works everywhere; selection APIs report an empty selection. |

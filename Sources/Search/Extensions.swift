@@ -511,13 +511,15 @@ final class Extensions: NSObject, ObservableObject {
     /// rather than none — with none, WebKit dropped the whole window, and
     /// tabs.query({}) came back empty (found by Security).
     func activeAdapter(of browser: Browser, for context: WKWebExtensionContext, // [savannah]
-                       allowingPrivateFallback: Bool = true) -> ExtensionTab? {
+                       allowingPrivateFallback: Bool = true) -> ExtensionTab? { // [savannah]
         if let peek = shownPeek(of: browser, for: context) { return adapter(for: peek) }
         guard let tab = browser.active else { return nil } // [savannah]
+        // [savannah] begin
         if seen(tab, for: context) {
             return tab.pin != nil && tab.asleep ? nil : adapter(for: tab)
         }
         guard allowingPrivateFallback, tab.shy else { return nil }
+        // [savannah] end
         let last = visibleTabs(of: browser, for: context).max { $0.touched < $1.touched }
         return last.map(adapter(for:))
     }
@@ -2338,10 +2340,12 @@ final class Extensions: NSObject, ObservableObject {
     /// tab or for all of them, else its manifest's.
     private func popupURL(for context: WKWebExtensionContext, in targetBrowser: Browser? = nil) -> URL? {
         let active = (targetBrowser ?? browser).flatMap { activeAdapter(of: $0, for: context) } // [savannah]
+        // [savannah] begin
         return popupURL(for: context, active: active)
     }
+        // [savannah] end
 
-    private func popupURL(for context: WKWebExtensionContext, active: ExtensionTab?) -> URL? {
+    private func popupURL(for context: WKWebExtensionContext, active: ExtensionTab?) -> URL? { // [savannah]
         let set = ExtensionShims.popups[context.uniqueIdentifier] ?? [:]
         // [savannah] Search's line taken out here
         let path = active?.tab.flatMap { set[$0.id.uuidString] } ?? set["*"]
@@ -3045,12 +3049,14 @@ private struct ExtensionButtons: View {
 }
 
 /// An extension's icon with its badge, for the address bar's panel (SiteHub). [savannah]
+// [savannah] begin
 @available(macOS 15.4, *)
 struct ExtensionTileIcon: View {
     let button: Extensions.Button
     let size: CGFloat
     var body: some View { ExtensionIcon(button: button, size: size) }
 }
+// [savannah] end
 
 /// An extension's icon with its badge in the corner.
 @available(macOS 15.4, *)

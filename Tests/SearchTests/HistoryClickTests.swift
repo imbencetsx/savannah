@@ -85,11 +85,14 @@ final class HistoryClickTests: XCTestCase {
         // The file is read off the main thread, and a page taken while it
         // loads is kept until it has been: the panel's onAppear must find
         // them there, or it opens on a list with no rows.
+        // [savannah] begin: both pages there, whatever else the file kept
+        func both() -> Bool { Set(browser.history.everything().map(\.url)).isSuperset(of: [first, second]) }
         for _ in 0..<100 {
-            if browser.history.everything().count == 2 { break }
+            if both() { break }
             try await Task.sleep(for: .milliseconds(50))
         }
-        XCTAssertEqual(browser.history.everything().count, 2, "both pages are listed")
+        XCTAssertTrue(both(), "both pages are listed")
+        // [savannah] end
         return (browser, first)
     }
 

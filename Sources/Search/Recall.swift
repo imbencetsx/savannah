@@ -83,6 +83,16 @@ struct HistoryPanel: View {
                                         Row(
                                             trace: trace,
                                             go: {
+                                                // [savannah] begin: beside the spaces' tray there is no
+                                                // History tab to go in: the page you're on, or a new one,
+                                                // and the tray put away to show it.
+                                                if browser.spacesSpread, browser.spreadShows == .history {
+                                                    browser.closeSpacesSpread()
+                                                    if let here = browser.active { here.go(to: trace.url) }
+                                                    else { browser.open(trace.url, foreground: true, from: nil, mayWait: false) }
+                                                    return
+                                                }
+                                                // [savannah] end
                                                 // In this tab, as Chrome's
                                                 // history does: Back returns here.
                                                 (browser.pageTab(.history) ?? browser.active)?.go(to: trace.url)

@@ -284,6 +284,7 @@ final class SpaceSwipe {
     static func arrive(_ next: Browser) {
         guard next.spaceSwipe != 0 else { return }
         let slot = next.window.flatMap(Browsers.slot(of:))
+        let set = SwipeGlide.startedFor(next) // [savannah] this arrival's glides so far
         // Once the window's first frame with it is drawn: the glide's first
         // steps came after that frame's long work, and stood still through it.
         NextFrame.after(next.window?.contentView) {
@@ -293,6 +294,13 @@ final class SpaceSwipe {
                 next.spaceSwipe = 0
                 return
             }
+            // [savannah] begin: another space gone to meanwhile, its own
+            // glide set off: that one has the rows; this one only tidies up.
+            guard SwipeGlide.startedFor(next) == set else {
+                slot?.endMove()
+                return
+            }
+            // [savannah] end
             // Then the view left in its window goes (Browsers.rehost).
             SwipeGlide.start(next, to: 0) { slot?.endMove() }
         }
@@ -556,7 +564,7 @@ final class SpaceSwipe {
         // With every space side by side the column is under the panels: a
         // stroke there scrolls them, and brings no space (SpacesSpread).
         if browser.spacesSpread, wheeled || event.phase == .began {
-            if event.phase == .began { tracking = false }
+            if event.phase == .began { tracking = false; gliding = false } // [savannah] its glide the panels' too, not a stroke's
             return false
         }
         // A mouse wheel over the tabs: a notch along the spaces' axis — up or down
@@ -1121,6 +1129,9 @@ final class SwipeGlide: NSObject {
 
     /// How many slides have set off, for the bench ("spacestroke").
     static var started = 0
+    /// How many have set off for each window. [savannah]
+    private static var startedIn: [ObjectIdentifier: Int] = [:] // [savannah]
+    static func startedFor(_ browser: Browser) -> Int { startedIn[ObjectIdentifier(browser)] ?? 0 } // [savannah]
 
     /// From where the rows are now to `to`, setting off at `speed` points a
     /// second — the fingers' own; without, at half the spring's own pace —
@@ -1130,6 +1141,7 @@ final class SwipeGlide: NSObject {
                       land: (() -> CGFloat)? = nil, halfway: (() -> Void)? = nil, done: @escaping () -> Void = {}) {
         stop()
         started += 1
+        startedIn[ObjectIdentifier(browser), default: 0] += 1 // [savannah]
         let glide = SwipeGlide(browser, to: to, speed: speed, land: land, halfway: halfway, done: done)
         guard let view = browser.window?.contentView else {
             glide.finish()

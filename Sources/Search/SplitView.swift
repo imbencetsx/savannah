@@ -389,7 +389,7 @@ private struct OpenTabs: View {
                 .padding(.horizontal, 12)
                 .frame(width: width, alignment: .leading) // [savannah]
                 .frame(maxWidth: .infinity)
-                // Under the field and the Home grid when present (#1381).
+                // Under the field and the Home grid when present (#1381). // [savannah]
                 .offset(y: OasisOmnibox.fieldBottom(in: geo.size.height) + 15 + belowGrid(in: width)) // [savannah]
             }
         }

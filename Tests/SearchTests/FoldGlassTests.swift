@@ -28,7 +28,7 @@ final class FoldGlassTests: XCTestCase {
         _ = NSApplication.shared
         let prefs = Shared.prefs
         let previous = (prefs.glass, prefs.glassStyle, prefs.tabsLayout, prefs.sideHides) // [savannah]
-        restore = { (prefs.glass, prefs.glassStyle, prefs.tabsLayout, prefs.sideHides) = previous }
+        restore = { (prefs.glass, prefs.glassStyle, prefs.tabsLayout, prefs.sideHides) = previous } // [savannah]
         prefs.tabsLayout = .left
         prefs.sideHides = false
         prefs.glass = true
@@ -69,6 +69,7 @@ final class FoldGlassTests: XCTestCase {
     }
 
     func testFoldedLiquidGlassStaysOnTheSidebarThroughAPeek() throws { // [savannah]
+        // [savannah] begin
         guard GlassStyle.liquidAvailable else { throw XCTSkip("Liquid Glass requires macOS 26") }
         _ = NSApplication.shared
         let prefs = Shared.prefs
@@ -80,15 +81,20 @@ final class FoldGlassTests: XCTestCase {
         let browser = Browser(record: WindowRecord())
         self.browser = browser
         browser.folded = true
+        // [savannah] end
 
+        // [savannah] begin
         for peeking in [false, true, false] {
             browser.peek(peeking)
             XCTAssertTrue(browser.foldedColumnGlass)
             XCTAssertFalse(browser.columnGround)
         }
+        // [savannah] end
 
+        // [savannah] begin
         prefs.glassStyle = .frosted
         XCTAssertFalse(browser.foldedColumnGlass)
         XCTAssertTrue(browser.columnGround)
     }
+        // [savannah] end
 }

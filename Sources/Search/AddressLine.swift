@@ -79,7 +79,7 @@ struct AddressLine: View {
     }
 
     /// Which of Search's three bars this is. [savannah]
-    private var bar: FloatingAddress.Bar { inSidebar ? .side : cardAtEnd ? .top : .toolbar }
+    private var bar: FloatingAddress.Bar { inSidebar ? .side : cardAtEnd ? .top : .toolbar } // [savannah]
 
     private struct Shown: View {
         @ObservedObject var browser: Browser
@@ -92,7 +92,7 @@ struct AddressLine: View {
         @State private var frame: CGRect = .zero
         @State private var clicks: Any?
         // [savannah] No `line` anchor: SiteHub's popover hangs from the button.
-        /// The site settings button, for the popover to hang from.
+        /// The site settings button, for the popover to hang from. // [savannah]
         @State private var options = ViewAnchor.Box()
 
         private var address: String { tab.page?.url.absoluteString ?? tab.address?.absoluteString ?? "" }
@@ -196,7 +196,7 @@ struct AddressLine: View {
         }
 
         /// The line's width under which Copy Address steps aside. [savannah]
-        static let roomForCopy: CGFloat = 170
+        static let roomForCopy: CGFloat = 170 // [savannah]
 
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {

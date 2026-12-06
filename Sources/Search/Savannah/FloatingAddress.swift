@@ -115,6 +115,11 @@ enum FloatingAddress {
 
     @MainActor private static var opened: [ObjectIdentifier: Opened] = [:]
 
+    /// How wide each of Search's own pages (Settings, History) is drawn:
+    /// they have no web view to measure, and ⌘T's field over a narrow one
+    /// was cut at its edges. Not observed: read as a field opens.
+    @MainActor static var pageWidths: [Tab.ID: CGFloat] = [:]
+
     /// The field put away (Browser.editing): what this edit decided goes
     /// with it, at once, so an edit opened straight after decides afresh.
     @MainActor static func ended(_ browser: Browser) {
@@ -129,7 +134,7 @@ enum FloatingAddress {
         }
         if let was = opened[id], was.tab == browser.activeID, was.launching == browser.launching { return was }
         let peek = browser.peekInFront
-        let width = browser.active?.built?.bounds.width ?? 0
+        let width = browser.active.map { $0.built?.bounds.width ?? pageWidths[$0.id] ?? 0 } ?? 0
         let now = Opened(tab: browser.activeID, launching: browser.launching,
                          cramped: !peek && width > 0 && width < roomyPane,
                          overPeek: peek && browser.launching)

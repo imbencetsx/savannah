@@ -224,7 +224,7 @@ extension Browser {
     /// Sleep: a pin in the space on screen goes to sleep too (#1900), in its
     /// place in the row, as a pin in another space does; the clock still
     /// leaves it alone. `manual`, for Unload Tab ([savannah]): a pin is no
-    /// reason at all.
+    /// reason at all. // [savannah]
     func awake(because tab: Tab, onScreen: Bool = true, byHand: Bool = false, manual: Bool = false) -> String? { // [savannah] manual
         // With the last window closed (`shut`) nothing is on screen.
         if onScreen, !shut, visibleTabIDs.contains(tab.id) { return "on screen" }
@@ -407,9 +407,9 @@ extension Browser {
     /// may have gone back to the tab in the meantime.
     /// `typedOK`: something typed doesn't keep it awake, as after Put to
     /// Sleep asked and was answered yes. Nor does it on a page that saves by
-    /// itself with the switch for those on (`savesByItself`). `manual`:
+    /// itself with the switch for those on (`savesByItself`). `manual`: // [savannah]
     /// Unload Tab's ([savannah]), which a pin doesn't keep awake and which
-    /// marks the tab unloaded by hand.
+    /// marks the tab unloaded by hand. // [savannah]
     func sleep(_ tab: Tab, byHand: Bool = false, manual: Bool = false, typedOK: Bool = false, done: ((String) -> Void)? = nil) { // [savannah] manual
         if let reason = awake(because: tab, byHand: byHand, manual: manual) { // [savannah]
             done?(reason)

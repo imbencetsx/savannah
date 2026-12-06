@@ -2516,6 +2516,7 @@ final class Browser: NSObject, ObservableObject {
             return cancelCapture()
         }
         var invalidated: Set<String> = []
+        let pausedIn = decideTab // [savannah] for the grant below
         // Remembered per site, so a call you take every week asks once.
         if keep, !askedAbout.isEmpty {
             if let split = askedAbout.lastIndex(of: "|"),
@@ -2543,6 +2544,13 @@ final class Browser: NSObject, ObservableObject {
         self.asking = nil
         Browser.cancelSiteQuestions(keys: invalidated, including: self)
         if !invalidated.isEmpty { SiteNotifications.shared.objectWillChange.send() }
+        // [savannah] begin: a yes while the tab has the camera or microphone
+        // paused (paused after the question went up) waits until they are
+        // resumed there: WebKit's grant makes every device of the page live
+        // at once, the paused one too, before it could be held paused again.
+        if decision == .grant, let pausedIn,
+           pausedIn.holdWhilePaused(again: { decide(.grant) }, drop: { decide(.deny) }) { return }
+        // [savannah] end
         decide(decision)
     }
 
@@ -3210,7 +3218,7 @@ final class Browser: NSObject, ObservableObject {
     /// The file a "Saved …" line is about: clicked, the line shows it in
     /// the Finder, and it stays long enough to be clicked.
     @Published private(set) var announcedFile: URL?
-    /// The copied URL the share button should send, even after switching tabs.
+    /// The copied URL the share button should send, even after switching tabs. // [savannah]
     @Published private(set) var announcedAddress: URL? // [savannah] the copied-address toast
     /// The tab a line is about, which a click on the line goes to: a link
     /// just opened behind the folded column (#1897).
@@ -4462,8 +4470,10 @@ final class Browser: NSObject, ObservableObject {
             let row = reconcilePins(tabs, space: space)
             if row.map(\.id) != tabs.map(\.id) { tabs = row }
             // [savannah] A pin update leaves an empty window without a
+            // [savannah] begin
             // selection, rather than making a new tab (EmptyWindow).
             if let current = activeID, !tabs.contains(where: { $0.id == current }) {
+            // [savannah] end
                 activeID = tabs.first { $0.pin == nil }?.id ?? tabs.first?.id
                 // [savannah] Search: if activeID == nil { newTab() }
             }
@@ -5083,7 +5093,7 @@ final class Browser: NSObject, ObservableObject {
                 // what it always was.
                 twinID: prefs.mirrorsTabs && twinnable(tab) ? tab.twinID : nil,
                 lifted: liftedIDs.contains(tab.id) ? tab.id : nil,
-                unseen: tab.pin != nil && !tab.looked && !visibleTabIDs.contains(tab.id) ? true : nil,
+                unseen: tab.pin != nil && !tab.looked && !visibleTabIDs.contains(tab.id) ? true : nil, // [savannah]
                 manuallyUnloaded: tab.manuallyUnloaded ? true : nil // [savannah] Unload Tab
             ))
         }
@@ -6256,7 +6266,7 @@ final class Browser: NSObject, ObservableObject {
     }
 
     // [savannah] (Search's "⌘W, or the cross on the tab…" note went with
-    // the blank tab the last close left: savannah leaves the window empty.)
+    // the blank tab the last close left: savannah leaves the window empty.) // [savannah]
     /// Settings › Tabs › Swipe back closes a tab a link opened: on a tab a
     /// page opened (a target="_blank" link, window.open), back from the page
     /// it opened on is back to before it existed, so a swipe there closes it
@@ -6359,7 +6369,7 @@ final class Browser: NSObject, ObservableObject {
         }
 
         // [savannah] Closing the last regular tab selects a pin when only
-        // pins are left. An earlier choice to leave a new tab still applies (#1577).
+        // pins are left. An earlier choice to leave a new tab still applies (#1577). // [savannah]
         //
         // Tabs in groups are kept as pins are, as Arc keeps its folders: the
         // last loose tab closed beside them leaves a new tab too, switch or
@@ -6371,7 +6381,7 @@ final class Browser: NSObject, ObservableObject {
         let kept: (Tab) -> Bool = { $0.pin != nil || self.group(of: $0) != nil }
         let besideGroups = tabs.contains { $0.id != tab.id && $0.pin == nil && self.group(of: $0) != nil }
         // [savannah] An open pin takes priority after ⌘T followed by ⌘W, or
-        // if it was viewed before this tab and the user opted to go back (#1767).
+        // if it was viewed before this tab and the user opted to go back (#1767). // [savannah]
         let onlyPinsBeside = !tabs.contains { $0.id != tab.id && $0.pin == nil }
         let cameFromPin = prefs.closeGoesBack && tabBefore(tab, awake: true)?.pin != nil
         let backToPin = (tab.isBlank || cameFromPin) && !besideGroups && onlyPinsBeside
@@ -6400,7 +6410,7 @@ final class Browser: NSObject, ObservableObject {
         }
 
         // [savannah] Search's closeEmptyWindow for a blank tab beside put-down
-        // pins went: the pin is picked, or the window left empty (#1480).
+        // pins went: the pin is picked, or the window left empty (#1480). // [savannah]
         remember(tab, at: index, partner: partner?.id, onLeft: pair?.isBefore(tab.id, partner?.id) ?? false)
         tab.close()
         tabs.remove(at: index)
@@ -7293,12 +7303,14 @@ final class Browser: NSObject, ObservableObject {
         }), target !== self, target != nil || tabs.count > 1 || moving.contains(where: { !$0.isBlank })
         else { return }
         let destination = target ?? Browser(record: WindowRecord(space: spaceID))
+        var received: [Tab] = [] // [savannah] a blank tab carried in stays for the next
         for tab in moving {
             // With Same tabs in every window, it is there already: that window
             // goes to it, and this one keeps it (see Twins.swift).
             if !showTwin(tab, in: destination) {
                 detach(tab)
-                destination.receive(tab)
+                destination.receive(tab, after: received) // [savannah]
+                received.append(tab) // [savannah]
             }
         }
         if target == nil {
@@ -7467,11 +7479,12 @@ final class Browser: NSObject, ObservableObject {
 
     /// A tab from another window, in front here. The empty tab a new window
     /// starts with makes way for it.
-    func receive(_ tab: Tab) {
+    func receive(_ tab: Tab, after received: [Tab] = []) { // [savannah] the batch's tabs so far
         prepare(tab)
         if !tab.shy { tab.rehome(in: spaceID) }
-        let blanks = tabs.filter { $0.isBlank && !$0.bench && split(for: $0) == nil }
-        tabs.insert(tab, at: placeForNew())
+        let blanks = tabs.filter { blank in blank.isBlank && !blank.bench && split(for: blank) == nil && !received.contains { $0 === blank } } // [savannah] only the window's own empty tab, not one carried in
+        // [savannah] after the batch's last, so a carried row keeps its order (with Top, each went above the one before)
+        tabs.insert(tab, at: received.last.flatMap { last in tabs.firstIndex { $0 === last } }.map { $0 + 1 } ?? placeForNew()) // [savannah]
         select(tab, floatPrevious: false)
         if tabs.count - blanks.count == 1 + pinnedCount {
             for blank in blanks { tabs.removeAll { $0 === blank }; blank.close() }
@@ -7894,7 +7907,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let shown = Set(eligible.map(\.id))
         // [savannah] end
-        guard shown.count > 1 || (shown.count == 1 && !shown.contains(anchor)),
+        guard shown.count > 1 || (shown.count == 1 && !shown.contains(anchor)), // [savannah]
               let here = tabs.firstIndex(where: { $0.id == anchor }) else { return }
         for n in 1..<tabs.count {
             let next = tabs[((here + direction * n) % tabs.count + tabs.count) % tabs.count]
@@ -7942,6 +7955,7 @@ final class Browser: NSObject, ObservableObject {
     /// (`commitTabSwitch`).
     func switchTabs(backwards: Bool) {
         guard let anchor = activeSplit?.left ?? activeID else { // [savannah] from an empty window
+            // [savannah] begin
             let ordered = switcherPlanet
             if let id = backwards ? ordered.last : ordered.first,
                let next = tabs.first(where: { $0.id == id }) {
@@ -7949,6 +7963,7 @@ final class Browser: NSObject, ObservableObject {
             }
             return
         }
+            // [savannah] end
         tabSwitcher.partners = switcherPartners
         tabSwitcher.step(row: switcherRow, current: anchor, // [savannah]
                          backwards: backwards, moons: LittleWindow.stacked, behindFirst: prefs.switcherBehindFirst)
@@ -8597,15 +8612,18 @@ final class Browser: NSObject, ObservableObject {
         // A page that scrolls inside a box gives the whole box, not what
         // was on screen of it (PDFUnclip, idea 1762).
         let web = tab.web
+        PDFUnclip.inTurn(web) { turnDone in // [savannah] one export of the page at a time
         PDFUnclip.unclip(web) { [weak self] unclipped in
             web.createPDF(configuration: WKPDFConfiguration()) { result in
                 let done = {
+                    turnDone() // [savannah] put back: the next export's turn
                     guard let self else { finished?(false); return }
                     self.keep(result, at: file, failed: "Couldn't export page", finished: finished)
                 }
                 if unclipped { PDFUnclip.restore(web, then: done) } else { done() }
             }
         }
+        } // [savannah]
     }
 
     /// What WebKit made of a page, written where it was asked for. Off the
@@ -10198,7 +10216,7 @@ final class Browser: NSObject, ObservableObject {
         siteChip = nil
         picked = nil
         if launching || active == nil { // [savannah] empty window
-            // The floating field and an empty window open a tab on Return.
+            // The floating field and an empty window open a tab on Return. // [savannah]
             open(url, foreground: true, from: active, loose: true)
             FloatingAddress.leavePeek(self) // [savannah] another tab, as select puts a peek away
         } else if editingPeek, peekInFront, let peek = peekTab { // [savannah] the peek, as Return goes
@@ -10511,7 +10529,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
                                made: webView.configuration.mediaTypesRequiringUserActionForPlayback)
                 PrivacySignal.apply(to: preferences, shy: shy)
                 HTTPSFirst.apply(to: preferences, for: url, allowHTTP: allowHTTP) // [savannah]
-            }
+            } // [savannah]
             // [savannah] begin: the identity Spoof Mode reports, on the requests
             // of a main-frame page going to a website it is on for (Spoof.swift).
             if policy == .allow, action.targetFrame?.isMainFrame ?? true, let url = action.request.url {
@@ -10785,6 +10803,8 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
         SessionCookies.activity(in: webView.configuration.websiteDataStore)
+        // [savannah] the scripts for where the server sent it, before its document starts: armed for the address asked for, a page script matching that one ran here and one matching this didn't
+        if let url = webView.url, let armed = popupTab(for: webView) { armed.arm(hiding: curtain.css(on: curtain.host(of: url)), to: url) } // [savannah]
         guard let navigation, let tab = tab(for: webView) else { return }
         let redirect = tab.extensionReturn.redirected(navigation, to: webView.url)
         guard let redirect, #available(macOS 15.4, *),
@@ -11272,7 +11292,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // Without its address, it is not offered back by ⇧⌘T either.
         tab.forget()
         guard let opener = tab.opener, tabs.count > 1 else { return }
-        if tab.id == activeID, let home = tabs.first(where: { $0.id == opener }),
+        if tab.id == activeID, let home = tabs.first(where: { $0.id == opener }), // [savannah]
            home.pin == nil || !home.asleep { // [savannah] a sleeping pin isn't woken
             select(home)
         }
@@ -11444,7 +11464,9 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // waits until they are resumed there, then is asked as now.
         if let tab = tab(for: webView), tab.holdWhilePaused(again: { [weak self, weak webView] in
             guard let self, let webView else { return decisionHandler(.deny) }
-            self.askedForCapture(webView, origin: origin, frame: frame, type: type, decisionHandler: decisionHandler)
+            // [savannah] asked again by the window the tab is in now: moved to another meanwhile, this one had it no more
+            let owner = Browsers.all.first { $0.tab(for: webView) != nil } ?? self // [savannah]
+            owner.askedForCapture(webView, origin: origin, frame: frame, type: type, decisionHandler: decisionHandler) // [savannah]
         }, drop: { decisionHandler(.deny) }) { return }
         // An extension capturing, however it went about it: the pill says so.
         if #available(macOS 15.4, *) { ExtensionCapture.shared.watchCapture(webView, frame: frame) }
@@ -11771,7 +11793,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         guard tab.opener != nil else { return }
         // Back to whoever opened it, so you land where you started the sign-in
         // rather than wherever the row happens to put you.
-        if let opener = tab.opener, let home = tabs.first(where: { $0.id == opener }),
+        if let opener = tab.opener, let home = tabs.first(where: { $0.id == opener }), // [savannah]
            home.pin == nil || !home.asleep { // [savannah] a sleeping pin isn't woken
             select(home)
         }
@@ -12019,9 +12041,9 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             return "The site took too long to answer."
         case NSURLErrorCannotConnectToHost:
             return "The site refused the connection."
-        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted,
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, // [savannah]
              NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateHasUnknownRoot, // [savannah]
-             NSURLErrorServerCertificateNotYetValid:
+             NSURLErrorServerCertificateNotYetValid: // [savannah]
             return "The connection isn't secure."
         default:
             return "The page didn't load."

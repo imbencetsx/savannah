@@ -122,3 +122,4 @@ try:
 finally:
     sv.quit()
 t.done(); sv.finish()
+sys.exit(1 if t.failed else 0)  # [savannah] a failed run fails

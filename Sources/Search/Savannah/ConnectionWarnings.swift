@@ -33,6 +33,10 @@ final class TabConnection {
     func reset() {
         attempt = nil
         allowHTTPOnce = nil
+        // A warning's Continue belongs to the load it stopped: none of
+        // these goes on with it. (Tab's failedAt, which reload reads, is
+        // the tab's own and stays.)
+        warning = nil
     }
 
     /// The tab going to `url`, and over HTTP if `allowInsecure`.

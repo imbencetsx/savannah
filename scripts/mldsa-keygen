@@ -12,8 +12,8 @@
 #      (or put its contents in a keychain item and use SEARCH_MLDSA_KEYCHAIN=<service>).
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: scripts/mldsa-keygen <private key file, outside the repo>" >&2; exit 1; }
-HERE="$(cd "$(dirname "$0")" && pwd)"
-case "$(cd "$(dirname "$1")" 2>/dev/null && pwd)/" in
+HERE="$(cd "$(dirname "$0")" && pwd -P)" # [savannah] -P: a link into the repo is the repo
+case "$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)/" in # [savannah]
   "$(dirname "$HERE")"/*) echo "not inside the repo: pick a path outside $(dirname "$HERE")" >&2; exit 1 ;;
 esac
 PUBLIC="$(swift "$HERE/mldsa.swift" keygen "$1")"

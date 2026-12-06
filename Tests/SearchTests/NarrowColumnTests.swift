@@ -181,6 +181,7 @@ final class NarrowColumnTests: XCTestCase {
         prefs.addressPlace = .side
 
         // [savannah] The lights sit 10 points further left (their least is
+        // [savannah] begin
         // 62), and back, forward and reload shrink to 18 each before the
         // fold door gives way: beside the lights it goes only under 112
         // (the padding, the fold door and the lights' least, with the three
@@ -196,6 +197,7 @@ final class NarrowColumnTests: XCTestCase {
         XCTAssertTrue(SideBar.folds(prefs, width: 112, lightsAway: false))
         XCTAssertFalse(SideBar.folds(prefs, width: 111, lightsAway: true))
         XCTAssertTrue(SideBar.folds(prefs, width: 112, lightsAway: true))
+        // [savannah] end
 
         // Back, forward and reload go down under the lights only in the
         // column: the least width has no room for them beside the lights.
@@ -246,9 +248,11 @@ final class NarrowColumnTests: XCTestCase {
         windows.append(window)
 
         let font = NSFont.systemFont(ofSize: prefs.sideTitle) // [savannah]
+        // [savannah] begin
         let truncationSlack = ("w" as NSString).size(withAttributes: [.font: font]).width + 3
         let widths = Array(stride(from: Metrics.side, to: Metrics.sideMin, by: -12)) + [Metrics.sideMin]
         for width in widths {
+        // [savannah] end
             prefs.sideWidth = width
             window.setFrame(NSRect(x: -20_000, y: -20_000, width: width, height: Self.height), display: false)
             try await Task.sleep(for: .milliseconds(400))
@@ -271,9 +275,11 @@ final class NarrowColumnTests: XCTestCase {
             let trail = pill.upperBound - CGFloat(last + 1) / shot.scale
             print(String(format: "width %.0f: title ends %.1f from the row's end", width, trail))
             // Tail truncation can leave up to one letter's width plus the [savannah]
+            // [savannah] begin
             // blank edge of the ellipsis, measured here to the visible ink
             // (upstream's 15, 17 under 176, is inside this).
             XCTAssertLessThanOrEqual(trail, 10 + truncationSlack, "width \(Int(width)): the title runs as near the right as the icon the left")
+            // [savannah] end
         }
     }
 

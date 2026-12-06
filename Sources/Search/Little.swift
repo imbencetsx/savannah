@@ -6,8 +6,10 @@ import SwiftUI
 // Arc calls it Little Arc; the idea came to Search as #227.
 //
 // Off unless turned on, in Settings › General: until then a link from Mail [savannah]
+// [savannah] begin
 // opens as a tab in the browser's window last used, in the space it shows
 // (see Preferences.settleLittleLinks).
+// [savannah] end
 //
 // The page is a tab of its own, as a peek is (see Peek.swift), only in a
 // window of its own: Open in Search moves it into the browser's row, where
@@ -695,7 +697,7 @@ struct LittleView: View {
                         OpenInPill(keep: keep, home: home(), spaces: spaces)
                     } else if let keep {
                         Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
-                            .help("Open in \(BrowserBrand.name)   ⌘O")
+                            .help("Open in \(BrowserBrand.name)   ⌘O") // [savannah]
                     } else {
                         Spacer().frame(width: 64)
                     }
@@ -709,7 +711,7 @@ struct LittleView: View {
                 // A page that never came says so, with Try again, as in a tab.
                 if let failure = tab.failure {
                     ConnectionErrorPage(tab: tab, message: failure) // [savannah]
-                        .id(tab.failedAt)
+                        .id(tab.failedAt) // [savannah]
                         .transition(.opacity)
                 }
                 Swiping(pulling: tab.pulling)
@@ -842,7 +844,7 @@ struct OpenInPill: View {
             .animation(Motion.quick, value: spaces.open)
         } else {
             Pill("Open in \(BrowserBrand.name)", action: keep) // [savannah]
-                .help("Open in \(BrowserBrand.name)   ⌘O")
+                .help("Open in \(BrowserBrand.name)   ⌘O") // [savannah]
         }
     }
 }

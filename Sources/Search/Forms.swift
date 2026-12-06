@@ -471,7 +471,12 @@ final class FormRelay: NSObject, WKScriptMessageHandler {
       function typedPair() {
         var box = lastTyped;
         if (!box || !box.isConnected || !box.value || !touched.has(box)) return null;
-        if (maskedBox(box) && shown(box)) return pair(box);
+        // [savannah] begin: never a box out of sight, which only the page
+        // types into: a form hidden by its button's click is told by the
+        // snapshot taken as it was pressed (early, in offer).
+        if (!shown(box)) return null;
+        // [savannah] end
+        if (maskedBox(box)) return pair(box); // [savannah] shown, above
         return { user: nameBefore(box), pass: box };
       }
       // Whether the sign-in is still on the page to see: a password box with

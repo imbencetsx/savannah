@@ -117,6 +117,7 @@ struct TitleAtRest: View {
     var body: some View {
         ZStack(alignment: .leading) {
             HStack(spacing: 5) { // [savannah]
+                // [savannah] begin
                 Text(label)
                     .font(.system(size: size))
                     .lineLimit(1)
@@ -128,6 +129,7 @@ struct TitleAtRest: View {
                 if let unread { UnreadBadge(count: unread, icon: size) }
             }
             .opacity(titleHidden ? 0 : 1)
+                // [savannah] end
             if let rest, on {
                 AtRestLine(rest: rest, size: size, dim: ArcMode.dim(greys), compact: !roomy, record: record) // [savannah]
                     .opacity(restHidden ? 0 : 1)

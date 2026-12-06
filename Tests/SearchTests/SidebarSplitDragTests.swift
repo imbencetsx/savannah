@@ -18,7 +18,7 @@ final class SidebarSplitDragTests: XCTestCase {
     private var activationPolicy: NSApplication.ActivationPolicy?
     /// The windows there were before the test, so the ones a tab left for
     /// are closed after it.
-    private var before: Set<ObjectIdentifier> = []
+    private var before: Set<ObjectIdentifier>? // [savannah] nil until the fixture is made: no baseline, no windows to close
 
     override class func setUp() {
         TestWorld.enter()
@@ -37,10 +37,11 @@ final class SidebarSplitDragTests: XCTestCase {
         TabDrag.testPointer = nil
         for window in windows { window.contentView = nil; window.close() }
         for browser in browsers { browser.window = nil; browser.closeAll() }
-        for other in Browsers.all where !before.contains(ObjectIdentifier(other)) {
+        for other in Browsers.all where before.map({ !$0.contains(ObjectIdentifier(other)) }) ?? false { // [savannah]
             other.window?.close()
             other.closeAll()
         }
+        before = nil // [savannah]
         restorePreferences?()
         if let activationPolicy { NSApp.setActivationPolicy(activationPolicy) }
         windows.removeAll()
@@ -122,7 +123,7 @@ final class SidebarSplitDragTests: XCTestCase {
 
     /// The windows made since the test began.
     private func made() -> [Browser] {
-        Browsers.all.filter { !before.contains(ObjectIdentifier($0)) }
+        Browsers.all.filter { !(before ?? []).contains(ObjectIdentifier($0)) } // [savannah]
     }
 
     /// The column and the page mid-carry, for looking at by eye: only when

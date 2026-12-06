@@ -144,8 +144,9 @@ enum HTTPSFirst {
     static func apply(to preferences: WKWebpagePreferences, for url: URL, allowHTTP: Bool = false) { // [savannah]
         guard #available(macOS 15.2, *) else { return }
         preferences.preferredHTTPSNavigationPolicy = on && !allowHTTP && !local(url) ? .automaticFallbackToHTTP : .keepAsRequested // [savannah]
-    }
+    } // [savannah]
 
+    // [savannah] begin
     static func insecureFallback(for url: URL?, code: Int, attempt: Tab.NavigationAttempt?) -> URL? {
         guard code == NSURLErrorSecureConnectionFailed || code == NSURLErrorCannotConnectToHost,
               let url, url.scheme == "https", attempt?.isGET == true, attempt?.url == url,
@@ -154,6 +155,7 @@ enum HTTPSFirst {
         parts.scheme = "http"
         if parts.port == 443 { parts.port = nil }
         return parts.url
+    // [savannah] end
     }
 
     static func local(_ url: URL) -> Bool {
@@ -162,14 +164,17 @@ enum HTTPSFirst {
             return true
         }
         // An IP address on this Mac or the local network: no certificate [savannah]
+        // [savannah] begin
         // would name it. One out on the internet tries HTTPS first like any
         // site, since a bare one typed in is asked for over http
         // (Address.url), and falls back to it.
         if host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." }) { return !publicIP(host) }
+        // [savannah] end
         return !host.contains(".")
     }
 
     /// An address reachable across the internet: not loopback, private, [savannah]
+    // [savannah] begin
     /// link-local, shared (CGNAT) or unspecified. Anything it can't read is
     /// taken as local, as every IP address was before.
     static func publicIP(_ host: String) -> Bool {
@@ -182,10 +187,13 @@ enum HTTPSFirst {
         }
         return false
     }
+    // [savannah] end
 
+    // [savannah] begin
     private static func publicIPv4(_ o: [UInt8]) -> Bool {
         !(o[0] == 0 || o[0] == 10 || o[0] == 127 || (o[0] == 169 && o[1] == 254)
           || (o[0] == 172 && (16...31).contains(o[1])) || (o[0] == 192 && o[1] == 168)
           || (o[0] == 100 && (64...127).contains(o[1])))
     }
+    // [savannah] end
 }
