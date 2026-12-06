@@ -5690,11 +5690,15 @@ final class Browser: NSObject, ObservableObject {
         // Spotlight's does. What was typed waits for the next ⌘T (see
         // dismiss()). It used to stay up with what was typed cleared.
         if launching { putAway(); return }
-        guard prefs.floatingNewTab, let tab = active, !tab.isBlank, !peekInFront else {
+        // [savannah] begin: a window left empty (showNothing) gets the floating
+        // field too, so Escape leaves it empty rather than with a blank tab.
+        // Search: guard prefs.floatingNewTab, let tab = active, !tab.isBlank, !peekInFront else {
+        guard prefs.floatingNewTab, active.map({ !$0.isBlank }) ?? true, !peekInFront else {
             newTab()
             return
         }
-        if #available(macOS 15.4, *), Extensions.shared.newTabPage != nil || (!tab.shy && Extensions.shared.newTabUnaskedAsker != nil) {
+        if #available(macOS 15.4, *), Extensions.shared.newTabPage != nil || (active?.shy != true && Extensions.shared.newTabUnaskedAsker != nil) {
+        // [savannah] end
             newTab()
             return
         }

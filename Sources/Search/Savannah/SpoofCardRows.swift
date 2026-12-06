@@ -39,17 +39,27 @@ struct SpoofCardRows: View {
                         .fixedSize()
                         .padding(.trailing, 8)
                 }
-                Switch(on: Binding(get: { store.applies(to: tab.pageAddress) },
-                                   set: { store.set($0, for: tab.pageAddress) }))
-                    .accessibilityRepresentation {
-                        Toggle("Spoof Mode", isOn: Binding(get: { store.applies(to: tab.pageAddress) },
-                                                           set: { store.set($0, for: tab.pageAddress) }))
-                    }
+                Switch(on: switched)
+                    .accessibilityRepresentation { Toggle("Spoof Mode", isOn: switched) }
             }
             .padding(.leading, MenuMetrics.text)
             .padding(.trailing, MenuMetrics.trailing)
             .frame(height: MenuMetrics.row)
-            .help("Spoof Mode for this website; the page reloads")
+            .help(store.coveringRule(for: tab.pageAddress).map {
+                "On for \($0.host) and its subdomains; change it in Spoof Mode Settings"
+            } ?? "Spoof Mode for this website; the page reloads")
+        }
+
+        /// On or off for this website. Covered by a parent domain's rule,
+        /// turning it off opens Settings, where that rule is, rather than
+        /// taking Spoof Mode off every one of its subdomains.
+        private var switched: Binding<Bool> {
+            Binding(get: { store.applies(to: tab.pageAddress) },
+                    set: { on in
+                        if !store.set(on, for: tab.pageAddress) {
+                            DispatchQueue.main.async { browser.showSpoofSettings() }
+                        }
+                    })
         }
     }
 }

@@ -58,22 +58,34 @@ final class SpoofStore: ObservableObject {
         return tab.spoof.sharing.lockedDisplay
     }
 
-    /// The toolbar's switch: on or off for exactly this website.
-    func toggle(_ url: URL?) {
-        guard let host = SpoofSite.host(of: url) else { return }
-        if let existing = site(for: url) {
-            // A rule that covers subdomains is the user's to remove from
-            // Settings; the switch turns off the rule that named this host,
-            // or the covering one when it is all there is.
-            let exact = sites.first { $0.host == host }
-            remove(exact ?? existing)
+    /// The rule of a parent domain that is all that puts this website in
+    /// Spoof Mode (example.com, with its subdomains, for mail.example.com);
+    /// nil when a rule names this host, or none applies.
+    func coveringRule(for url: URL?) -> SpoofSite? {
+        guard let host = SpoofSite.host(of: url), let existing = site(for: url),
+              !sites.contains(where: { $0.host == host }) else { return nil }
+        return existing
+    }
+
+    /// The toolbar's switch: on or off for exactly this website. False when
+    /// it changed nothing: a rule for a parent domain covers this website,
+    /// and turning that off here would turn it off for every one of its
+    /// subdomains, so it stays for Settings › Spoof Mode to change.
+    @discardableResult
+    func toggle(_ url: URL?) -> Bool {
+        guard let host = SpoofSite.host(of: url) else { return false }
+        if site(for: url) != nil {
+            guard let exact = sites.first(where: { $0.host == host }) else { return false }
+            remove(exact)
         } else {
             add(SpoofSite(host: host))
         }
+        return true
     }
 
-    func set(_ on: Bool, for url: URL?) {
-        if on != applies(to: url) { toggle(url) }
+    @discardableResult
+    func set(_ on: Bool, for url: URL?) -> Bool {
+        on == applies(to: url) || toggle(url)
     }
 
     func add(_ site: SpoofSite) {
@@ -364,7 +376,8 @@ extension Browser {
     func toggleSpoof(for target: Tab? = nil) {
         guard let tab = target ?? active, tab.supportsSpoofMode else { return }
         if ClipboardTyping.shared.isTyping { ClipboardTyping.shared.stop() }
-        SpoofStore.shared.toggle(tab.pageAddress)
+        // Covered by a parent domain's rule: that rule is changed in Settings.
+        if !SpoofStore.shared.toggle(tab.pageAddress) { showSpoofSettings() }
     }
 
     /// Settings › Spoof Mode.

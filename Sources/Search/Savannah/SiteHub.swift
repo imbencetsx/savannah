@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Security
 
 /// The address bar's panel (oasis): what you do with the page in front, in
 /// one glass card under the address. A row of quick actions, the extensions
@@ -13,6 +14,10 @@ struct SiteHub: View {
     @ObservedObject private var shield = Shield.shared
     /// The full site card in place of the hub (… and the connection pill).
     @State private var card: Card?
+    /// Whether this Mac trusts the page's certificate, asked as the hub opens
+    /// as the site card asks it: nil until it answers. A certificate let
+    /// through under Advanced (Dialogs.excused) is never Secure.
+    @State private var certified: Bool?
     let close: () -> Void
 
     enum Card { case all, connection }
@@ -38,11 +43,12 @@ struct SiteHub: View {
             } else {
                 tiles
             }
-            settings
+            if hasSettings { settings }
             foot
         }
         .padding(9)
         .frame(width: Self.width)
+        .onAppear(perform: certify)
     }
 
     private var tiles: some View {
@@ -100,6 +106,11 @@ struct SiteHub: View {
 
     // MARK: - the site's switches
 
+    /// Whether the site has a switch to show: no heading over nothing.
+    private var hasSettings: Bool {
+        SiteCard.blockerHost(tab, browser) != nil || browser.canDusk(tab)
+    }
+
     @ViewBuilder private var settings: some View {
         VStack(alignment: .leading, spacing: 4) {
             Heading("Settings")
@@ -124,8 +135,24 @@ struct SiteHub: View {
 
     // MARK: - the foot
 
-    private var secure: Bool {
-        tab.pageAddress?.scheme?.lowercased() == "https" && tab.built?.hasOnlySecureContent != false
+    private enum Trust { case secure, checking, unsafe }
+
+    /// The connection as the site card judges it: https with nothing over
+    /// plain http and a certificate this Mac trusts. Until the Mac answers,
+    /// neither Secure nor Not Secure.
+    private var trust: Trust {
+        guard tab.pageAddress?.scheme?.lowercased() == "https", tab.built?.hasOnlySecureContent != false,
+              certified != false else { return .unsafe }
+        return certified == true ? .secure : .checking
+    }
+
+    /// As SiteCard.certify: off the main thread, a revocation check can take a moment.
+    private func certify() {
+        guard certified == nil, let trust = tab.built?.serverTrust else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = SecTrustEvaluateWithError(trust, nil)
+            DispatchQueue.main.async { certified = ok }
+        }
     }
 
     private var foot: some View {
@@ -133,12 +160,12 @@ struct SiteHub: View {
             if tab.isWeb {
                 Button { card = .connection } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: secure ? "lock.fill" : "lock.open")
+                        Image(systemName: trust == .secure ? "lock.fill" : trust == .checking ? "lock" : "lock.open")
                             .font(.system(size: 11, weight: .semibold))
-                        Text(secure ? "Secure" : "Not Secure")
+                        Text(trust == .secure ? "Secure" : trust == .checking ? "Connection" : "Not Secure")
                             .font(.system(size: 11, weight: .medium))
                     }
-                    .foregroundStyle(secure ? Palette.ink : Palette.unsafe)
+                    .foregroundStyle(trust == .unsafe ? Palette.unsafe : trust == .checking ? Palette.muted : Palette.ink)
                     .padding(.horizontal, 8)
                     .frame(height: 24)
                     .background(Capsule().fill(Palette.ink.opacity(0.08)))

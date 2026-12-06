@@ -97,13 +97,25 @@ extension Preferences {
         // The width is the column's own, dragged at its edge: it counts
         // whether Sidebar sizing is on or not.
         if measure == .width { return max(sideWidth, sidebarRange(measure).lowerBound) }
-        return chosenSizes[measure.rawValue].map { CGFloat($0) } ?? defaultSidebarSize(measure)
+        let size = chosenSizes[measure.rawValue].map { CGFloat($0) } ?? defaultSidebarSize(measure)
+        // The lights stay inside the top bar: under it, in a narrow column,
+        // they lay over back, forward and reload gone down to their row.
+        if measure == .lightsTop { return min(size, sidebarRange(.lightsTop).upperBound) }
+        return size
     }
 
     func sidebarRange(_ measure: SidebarMeasure) -> ClosedRange<CGFloat> {
         if measure == .width, narrowsToIcons { return Metrics.narrowLine...Metrics.sideMax }
+        if measure == .lightsTop {
+            // A light is 14 across: its centre at least 8 from the bar's foot.
+            let range = measure.range
+            return range.lowerBound...max(range.lowerBound, min(range.upperBound, sidebarSize(.topBar) - Self.lightsFoot))
+        }
         return measure.range
     }
+
+    /// How far the lights' centre stays above the top bar's foot.
+    static let lightsFoot: CGFloat = 8
 
     func setSidebarSize(_ value: CGFloat, for measure: SidebarMeasure) {
         guard value.isFinite else { return }

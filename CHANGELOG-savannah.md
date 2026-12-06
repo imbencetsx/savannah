@@ -48,6 +48,18 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- The address bar's panel no longer says Secure for a page whose certificate
+  was let through under Advanced, and leaves out its Settings heading when
+  the site has no switch to show.
+- Spoof Mode for This Site no longer takes Spoof Mode off every subdomain of
+  a parent domain's rule: it opens Settings › Spoof Mode, where that rule is.
+- Settings' find field shows Spoof Mode's switches as they stand, not as
+  Always on.
+- ⌘T in a window left empty is the floating field; Escape leaves the window
+  empty rather than with a blank tab.
+- In a narrow column the address keeps its room (Copy Address steps aside;
+  ⇧⌘C still copies), and Sidebar sizing keeps the window's buttons inside the
+  top bar, off back, forward and reload.
 - Typing works on pages Spoof Mode is on for. Text selection hid the caret of
   the box being typed in too, so editors such as ChatGPT's put each letter at
   the start and Backspace deleted nothing. A page now sees the caret where you

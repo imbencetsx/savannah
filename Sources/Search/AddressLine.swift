@@ -109,12 +109,14 @@ struct AddressLine: View {
                         .foregroundStyle(site.isEmpty ? greys.faint : Palette.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .layoutPriority(1) // the host before the buttons, in a narrow column
                         .help(address)
                     // [savannah] end
                     Spacer(minLength: 0)
                     if let trailing { trailing }
-                    // [savannah] begin: copy the page's address
-                    if tab.isWeb {
+                    // [savannah] begin: copy the page's address; in a narrow
+                    // column the host keeps the room, and ⇧⌘C still copies
+                    if tab.isWeb, !inSidebar || frame.width >= Self.roomForCopy {
                         button("link", help: "Copy Address") { browser.copyAddress() }
                     }
                     // [savannah] end
@@ -180,6 +182,9 @@ struct AddressLine: View {
                 return event
             }
         }
+
+        /// The line's width under which Copy Address steps aside. [savannah]
+        static let roomForCopy: CGFloat = 170
 
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {

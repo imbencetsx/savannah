@@ -197,6 +197,19 @@ final class LastTabNewTabTests: XCTestCase {
             browser.closeFront()
             XCTAssertTrue(browser.tabs.isEmpty)
             XCTAssertNil(browser.active)
+            // [savannah] begin: ⌘T over the empty window is the floating field;
+            // Escape leaves the window empty, with no blank tab behind
+            let floating = browser.prefs.floatingNewTab
+            defer { browser.prefs.floatingNewTab = floating }
+            browser.prefs.floatingNewTab = true
+            browser.launch()
+            XCTAssertTrue(browser.launching, "the floating field, over the empty window")
+            XCTAssertTrue(browser.tabs.isEmpty, "no tab until something is opened")
+            browser.dismiss()
+            XCTAssertFalse(browser.launching)
+            XCTAssertTrue(browser.tabs.isEmpty, "Escape leaves the window empty")
+            browser.prefs.floatingNewTab = false
+            // [savannah] end
             browser.launch()
             XCTAssertEqual(browser.tabs.count, 1)
             XCTAssertEqual(browser.active?.isBlank, true)
