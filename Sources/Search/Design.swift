@@ -120,6 +120,7 @@ struct Greys {
         if scheme == .dark && browser.glassy && browser.prefs.glassStyle.usesLiquidGlass {
             return liquidDark
         }
+        if let arc = ArcMode.greys(browser.prefs, onFrame: onFrame) { return arc } // [savannah] Arc mode's raised rows
         return onFrame ? .frame : .white
     }
 

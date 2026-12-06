@@ -854,6 +854,7 @@ struct SettingsPanel: View {
         case .spaces: spacesControl(item.id)
         case .passwords, .privacy: keptControl(item.id)
         case .keyboard, .about: otherControl(item.id)
+        case .spoof: SavannahSettingsControl(id: item.id, prefs: prefs) // [savannah] Spoof Mode's switches in the find field
         default: EmptyView()
         }
     }

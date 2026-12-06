@@ -465,11 +465,14 @@ extension Browser {
     /// profile shown. None with spaces off, and while a new one is being
     /// made, as the dot has.
     var wash: SpaceLook? {
-        showsSpaces && !makingSpace ? washSpace.look : nil
+        if makingSpace { return nil } // [savannah] begin: Arc mode's gradient where the space has no colour
+        return (showsSpaces ? washSpace.look : nil) ?? ArcMode.wash(prefs)
+        // Search: showsSpaces && !makingSpace ? washSpace.look : nil
+        // [savannah] end
     }
 
     /// How strongly the wash is drawn: the space on screen's strength.
-    var washStrength: SpaceStrength { wash == nil ? .subtle : washSpace.washStrength }
+    var washStrength: SpaceStrength { ArcMode.strength(self) ?? (wash == nil ? .subtle : washSpace.washStrength) } // [savannah] Arc mode's own gradient
 
     /// The space the wash is of: the one a click is taking you to, already,
     /// or the one on screen. Waiting for the switch itself, the old colour

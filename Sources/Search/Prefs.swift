@@ -414,6 +414,11 @@ final class Preferences: ObservableObject {
     @Published var sidebarSizing: Bool {
         didSet { store.set(sidebarSizing, forKey: SidebarMeasure.onKey) }
     }
+    // [savannah] begin: Arc mode (ArcMode.swift); turned on and off by setArcMode
+    @Published var arcMode: Bool {
+        didSet { store.set(arcMode, forKey: ArcMode.key) }
+    }
+    // [savannah] end
     /// With Roomier tabs, the pinned squares grow with the rows (idea 1383);
     /// turned off, roomy rows keep the usual squares, as in Arc, for a small
     /// screen (idea 1484). On unless turned off: no line reads as on.
@@ -1995,6 +2000,7 @@ final class Preferences: ObservableObject {
         slidesColumn = store.bool(forKey: Motion.slidesKey)
         roomyTabs = store.bool(forKey: "sidebar.roomy")
         sidebarSizing = store.bool(forKey: SidebarMeasure.onKey) // [savannah]
+        arcMode = store.bool(forKey: ArcMode.key) // [savannah]
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
         extensionsAtAddress = store.bool(forKey: "extensions.atAddress")
@@ -2403,6 +2409,7 @@ final class Preferences: ObservableObject {
         take(\.slidesColumn, store.bool(forKey: Motion.slidesKey))
         take(\.roomyTabs, store.bool(forKey: "sidebar.roomy"))
         take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey)) // [savannah]
+        take(\.arcMode, store.bool(forKey: ArcMode.key)) // [savannah]
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
         take(\.extensionsAtAddress, store.bool(forKey: "extensions.atAddress"))

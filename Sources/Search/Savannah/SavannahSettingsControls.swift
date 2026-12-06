@@ -2,19 +2,35 @@ import AppKit
 import SwiftUI
 
 // [savannah] The controls of savannah's own Settings rows (SavannahSettings):
-// Sidebar sizing and Glass tuning, their sliders, colour and resets. Settings'
+// Arc mode's switch, Spoof Mode's switches for the find field, Sidebar
+// sizing and Glass tuning, their sliders, colour and resets. Settings'
 // appearance page hands any id `draws` says yes to here, from one tagged line.
 struct SavannahSettingsControl: View {
     let id: String
     @ObservedObject var prefs: Preferences
 
     static func draws(_ id: String) -> Bool {
-        id == "sidebar.sizing" || id == "window.glass.tuning"
+        id == ArcMode.key || id == "sidebar.sizing" || id == "window.glass.tuning"
             || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
+            || spoofFeatures[id] != nil
     }
+
+    /// Spoof Mode's switches by their Settings id: what the find field
+    /// shows for them, as they stand, rather than Always on.
+    nonisolated(unsafe) static let spoofFeatures: [String: WritableKeyPath<SpoofSettings, Bool>] = [
+        "spoof.stayActive": \.stayActive, "spoof.focus": \.focusVisibility, "spoof.fullscreen": \.fullscreen,
+        "spoof.keyboard": \.keyboard, "spoof.clipboard": \.clipboardEvents, "spoof.rightClick": \.rightClick,
+        "spoof.selection": \.selection, "spoof.screenshare": \.screenshare, "spoof.cursor": \.screenshareCursor,
+        "spoof.drm": \.drm, "spoof.os": \.osPlatform, "spoof.browser": \.browserIdentity,
+    ]
 
     var body: some View {
         switch id {
+        case ArcMode.key:
+            Switch(on: Binding(
+                get: { prefs.arcMode },
+                set: { on in withAnimation(Motion.glide) { prefs.setArcMode(on) } }
+            ))
         case "sidebar.sizing":
             Switch(on: Binding(
                 get: { prefs.sidebarSizing },
@@ -70,9 +86,22 @@ struct SavannahSettingsControl: View {
                         .accessibilityHidden(true)
                 }
             }
+        case let id where Self.spoofFeatures[id] != nil:
+            if let feature = Self.spoofFeatures[id] { SpoofFeatureSwitch(feature: feature) }
         default:
             EmptyView()
         }
+    }
+}
+
+/// One of Spoof Mode's feature switches, as Settings › Spoof Mode has it.
+private struct SpoofFeatureSwitch: View {
+    let feature: WritableKeyPath<SpoofSettings, Bool>
+    @ObservedObject private var store = SpoofStore.shared
+
+    var body: some View {
+        Switch(on: Binding(get: { store.settings[keyPath: feature] },
+                           set: { store.settings[keyPath: feature] = $0 }))
     }
 }
 

@@ -124,6 +124,8 @@ extension Preferences {
     }
 
     func defaultSidebarSize(_ measure: SidebarMeasure) -> CGFloat {
+        // Arc mode's roomier rows and taller tiles (ArcMode.swift).
+        if arcMode, let size = ArcMode.size(measure, roomy: roomyTabs) { return size }
         switch measure {
         case .width: return Metrics.side
         case .inset: return 10

@@ -1,7 +1,7 @@
 import Foundation
 
 // [savannah] Savannah's part of Settings' index: the rows Search doesn't
-// have (Spoof Mode, Glass tuning, Sidebar sizing), the few of Search's rows
+// have (Spoof Mode, Arc mode, Glass tuning, Sidebar sizing), the few of Search's rows
 // savannah says differently, and the name. SettingsIndex keeps Search's rows
 // as Search writes them and calls in here from five tagged lines: `groups`,
 // `items`, `applies`, `needs`, and the bench's `values` and `apply`.
@@ -33,6 +33,12 @@ enum SavannahSettings {
 
     /// Rows that go after a row of Search's.
     private static let beside: [(SettingsItem, after: String)] = [
+        (SettingsItem(id: "look.arc", group: "window", icon: "sparkles",
+                      title: "Arc mode", detail: "Tabs in a column, the page on a soft card, the window in colour",
+                      more: "Drawn the way Arc, Zen and Dia draw their windows: the tab you're on raised off the column, the pinned tabs as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. For Arc's habits as well, use Set Up Like Arc.",
+                      keys: [ArcMode.key],
+                      words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"]),
+         after: "tabs.layout"),
         (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
                       title: "Glass tuning (Experimental)", detail: "Set the glass's own blur, saturation, brightness and colour. Not finished yet",
                       keys: [GlassTune.onKey],
@@ -46,35 +52,36 @@ enum SavannahSettings {
          after: "tabs.liquid.pins"),
     ]
 
-    /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field).
+    /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field,
+    /// which shows each switch as it stands, SavannahSettingsControl).
     private static let spoof: [SettingsItem] = [
         .init(id: "spoof.sites", group: "spoof", icon: "theatermasks", title: "Spoof Mode websites",
               detail: "The websites Spoof Mode is on for, each with or without its subdomains",
-              words: ["spoof", "prism", "stealth", "user agent", "disguise", "site rules"], kind: .note, findOnly: true),
+              words: ["spoof", "prism", "stealth", "user agent", "disguise", "site rules"], findOnly: true),
         .init(id: "spoof.stayActive", group: "spoof", icon: "person.crop.circle.badge.checkmark", title: "Stay active",
-              detail: "Teams and the like keep showing you available", words: ["spoof", "teams", "available", "green", "away", "idle", "presence", "status", "slack"], kind: .note, findOnly: true),
+              detail: "Teams and the like keep showing you available", words: ["spoof", "teams", "available", "green", "away", "idle", "presence", "status", "slack"], findOnly: true),
         .init(id: "spoof.focus", group: "spoof", icon: "eye", title: "Focus & document visibility",
-              detail: "The page is always visible and focused", words: ["spoof", "blur", "tab switch", "visibility"], kind: .note, findOnly: true),
+              detail: "The page is always visible and focused", words: ["spoof", "blur", "tab switch", "visibility"], findOnly: true),
         .init(id: "spoof.fullscreen", group: "spoof", icon: "arrow.up.left.and.arrow.down.right", title: "Fullscreen lock",
-              detail: "The page always reports fullscreen", words: ["spoof", "full screen", "resize"], kind: .note, findOnly: true),
+              detail: "The page always reports fullscreen", words: ["spoof", "full screen", "resize"], findOnly: true),
         .init(id: "spoof.keyboard", group: "spoof", icon: "keyboard", title: "Selective keyboard listener filtering",
-              detail: "Shortcuts are hidden from key listeners", words: ["spoof", "keys", "shortcuts"], kind: .note, findOnly: true),
+              detail: "Shortcuts are hidden from key listeners", words: ["spoof", "keys", "shortcuts"], findOnly: true),
         .init(id: "spoof.clipboard", group: "spoof", icon: "doc.on.clipboard", title: "Clipboard event protection",
-              detail: "Copy, cut and paste events are hidden from page scripts", words: ["spoof", "copy", "paste"], kind: .note, findOnly: true),
+              detail: "Copy, cut and paste events are hidden from page scripts", words: ["spoof", "copy", "paste"], findOnly: true),
         .init(id: "spoof.rightClick", group: "spoof", icon: "contextualmenu.and.cursorarrow", title: "Force enable right-click menu",
-              detail: "Pages cannot block the context menu", words: ["spoof", "context menu", "right click"], kind: .note, findOnly: true),
+              detail: "Pages cannot block the context menu", words: ["spoof", "context menu", "right click"], findOnly: true),
         .init(id: "spoof.selection", group: "spoof", icon: "character.cursor.ibeam", title: "Text selection protection",
-              detail: "Select text anywhere; pages can't read the selection", words: ["spoof", "select", "highlight"], kind: .note, findOnly: true),
+              detail: "Select text anywhere; pages can't read the selection", words: ["spoof", "select", "highlight"], findOnly: true),
         .init(id: "spoof.screenshare", group: "spoof", icon: "rectangle.on.rectangle", title: "Screenshare surface spoofing",
-              detail: "Share this tab or a screen, reported as a full screen or a tab", words: ["spoof", "screen share", "getDisplayMedia", "tab share"], kind: .note, findOnly: true),
+              detail: "Share this tab or a screen, reported as a full screen or a tab", words: ["spoof", "screen share", "getDisplayMedia", "tab share"], findOnly: true),
         .init(id: "spoof.cursor", group: "spoof", icon: "cursorarrow.rays", title: "Screenshare cursor containment",
-              detail: "The shared pointer parks inside the edge it left through", words: ["spoof", "pointer", "mouse"], kind: .note, findOnly: true),
+              detail: "The shared pointer parks inside the edge it left through", words: ["spoof", "pointer", "mouse"], findOnly: true),
         .init(id: "spoof.drm", group: "spoof", icon: "lock.shield", title: "DRM capability spoofing",
-              detail: "Report the key systems the chosen browser would have", words: ["spoof", "widevine", "playready", "eme"], kind: .note, findOnly: true),
+              detail: "Report the key systems the chosen browser would have", words: ["spoof", "widevine", "playready", "eme"], findOnly: true),
         .init(id: "spoof.os", group: "spoof", icon: "desktopcomputer", title: "OS & platform spoofing",
-              detail: "Windows 11, Linux or macOS", words: ["spoof", "windows", "linux", "platform"], kind: .note, findOnly: true),
+              detail: "Windows 11, Linux or macOS", words: ["spoof", "windows", "linux", "platform"], findOnly: true),
         .init(id: "spoof.browser", group: "spoof", icon: "safari", title: "Browser identity spoofing",
-              detail: "Chrome, Edge, Firefox or Safari", words: ["spoof", "user agent", "chrome", "edge", "firefox"], kind: .note, findOnly: true),
+              detail: "Chrome, Edge, Firefox or Safari", words: ["spoof", "user agent", "chrome", "edge", "firefox"], findOnly: true),
     ]
 
     /// One line under Sidebar sizing for each size, and its reset.
@@ -150,6 +157,7 @@ enum SavannahSettings {
         if item.id.hasPrefix(SidebarMeasure.idPrefix) { return prefs.sidebar && !prefs.sideIcons && prefs.sidebarSizing }
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
+        case "look.arc": return true
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
@@ -179,6 +187,7 @@ enum SavannahSettings {
     /// Savannah's controls as Settings shows them (Tests/settings_layout.py).
     @MainActor static func values(_ prefs: Preferences) -> [String: Any] {
         [
+            "look.arc.on": prefs.arcMode,
             "sidebar.sizing.on": prefs.sidebarSizing,
             "window.glass.tuning.on": prefs.glassTuning,
             "window.glass.tune": Dictionary(uniqueKeysWithValues: GlassKnob.allCases.map { ($0.rawValue, prefs.glassTune[$0] as Any) } + [("tint", prefs.glassTune.tint as Any)]),
@@ -200,6 +209,9 @@ enum SavannahSettings {
             return true
         }
         switch id {
+        case ArcMode.key:
+            guard let on = value as? Bool else { return false }
+            prefs.setArcMode(on)
         case GlassTune.tintID:
             guard let hex = value as? String, GlassTune.colour(hex: hex) != nil else { return false }
             prefs.glassTune.tint = hex.uppercased()

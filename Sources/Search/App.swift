@@ -734,7 +734,7 @@ struct ContentView: View {
                                                      height: chrome.height - roomed.height),
                                       scale: displayScale))
                 .modifier(CardEdge(on: cards && !browser.prefs.splitView && !browser.homeBehindChrome, insets: cardInsets,
-                                   corner: cardCorner, scale: displayScale))
+                                   corner: cardCorner, scale: ArcMode.softCard(browser.prefs) ? 0 : displayScale)) // [savannah] Arc mode's card lifted with a shadow
                 // The page's own view cut to the card, on the same frames.
                 .modifier(CardClip(card: cardInsets, corner: cardCorner, scale: displayScale,
                                    on: cards && !browser.homeBehindChrome, squareTop: rowsInCard))
@@ -924,7 +924,7 @@ struct ContentView: View {
     private var edgeToEdge: Bool { cards && browser.folded && !browser.prefs.sideHides }
 
     /// The card's corners: square edge to edge.
-    private var cardCorner: CGFloat { cards && !edgeToEdge ? Metrics.cardRadius : 0 }
+    private var cardCorner: CGFloat { ArcMode.cardRadius(browser.prefs, search: cards && !edgeToEdge ? Metrics.cardRadius : 0) } // [savannah] Arc mode
 
     /// Where the card lies in the window, animated with the column: what
     /// the column and the strip take, and the gaps beyond.
