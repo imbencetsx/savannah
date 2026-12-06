@@ -101,6 +101,10 @@ enum FloatingAddress {
         return opened.cramped || opened.overPeek
     }
 
+    /// ⌘T's field raised over a peek: it keeps the peek's width when the
+    /// peek is closed under it, until it is put away.
+    @MainActor static func openedOverPeek(_ browser: Browser) -> Bool { opening(browser).overPeek }
+
     private struct Opened {
         let tab: Tab.ID?
         let launching: Bool

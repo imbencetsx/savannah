@@ -68,6 +68,20 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Settings' switches are switches to VoiceOver (a toggle, On or Off) and
+  to the keyboard (Space flips one), and the site panel's symbol tiles say
+  what they do.
+- Spoof Mode's websites in a narrow Settings window: the name has its own
+  line and the controls keep together under it, never a word at a time.
+- Arc mode: a private window keeps Search's greys (no raised rows, no live
+  row's edge), pinned squares in a wide column stay squares with the spare
+  room at the rows' end, a split's focused half has the live row's edge
+  and Sidebar sizing's icon size, and Copy Address and Site Settings read
+  at 3:1 on a Vivid wash.
+- Sidebar width in Settings starts at 120, the narrowest the column with
+  its titles is drawn.
+- ⌘T's field over a peek keeps its width when the peek is closed under it.
+
 - Shift-Return over a peek searches in the peek, as Return goes there,
   rather than in the tab behind it; so does a suggestion clicked there.
 - The field opened from the address bar goes to the bar in sight: after

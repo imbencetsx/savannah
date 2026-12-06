@@ -358,4 +358,71 @@ final class ArcModeTests: XCTestCase {
         prefs.showsAddress = false
         XCTAssertFalse(ArcMode.saysAddress(prefs), "turned off is off")
     }
+
+    // MARK: - after the ninth review
+
+    /// A private window keeps Search's greys in Arc mode: no raised rows,
+    /// no live row's edge, as it keeps its own colour.
+    func testAPrivateWindowKeepsSearchsGreys() {
+        _ = NSApplication.shared
+        let prefs = Shared.prefs
+        let arc = prefs.arcMode
+        let regular = Browser(record: WindowRecord())
+        let secret = Browser(record: WindowRecord(), privateWindow: true)
+        defer {
+            prefs.setArcMode(arc)
+            for browser in [regular, secret] { browser.closeAll() }
+        }
+        prefs.setArcMode(true)
+        if !(regular.homeBehindChrome && !regular.folded) {
+            XCTAssertNotNil(ArcMode.greys(for: regular, onFrame: true))
+        }
+        XCTAssertNil(ArcMode.greys(for: secret, onFrame: true), "Search's, in a private window")
+    }
+
+    /// In a wide column the squares stay squares: no wider than `widest`
+    /// times their height, the spare room at the rows' end.
+    func testWidePinnedSquaresStaySquares() throws {
+        let prefs = Preferences()
+        prefs.setArcMode(true)
+        let (room, gap, square): (CGFloat, CGFloat, CGFloat) = (400, 6, 44)
+        let slots = try XCTUnwrap(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4, room: room, gap: gap, square: square))
+        let width = (room - CGFloat(slots[0] - 1) * gap) / CGFloat(slots[0])
+        XCTAssertLessThanOrEqual(width, square * ArcMode.widest)
+        XCTAssertEqual(slots[0], slots[1], "one size from row to row")
+        XCTAssertEqual(ArcMode.pinSlots(prefs, rows: [3, 2], fits: 4, room: 200, gap: gap, square: square), [3, 3],
+                       "a narrow column as before")
+    }
+
+    /// The address's buttons in Arc mode read at 3:1 on a light Vivid wash
+    /// and in the dark, as non-text marks must.
+    func testTheAddresssButtonsReadOnTheWash() throws {
+        func contrast(_ colour: Color, over ground: CGFloat, _ name: NSAppearance.Name) throws -> CGFloat {
+            var white: CGFloat = 0, alpha: CGFloat = 0
+            try XCTUnwrap(NSAppearance(named: name)).performAsCurrentDrawingAppearance {
+                NSColor(colour).usingColorSpace(.deviceGray)?.getWhite(&white, alpha: &alpha)
+            }
+            func luminance(_ value: CGFloat) -> CGFloat {
+                value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let mark = ground * (1 - alpha) + white * alpha
+            let (a, b) = (luminance(ground) + 0.05, luminance(mark) + 0.05)
+            return max(a, b) / min(a, b)
+        }
+        let ink = ArcMode.arcGreys.controlInk
+        XCTAssertGreaterThanOrEqual(try contrast(ink, over: 0.7, .aqua), 3, "a Vivid wash, light")
+        XCTAssertGreaterThanOrEqual(try contrast(ink, over: 0.2, .darkAqua), 3, "dark")
+    }
+
+    /// The width in Settings starts where the column with its titles can be
+    /// drawn, whether or not it narrows to icons when dragged past it.
+    func testTheWidthStartsWhereTheColumnCanBeDrawn() {
+        let prefs = Preferences()
+        let saved = prefs.narrowsToIcons
+        defer { prefs.narrowsToIcons = saved }
+        for narrows in [false, true] {
+            prefs.narrowsToIcons = narrows
+            XCTAssertEqual(prefs.sidebarRange(.width).lowerBound, Metrics.sideMin)
+        }
+    }
 }

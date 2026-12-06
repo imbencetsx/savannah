@@ -2107,6 +2107,15 @@ struct Switch: View {
             .contentShape(Capsule())
             .onTapGesture { withAnimation(Motion.settle) { on.toggle() } }
             .animation(Motion.settle, value: on)
+            // [savannah] begin: a switch to VoiceOver and the keyboard too,
+            // as a Toggle is: its role, On or Off, and Space to flip it
+            .accessibilityElement()
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(on ? "On" : "Off")
+            .accessibilityAction { withAnimation(Motion.settle) { on.toggle() } }
+            .focusable()
+            .onKeyPress(.space) { withAnimation(Motion.settle) { on.toggle() }; return .handled }
+            // [savannah] end
     }
 }
 

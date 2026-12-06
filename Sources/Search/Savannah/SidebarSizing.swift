@@ -105,7 +105,6 @@ extension Preferences {
     }
 
     func sidebarRange(_ measure: SidebarMeasure) -> ClosedRange<CGFloat> {
-        if measure == .width, narrowsToIcons { return Metrics.narrowLine...Metrics.sideMax }
         if measure == .lightsTop {
             // A light is 14 across: its centre at least 8 from the bar's foot.
             let range = measure.range

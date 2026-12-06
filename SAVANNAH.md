@@ -24,7 +24,8 @@ on, the tab you're on is a light row raised off the column, the pinned
 squares are tiles (Arc's Favorites, Zen's Essentials), the rows are roomier,
 the page's card is rounder and lifted with a shadow (two pages side by side
 too), and a space with no colour of its own is washed with a soft gradient.
-A private window keeps its own look. With **Liquid Glass** on (Tabs › Liquid
+A private window keeps its own look: its colour and greys, though its rows
+are Arc's sizes too, so every window is laid out alike. With **Liquid Glass** on (Tabs › Liquid
 Glass, Glass on pinned squares) the rows and tiles are glass. Sizes chosen
 in Sidebar sizing, and Bigger pinned squares, still win. Arc mode is the
 look only: for Arc's habits (spaces, peek, tabs that close after 12 hours),

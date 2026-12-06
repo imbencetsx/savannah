@@ -185,6 +185,7 @@ struct SiteHub: View {
             }
             .buttonStyle(.plain)
             .help("Everything for this site: zoom, permissions, sound…")
+            .accessibilityLabel("More Site Settings")
         }
     }
 
@@ -227,6 +228,9 @@ struct SiteHub: View {
             .opacity(enabled ? 1 : 0.4)
             .onHover { hovering = $0 }
             .help(help)
+            // Symbols only: what the tile does, said, and whether it is on.
+            .accessibilityLabel(help)
+            .accessibilityAddTraits(on ? .isSelected : [])
             .animation(Motion.quick, value: hovering)
         }
 

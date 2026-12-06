@@ -186,29 +186,62 @@ struct SpoofSettingsPage: View {
         @ObservedObject var store: SpoofStore
         @State private var hovering = false
 
-        var body: some View {
-            HStack(spacing: 10) {
-                Image(systemName: "theatermasks.fill")
-                    .font(.system(size: 11))
+        private var mark: some View {
+            Image(systemName: "theatermasks.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.muted)
+                .frame(width: 26, height: 18)
+        }
+
+        private var name: some View {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(site.host)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .help(site.host)
+                Text(site.includeSubdomains ? "and every subdomain" : "this host only")
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(site.host)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Palette.ink)
-                    Text(site.includeSubdomains ? "and every subdomain" : "this host only")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.muted)
-                }
-                Spacer(minLength: 8)
+                    .lineLimit(1)
+            }
+        }
+
+        private var controls: some View {
+            HStack(spacing: 10) {
                 Text("Subdomains")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.muted)
+                    .fixedSize()
                 Switch(on: Binding(get: { site.includeSubdomains },
                                    set: { store.setIncludesSubdomains($0, for: site) }))
                     .accessibilityLabel("Include subdomains of \(site.host)")
                 Pill("Remove") { store.remove(site) }
+                    .fixedSize()
                     .accessibilityLabel("Remove \(site.host)")
+            }
+        }
+
+        var body: some View {
+            // Side by side where there is room; in a narrow window the
+            // website's name has the line to itself and the controls keep
+            // together under it, never broken a word at a time.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    mark
+                    name.fixedSize()
+                    Spacer(minLength: 8)
+                    controls
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    mark
+                    VStack(alignment: .leading, spacing: 8) {
+                        name
+                        controls
+                    }
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

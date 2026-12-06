@@ -115,7 +115,7 @@ struct OasisOmnibox: View {
                     if let anchor {
                         anchored(at: anchor, in: geometry)
                     } else {
-                        content(width: Self.fieldWidth(in: geometry.size.width - (browser.peekInFront ? Self.peekRoom : 0)), height: geometry.size.height)
+                        content(width: Self.fieldWidth(in: geometry.size.width - (browser.peekInFront || FloatingAddress.openedOverPeek(browser) ? Self.peekRoom : 0)), height: geometry.size.height)
                     }
                 }
                 // The address bar can sit in the title bar's band.

@@ -73,9 +73,10 @@ enum ArcMode {
 
     /// The column's greys in one window: Arc mode's only on the window's
     /// own ground, not over a Home background showing through the column,
-    /// which has Search's.
+    /// which has Search's, and not in a private window, which keeps its own
+    /// look (its rows and the live row's edge too) as it keeps its colour.
     @MainActor static func greys(for browser: Browser, onFrame: Bool) -> Greys? {
-        guard !(browser.homeBehindChrome && !browser.folded) else { return nil }
+        guard browser.regularWindow, !(browser.homeBehindChrome && !browser.folded) else { return nil }
         return greys(browser.prefs, onFrame: onFrame)
     }
 
@@ -89,7 +90,9 @@ enum ArcMode {
         // Titles not in front, and New tab and the address's placeholder,
         // dark enough to read on the coloured ground: 4.5:1 on Arc mode's
         // own wash, and on a space's Vivid colour for the titles.
-        muted: ink(light: 0.62, dark: 0.5459), faint: ink(light: 0.56, dark: 0.52), controlInk: Palette.muted)
+        // The address's buttons (Copy Address, Site Settings) 3:1 at least
+        // on a Vivid colour's wash, as Search's grey was not.
+        muted: ink(light: 0.62, dark: 0.5459), faint: ink(light: 0.56, dark: 0.52), controlInk: ink(light: 0.6, dark: 0.55))
 
     /// Whether these are Arc mode's raised greys, for what is drawn only on
     /// them (the live row's edge, the dimmer parts of an address).
@@ -112,11 +115,20 @@ enum ArcMode {
     /// row's spare places left empty at its end, so a square keeps its size
     /// from row to row as Favorites and Essentials do; nil for Search's,
     /// each row filling the column.
-    @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int) -> [Int]? {
+    /// A wide column keeps squares, not bars: no wider than `widest` times
+    /// their height, the room left over at the rows' end.
+    @MainActor static func pinSlots(_ prefs: Preferences, rows: [Int], fits: Int,
+                                    room: CGFloat = 0, gap: CGFloat = 0, square: CGFloat = 0) -> [Int]? {
         guard prefs.arcMode, let most = rows.max() else { return nil }
-        let places = rows.count == 1 ? max(most, min(3, fits)) : most
+        var places = rows.count == 1 ? max(most, min(3, fits)) : most
+        if square > 0, room > 0 {
+            places = max(places, Int(((room + gap) / (square * widest + gap)).rounded(.up)))
+        }
         return rows.map { _ in places }
     }
+
+    /// The widest a pinned square is, against its height.
+    static let widest: CGFloat = 2.4
 
     /// Black at one strength in a light window, white at another in a
     /// dark one: the column's text.
@@ -180,18 +192,23 @@ enum ArcMode {
 /// The tab you're on lifted off the column with a fine edge, as Arc's and
 /// Zen's are: on Arc mode's greys only, and not over glass, which is its
 /// own edge.
-struct ArcLiveEdge: View {
+struct ArcLiveEdge<Edge: InsettableShape>: View {
     @Environment(\.greys) private var greys
     @Environment(\.colorScheme) private var scheme
-    let radius: CGFloat
+    let shape: Edge
 
     var body: some View {
         if ArcMode.raised(greys) {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
+            shape
                 .strokeBorder(scheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.06), lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
+}
+
+extension ArcLiveEdge where Edge == RoundedRectangle {
+    /// A row's edge: its rounded rectangle.
+    init(radius: CGFloat) { self.init(shape: RoundedRectangle(cornerRadius: radius, style: .continuous)) }
 }
 
 // MARK: - on and off

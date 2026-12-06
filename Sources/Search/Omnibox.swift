@@ -607,7 +607,7 @@ struct AddressField: NSViewRepresentable {
     @MainActor static func keysToShown(for browser: Browser) -> KeysHandOff {
         guard let window = browser.window, window.attachedSheet == nil else { return .settled }
         let responder = window.firstResponder
-        if let editor = responder as? NSTextView, let owner = editor.delegate as? Field {
+        if let editor = responder as? NSTextView, let owner = (editor.delegate as AnyObject?) as? Field {
             return owner.centered ? .settled : .waiting
         }
         if responder is NSText || responder is NSTextField || responder is PageView { return .settled }

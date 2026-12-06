@@ -320,6 +320,7 @@ private struct SplitTabHalf: View {
                 }
             }
             .clipShape(shape)
+            .overlay { ArcLiveEdge(shape: shape) } // [savannah] Arc mode's lifted row, as an ordinary one's
             .matchedGeometryEffect(id: "live", in: pill)
         } else if browser.selectedTabIDs.contains(tab.id) {
             shape.fill(greys.washOnTile)
@@ -367,8 +368,8 @@ private struct SplitTabHalf: View {
             HStack(spacing: stacked ? 8 : 5) {
                 if prefs.glyph == .icons || !tab.isBlank || narrow {
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, // [savannah]
-                         size: stacked ? 15 : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded)
-                        .frame(width: stacked ? 15 : 13, height: stacked ? 15 : 13)
+                         size: stacked ? prefs.sideMark(pinned: false) : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded) // [savannah] Sidebar sizing's
+                        .frame(width: stacked ? prefs.sideMark(pinned: false) : 13, height: stacked ? prefs.sideMark(pinned: false) : 13) // [savannah]
                 }
                 if tab.shy {
                     Image(systemName: "eye.slash")
