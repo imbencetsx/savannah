@@ -583,7 +583,10 @@ write_appcast() {
   DMGSHA="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
   write_engine
   write_devtools
-  cat > "$OUT/appcast.json" <<JSON
+  # [savannah] begin: written beside the last feed, put in its place only
+  # once signed: a signing that fails leaves the last release set whole.
+  rm -f "$OUT/appcast.json.next" "$OUT/appcast.json.zip.next"
+  cat > "$OUT/appcast.json.next" <<JSON
 {
   "version": "$VERSION",
   "build": $BUILD,
@@ -595,22 +598,31 @@ write_appcast() {
   "minimumSystemVersion": "$MINIMUM"$AIBLOCK$DEVBLOCK
 }
 JSON
-  echo "wrote: $OUT/appcast.json ($VERSION, $ARCH, build $BUILD)"
+  # [savannah] end
   # The same file, signed with the Developer ID that signs the app (codesign
   # keeps the signature in the file's extended attributes, ditto carries them
   # in the ZIP). Builds from 1.0.4 read only this one; older ones read the
   # plain file beside it. No key of its own to keep, or to lose.
-  rm -f "$OUT/appcast.json.zip"
+  # [savannah] Search: rm -f "$OUT/appcast.json.zip" here; now below, once signed
   if [ -n "$IDENTITY" ]; then
     local SIGNED
     SIGNED="$(mktemp -d)"
-    cp "$OUT/appcast.json" "$SIGNED/appcast.json"
+    cp "$OUT/appcast.json.next" "$SIGNED/appcast.json" # [savannah]
     codesign --force --timestamp --sign "$IDENTITY" --identifier com.officecommun.search.appcast "$SIGNED/appcast.json"
     sign_postquantum "$SIGNED"
-    ditto -c -k --sequesterRsrc "$SIGNED" "$OUT/appcast.json.zip"
+    ditto -c -k --sequesterRsrc "$SIGNED" "$OUT/appcast.json.zip.next" # [savannah]
     rm -rf "$SIGNED"
+  fi # [savannah]
+  # [savannah] begin: all signed: the new set in place of the last
+  mv -f "$OUT/appcast.json.next" "$OUT/appcast.json"
+  echo "wrote: $OUT/appcast.json ($VERSION, $ARCH, build $BUILD)"
+  if [ -f "$OUT/appcast.json.zip.next" ]; then
+    mv -f "$OUT/appcast.json.zip.next" "$OUT/appcast.json.zip"
     echo "signed: $OUT/appcast.json.zip"
+  else
+    rm -f "$OUT/appcast.json.zip"
   fi
+  # [savannah] end
 }
 if [ "$STEP" = "dmg" ]; then write_appcast; cp "$DMG" "$BRANDED_DMG"; echo "copied: $BRANDED_DMG"; exit 0; fi # [savannah] the copy
 

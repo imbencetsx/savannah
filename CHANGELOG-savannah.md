@@ -87,6 +87,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
   column; scripts for subframes run in subframes; a YouTube video paused
   at its start, or after a stall, stays paused; an agent's session asking
   for a space that is gone is refused before it is admitted.
+- A user script that waits for the page to load runs only if the page is
+  still at the address it was checked on (one moved to an excluded path
+  first doesn't get it); a release's feed replaces the last one only once
+  it is signed; a native host's helper found as its connection ended is
+  still stopped if Search quits first.
 - Settings in a very narrow tab puts each row's control under its words,
   which broke a letter to a line beside a picker; the sections' menu and
   Find a setting stay inside the tab, whatever the section's width, and

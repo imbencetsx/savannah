@@ -354,7 +354,15 @@ final class UserScript: Identifiable {
           var __u = __p + '//' + __h + __plain('' + (location.pathname || '/')) + (location.search || '');
           if (!__any(\(matchJSON), __u)) return;
           if (__any(\(excludeJSON), __u)) return;
+          // [savannah] begin: a deferred body runs only on the address it
+          // was checked on: one moved (history.replaceState) before
+          // DOMContentLoaded may be excluded. Compared as plain strings,
+          // nothing the page can have replaced by then.
+          var __where = function () { return '' + location.protocol + '//' + location.host + location.pathname + location.search; };
+          var __checked = __where();
+          // [savannah] end
           var __run = function () {
+            if (__where() !== __checked) return; // [savannah]
             (function () {
         \(source)
             })();

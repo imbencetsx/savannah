@@ -293,6 +293,9 @@ final class HostPipe: @unchecked Sendable {
     private var finished = false
     private var inputClosed = false
     private var ending = false
+    /// [savannah] Strays `end` found and is still stopping: quit takes them
+    /// over, since our ends that identified them may be closed by then. [savannah]
+    private var found: [(pid: pid_t, began: UInt64)] = [] // [savannah]
     /// The host's process group, once it runs: Foundation starts each child
     /// as the leader of a group of its own, and whatever the host starts
     /// without leaving that group is in it. 0 if it couldn't be confirmed.
@@ -605,7 +608,15 @@ final class HostPipe: @unchecked Sendable {
         runningLock.unlock()
         guard !pipes.isEmpty else { return }
         // Found while our ends are open (see strays).
-        let strays = pipes.flatMap { $0.strays() }
+        // [savannah] begin: and those an ending host left, already found
+        let strays = pipes.flatMap { pipe -> [(pid: pid_t, began: UInt64)] in
+            pipe.lock.lock()
+            let found = pipe.found
+            pipe.lock.unlock()
+            let now = pipe.strays()
+            return now + found.filter { old in !now.contains { $0.pid == old.pid && $0.began == old.began } }
+        }
+        // [savannah] end
         for pipe in pipes {
             pipe.lock.lock()
             pipe.stopped = true
@@ -761,10 +772,20 @@ final class HostPipe: @unchecked Sendable {
         // kernel forgets which pipe was whose once one end has gone.
         DispatchQueue.global().async {
             let strays = self.strays()
+            // [savannah] begin: kept until they're stopped, for quit
+            self.lock.lock()
+            self.found = strays
+            self.lock.unlock()
+            // [savannah] end
             if !strays.isEmpty {
                 ExtensionNative.log.notice("Host \(self.name, privacy: .public) left \(strays.count, privacy: .public) process(es) outside its group holding its connection: stopped with it")
                 Self.signal(strays, SIGTERM)
-                DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGrace) { Self.signal(strays, SIGKILL) }
+                // [savannah] begin: then no longer quit's to stop
+                DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGrace) {
+                    Self.signal(strays, SIGKILL)
+                    self.lock.lock(); self.found = []; self.lock.unlock()
+                }
+                // [savannah] end
             }
             self.stopReading()
             self.writing.lock()
