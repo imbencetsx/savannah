@@ -59,8 +59,10 @@ struct OasisOmnibox: View {
         if #available(macOS 26, *) { return true }
         return false
     }
-    /// The dark glass, white type on it: before macOS 26.
-    private var dark: Bool { glass && !liquid }
+    /// White type on dark glass, whatever the page behind: a white page
+    /// must not wash the field out. Liquid Glass from macOS 26, in its dark
+    /// variant and tinted (FieldGlass); the dark backdrop before it.
+    private var dark: Bool { glass }
     private var moves: Bool { !reduceMotion && !Motion.reduced }
     private var hasSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil }
 
@@ -287,7 +289,7 @@ struct OasisOmnibox: View {
         .padding(.horizontal, 14)
         .frame(height: Self.anchoredHeight)
         .background {
-            if dark {
+            if dark && !liquid {
                 ZStack {
                     SearchFieldBackdrop(cornerRadius: 12).allowsHitTesting(false).accessibilityHidden(true)
                     shape.fill(.black.opacity(0.45))
@@ -303,6 +305,7 @@ struct OasisOmnibox: View {
             }
         }
         .modifier(FieldGlass(on: liquid, shape: shape, interactive: true))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         .overlay {
             shape.strokeBorder(.red.opacity(refused ? 0.35 : 0)).allowsHitTesting(false)
         }
@@ -375,7 +378,7 @@ struct OasisOmnibox: View {
         .padding(.leading, tight ? 14 : 28)
         .padding(.trailing, tight ? 8 : 19)
         .background {
-            if dark {
+            if dark && !liquid {
                 capsule.fill(
                     LinearGradient(stops: [
                         .init(color: .black.opacity(0.96), location: 0),
@@ -392,6 +395,7 @@ struct OasisOmnibox: View {
             }
         }
         .modifier(FieldGlass(on: liquid, shape: capsule, interactive: true))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         .overlay {
             if glass {
                 capsule.strokeBorder(glow, lineWidth: 2).blur(radius: 7)
@@ -427,7 +431,7 @@ struct OasisOmnibox: View {
 
     private var glow: AngularGradient {
         AngularGradient(
-            colors: colorScheme == .dark ? [.white, .white] : [.red, .orange, .pink, .purple, .red],
+            colors: dark || colorScheme == .dark ? [.white, .white] : [.red, .orange, .pink, .purple, .red],
             center: .center
         )
     }
@@ -451,7 +455,7 @@ struct OasisOmnibox: View {
             }
         }
         .background {
-            if dark {
+            if dark && !liquid {
                 SearchFieldBackdrop(cornerRadius: 18).allowsHitTesting(false).accessibilityHidden(true)
             } else if !liquid {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
@@ -466,6 +470,7 @@ struct OasisOmnibox: View {
         }
         .shadow(color: .black.opacity(liquid ? 0 : 0.10), radius: 24, y: 8)
         .modifier(FieldGlass(on: liquid, shape: shape))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         // The overlay proposes the height of the capsule. Give the list
         // the room under it, while drawing the backing only around its rows.
         .frame(height: maxHeight, alignment: .top)
@@ -636,16 +641,22 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
     }
 }
 
-/// A pane of the Mac's Liquid Glass behind the content, from macOS 26;
-/// nothing before it, where the dark glass is drawn instead.
+/// A pane of the Mac's Liquid Glass behind the content, from macOS 26, in
+/// its dark variant and tinted darker still, so a white page behind it
+/// reads as smoke, not as fog; nothing before it, where the dark glass is
+/// drawn instead.
 private struct FieldGlass<S: Shape>: ViewModifier {
     let on: Bool
     let shape: S
     var interactive = false
 
+    /// How much black the glass carries.
+    static var tint: Color { .black.opacity(0.6) }
+
     func body(content: Content) -> some View {
         if #available(macOS 26, *), on {
-            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            let glass = Glass.regular.tint(Self.tint)
+            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content
         }

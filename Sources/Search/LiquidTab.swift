@@ -64,6 +64,7 @@ enum LiquidTab {
 struct LiveLensMark {
     let tab: AnyHashable
     let anchor: Anchor<CGRect>
+    var corner: CGFloat = 9 // [savannah] the pane on the corners of what it marks
 }
 
 /// Every live ground in a row of tabs, the one on screen among them. A
@@ -116,7 +117,7 @@ private struct LiveLens: View {
             if let mark = marks.first(where: { $0.tab == active }) ?? marks.first,
                !over || motion.moving > 0 {
                 let aim = Aim(rect: geo[mark.anchor], tab: mark.tab, space: space)
-                LiquidPane(cornerRadius: 9, motion: over ? nil : motion, over: over) // [savannah]
+                LiquidPane(cornerRadius: mark.corner, motion: over ? nil : motion, over: over) // [savannah]
                     .frame(width: max(0, motion.frame.width), height: max(0, motion.frame.height))
                     .scaleEffect(x: motion.stretch.width, y: motion.stretch.height)
                     .position(x: motion.frame.midX, y: motion.frame.midY)

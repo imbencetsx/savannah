@@ -10,7 +10,8 @@ import SwiftUI
 // - Roomier sizes: an address bar 34 tall, pinned tiles 40, tab rows 33.
 // - The site alone in the address bar, its buttons only under the pointer.
 // - A dashed line between the pinned tiles and the tabs.
-// - New Tab on top, with a menu of the other ways to open one.
+// - New Tab on top, with a menu of the other ways to open one, and to find
+//   or tidy the tabs open.
 // - The column on Liquid Glass (SideGlass), where the window is.
 //
 // Turning it on keeps what it changes, and turning it off puts back what is
@@ -106,7 +107,8 @@ struct CleanDashes: View {
 }
 
 /// New Tab, on top of the tabs: a plus, its name, and a chevron at its end
-/// with the other ways to open one.
+/// with the other ways to open one, and to find or tidy the tabs open
+/// (CleanNewTabMenu).
 struct CleanNewTab: View {
     @Environment(\.greys) private var greys
     let browser: Browser
@@ -133,22 +135,13 @@ struct CleanNewTab: View {
             .buttonStyle(.plain)
             .shortcutHelp("New Tab", "file.newTab")
 
-            Menu {
-                Button("New Tab", systemImage: "plus.square.on.square") { browser.launch() }
-                Button("New Window", systemImage: "macwindow.badge.plus") { Browsers.newWindow() }
-                Button("New Private Tab", systemImage: "eye.slash") { browser.newShyTab() }
-                Divider()
-                Button("Reopen Closed Tab", systemImage: "arrow.uturn.backward") { browser.reopen() }
-            } label: {
+            Button { openMenu() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 12, weight: .regular))
                     .frame(width: 28, height: height)
                     .contentShape(Rectangle())
             }
-            .menuStyle(.button)
             .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
             .help("More Ways to Open a Tab")
             .padding(.trailing, 4)
         }
@@ -161,6 +154,14 @@ struct CleanNewTab: View {
         )
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: hovering)
+    }
+
+    /// The menu under the chevron, its right edge at the chevron's
+    /// (CleanNewTabMenu), found from the click: nothing measured meanwhile.
+    private func openMenu() {
+        guard let event = NSApp.currentEvent, let window = event.window else { return }
+        let click = window.convertPoint(toScreen: event.locationInWindow)
+        CleanNewTabMenu.pop(browser, under: NSPoint(x: click.x + 14, y: click.y - height / 2 - 4))
     }
 }
 

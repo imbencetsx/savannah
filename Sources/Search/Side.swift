@@ -2382,11 +2382,13 @@ struct LiveMatch: ViewModifier {
     /// (LiquidTab.swift): its ground says where it is. Nil where the grey
     /// stays, as on a pinned square in colour.
     let tab: AnyHashable?
+    var corner: CGFloat = 9 // [savannah] the pane's corners (LiveLensMark)
 
-    init(id: String, in space: Namespace.ID, tab: AnyHashable? = nil) {
+    init(id: String, in space: Namespace.ID, tab: AnyHashable? = nil, corner: CGFloat = 9) { // [savannah] corner
         self.id = id
         self.space = space
         self.tab = tab
+        self.corner = corner // [savannah]
     }
 
     func body(content: Content) -> some View {
@@ -2395,7 +2397,7 @@ struct LiveMatch: ViewModifier {
         } else if liquid, let tab {
             content
                 .matchedGeometryEffect(id: id, in: space)
-                .anchorPreference(key: LiveLensKey.self, value: .bounds) { [LiveLensMark(tab: tab, anchor: $0)] }
+                .anchorPreference(key: LiveLensKey.self, value: .bounds) { [LiveLensMark(tab: tab, anchor: $0, corner: corner)] } // [savannah] corner
         } else {
             content.matchedGeometryEffect(id: id, in: space)
         }
@@ -2624,7 +2626,7 @@ private struct PinSquare: View, Equatable {
                             }
                         }
                         .overlay { if !glass && !sideGlass { LiveContrastEdge(radius: scale * 9 / 34) } } // [savannah]
-                        .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
+                        .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil, corner: scale * 9 / 34)) // [savannah] the square's own corners
                 } else if sideGlass { // [savannah] begin: SideGlass, a tile of glass
                     SideGlassTile(role: selected || hovering ? .pinHovered : .pin, corner: scale * 9 / 34)
                     // [savannah] end

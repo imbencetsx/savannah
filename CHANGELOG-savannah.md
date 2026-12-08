@@ -9,6 +9,19 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- A space's Colour… is a picker you can see: a field of the colours
+  themselves, one dot a colour (+ for a gradient of two or three), how
+  strongly it shows above it, the colours and ready-made gradients in a
+  row, grain on a wave, the gradient's way on a dial and, on glass, the
+  transparency. It opens where its menu was opened, on dark glass.
+- The ⌘T and ⌘L field and its list are dark glass, white type, whatever
+  the page behind: a white page no longer washes them out.
+- Clean look's New Tab chevron opens Search Tabs…, Open Tabs and Recently
+  Closed lists, New Tab, Window and Private Tab, Close Duplicate Tabs
+  and Close All Tabs, each with its icon. Pictures SwiftUI gives menu
+  items show on macOS 27 too.
+- The pinned square you're on, on Liquid Glass, has the same corners as
+  the others.
 - A private window, or a window showing a private tab, has a dashed line
   round its edge, on its corners, so it is told apart at a glance.
 - savannah starts with its own look: the Clean look on Liquid Glass, with

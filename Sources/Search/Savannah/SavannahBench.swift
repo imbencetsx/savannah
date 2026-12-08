@@ -63,6 +63,26 @@ enum SavannahBench {
                     "colour": colour.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent)" } ?? "",
                     "sideGlass": SideGlass.on(browser.prefs), "liquidPins": browser.prefs.liquidPins])
 
+        case "newtabmenu", "spacecolour":
+            // The Clean look's New Tab menu, or the space's colour picker,
+            // opened at X Y of the window (from its top left), for a run
+            // asked to be seen to picture; popmenu "close" puts the menu away.
+            guard shown else { answer(["error": "\(verb) is for a run asked to be seen"]); return true }
+            guard let window = browser.window, let x = request["x"] as? Double, let y = request["y"] as? Double
+            else { answer(["error": "\(verb) needs an x and a y"]); return true }
+            let point = window.convertPoint(toScreen: NSPoint(x: x, y: Double(window.frame.height) - y))
+            answer([:])
+            DispatchQueue.main.async {
+                if verb == "spacecolour" {
+                    SpaceLookPopover.anchor = point
+                    SpaceLookPopover.show(for: browser)
+                } else {
+                    let menu = CleanNewTabMenu.menu(for: browser)
+                    popped = menu
+                    menu.popUp(positioning: nil, at: NSPoint(x: point.x - menu.size.width, y: point.y), in: nil)
+                }
+            }
+
         case "welcomepage":
             // The welcome shown at page N, for a run asked to be seen to
             // picture it; "close": put away.

@@ -89,15 +89,18 @@ enum MenuIcons {
         }
     }
 
-    /// One item its icon, if it has none and this knows one for it.
+    /// One item its icon, if it has none and this knows one for it; one
+    /// that came with its own (SwiftUI's `systemImage:`) shown as it is.
     private static func dress(_ item: NSMenuItem) {
-        guard !item.isSeparatorItem, !item.isSectionHeader, item.image == nil,
-              let symbol = symbol(for: item.title),
-              let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return }
-        item.image = image
+        guard !item.isSeparatorItem, !item.isSectionHeader else { return }
+        if item.image == nil {
+            guard let symbol = symbol(for: item.title),
+                  let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else { return }
+            item.image = image
+        }
         // From macOS 27 the Mac hides a menu item's picture unless the item
         // asks for it to be seen.
-        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
+        if #available(macOS 27, *), item.preferredImageVisibility != .visible { item.preferredImageVisibility = .visible }
     }
 
     private static func inMenuBar(_ menu: NSMenu) -> Bool {

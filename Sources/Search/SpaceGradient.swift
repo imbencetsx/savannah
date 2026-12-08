@@ -866,15 +866,16 @@ enum SpaceLookPopover {
     static func show(for browser: Browser) {
         // A probe's window is never shown (Tests/space_gradient.py chooses
         // through the bench), and a popover is a window.
-        guard ProcessInfo.processInfo.environment["SEARCH_PROBE"] == nil,
+        guard ProcessInfo.processInfo.environment["SEARCH_PROBE"] == nil || SavannahBench.shown, // [savannah] a run asked to be seen
               let window = browser.window, window.isVisible, let content = window.contentView else { return }
         shown?.close()
         let space = browser.space
         let before = (colour: space.colour, gradient: space.gradient, strength: space.strength)
-        let host = NSHostingController(rootView: SpaceLookPicker(browser: browser, id: space.id))
+        let host = NSHostingController(rootView: SpaceColourPicker(browser: browser, id: space.id)) // [savannah] the colours seen
         host.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.contentViewController = host
+        popover.appearance = NSAppearance(named: .darkAqua) // [savannah] the picker on dark glass
         popover.behavior = .transient
         popover.animates = !Motion.instant
         popover.delegate = watch
@@ -900,7 +901,7 @@ enum SpaceLookPopover {
         let edge: NSRectEdge = browser.prefs.sidebar
             ? (browser.prefs.sidePosition == .right ? .minX : .maxX)
             : (flipped ? .maxY : .minY)
-        popover.show(relativeTo: spot, of: content, preferredEdge: edge)
+        popover.show(relativeTo: spot, of: content, preferredEdge: SpaceColourPicker.edge(anchor: anchor, in: window) ?? edge) // [savannah] above a click low in the window
     }
 }
 
