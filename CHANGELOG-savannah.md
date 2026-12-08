@@ -9,6 +9,18 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Clean look (Settings › Appearance): one switch for a roomy, plain
+  sidebar. The window's buttons sit 25 in and 23.5 down with the sidebar's
+  button beside them, and back, forward and reload are chevrons at the far
+  end. The address bar is 34 tall and shows the site alone in semibold,
+  with its buttons only under the pointer. The pinned tiles are 40 tall
+  with 6 between them, then a dashed line, then New Tab on top with a menu
+  of the other ways to open one. The column is 240 wide, on Liquid Glass
+  where the window is. Turning it off puts back what it changed.
+- Right-click menus have a symbol beside each item: the tabs', the pins',
+  the sidebar's and the page's. On unless turned off (Settings ›
+  Appearance › Icons in right-click menus). On macOS 27, which hides menu
+  pictures unless asked, each item asks.
 - Find on Page (⌘F) sits centred at the top of the page, on the Mac's own
   Liquid Glass (SwiftUI's glass, as the Mac's own controls are). Every match
   is marked down the page's right edge, the one you're on larger and

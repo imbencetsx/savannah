@@ -1,0 +1,110 @@
+import AppKit
+import XCTest
+@testable import Search
+
+/// Clean look (CleanLook): one switch that gives the column its roomy sizes,
+/// the sidebar's button, New Tab on top and the glass, and puts back what it
+/// changed when it is turned off; and icons in right-click menus (MenuIcons).
+@MainActor
+final class CleanLookTests: XCTestCase {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
+    func testTurningItOnAndOffPutsBackWhatItChanged() {
+        let prefs = Preferences()
+        let saved = (prefs.sidebarSizing, prefs.sideWidth, prefs.foldButton, prefs.newTabPlace, prefs.sideGlass, prefs.sidebar, prefs.sideIcons)
+        defer {
+            prefs.setCleanLook(false)
+            (prefs.sidebarSizing, prefs.sideWidth, prefs.foldButton, prefs.newTabPlace, prefs.sideGlass, prefs.sidebar, prefs.sideIcons) = saved
+        }
+        (prefs.sidebar, prefs.sideIcons) = (true, false)
+        prefs.sidebarSizing = true
+        prefs.sideWidth = 251
+        prefs.foldButton = false
+        prefs.newTabPlace = .next
+        prefs.sideGlass = false
+
+        prefs.setCleanLook(true)
+        XCTAssertTrue(CleanLook.on(prefs))
+        XCTAssertFalse(prefs.sidebarSizing, "Sidebar sizing steps aside so the clean sizes count")
+        XCTAssertEqual(prefs.sideWidth, CleanLook.width)
+        XCTAssertTrue(prefs.foldButton, "the sidebar's button beside the lights")
+        XCTAssertEqual(prefs.newTabPlace, .top)
+        XCTAssertTrue(prefs.sideGlass)
+        XCTAssertEqual(prefs.sidebarSize(.addressHeight), 34)
+        XCTAssertEqual(prefs.sidebarSize(.pinHeight), 40)
+        XCTAssertEqual(prefs.sidebarSize(.lightsLeft), 25)
+        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 23.5)
+        XCTAssertEqual(prefs.sidebarSize(.inset), 9)
+
+        prefs.setCleanLook(false)
+        XCTAssertFalse(prefs.cleanLook)
+        XCTAssertTrue(prefs.sidebarSizing)
+        XCTAssertEqual(prefs.sideWidth, 251)
+        XCTAssertFalse(prefs.foldButton)
+        XCTAssertEqual(prefs.newTabPlace, .next)
+        XCTAssertFalse(prefs.sideGlass)
+    }
+
+    func testWhatWasChangedSinceStays() {
+        let prefs = Preferences()
+        let saved = (prefs.newTabPlace, prefs.foldButton, prefs.sideWidth)
+        defer { prefs.setCleanLook(false); (prefs.newTabPlace, prefs.foldButton, prefs.sideWidth) = saved }
+        prefs.newTabPlace = .next
+        prefs.setCleanLook(true)
+        prefs.newTabPlace = .end
+        prefs.setCleanLook(false)
+        XCTAssertEqual(prefs.newTabPlace, .end, "changed since: left as it is")
+    }
+
+    func testChevronsOnlyInTheCleanLook() {
+        XCTAssertEqual(CleanLook.door(back: true, clean: true), "chevron.left")
+        XCTAssertEqual(CleanLook.door(back: false, clean: true), "chevron.right")
+        XCTAssertEqual(CleanLook.door(back: true, clean: false), "arrow.left")
+    }
+
+    func testSettingsHasItsSwitches() throws {
+        let ids = SettingsIndex.items.map(\.id)
+        let arc = try XCTUnwrap(ids.firstIndex(of: "look.arc"))
+        XCTAssertEqual(ids.firstIndex(of: CleanLook.key), arc + 1)
+        XCTAssertEqual(ids.firstIndex(of: MenuIcons.key), arc + 2)
+        XCTAssertTrue(SavannahSettingsControl.draws(CleanLook.key))
+        XCTAssertTrue(SavannahSettingsControl.draws(MenuIcons.key))
+        XCTAssertTrue(SettingsIndex.find("clean").contains { $0.id == CleanLook.key })
+    }
+
+    func testMenusGetIconsByTitle() {
+        let saved = MenuIcons.on
+        defer { MenuIcons.on = saved }
+        MenuIcons.on = true
+        XCTAssertEqual(MenuIcons.symbol(for: "Close Tab"), "xmark")
+        XCTAssertEqual(MenuIcons.symbol(for: "Site Information…"), "info.circle")
+        XCTAssertEqual(MenuIcons.symbol(for: "Close 3 Tabs"), "xmark", "by what it starts with")
+        XCTAssertNil(MenuIcons.symbol(for: "Zebra"))
+
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Pin Tab", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "Zebra", action: nil, keyEquivalent: "")
+        let own = menu.addItem(withTitle: "Copy Link", action: nil, keyEquivalent: "")
+        let picture = NSImage(size: NSSize(width: 4, height: 4))
+        own.image = picture
+        MenuIcons.dress(menu)
+        XCTAssertNotNil(menu.items[0].image)
+        XCTAssertNil(menu.items[1].image, "one it doesn't know stays as it was")
+        XCTAssertTrue(menu.items[2].image === picture, "a picture of its own is kept")
+
+        let choices = NSMenu()
+        choices.addItem(withTitle: "New Tab", action: nil, keyEquivalent: "").state = .on
+        choices.addItem(withTitle: "Close Tab", action: nil, keyEquivalent: "")
+        MenuIcons.dress(choices)
+        XCTAssertNil(choices.items[1].image, "a picker's menu is a list of choices")
+
+        MenuIcons.on = false
+        let off = NSMenu()
+        off.addItem(withTitle: "Pin Tab", action: nil, keyEquivalent: "")
+        MenuIcons.dress(off)
+        XCTAssertNil(off.items[0].image)
+    }
+}

@@ -11,6 +11,9 @@ enum SavannahBench {
     /// stay on the screen, to be looked at as it is drawn, Liquid Glass
     /// included, which no picture taken off the screen can show. Only in
     /// a test run, which has a world of its own.
+    /// The menu popmenu put up.
+    private static var popped: NSMenu?
+
     static var shown: Bool {
         Store.testing && ProcessInfo.processInfo.environment["SEARCH_PROBE_SHOWN"] == "1"
     }
@@ -20,6 +23,37 @@ enum SavannahBench {
                         find: ([String: Any], Browser) -> Tab?,
                         missing: ([String: Any]) -> [String: Any]) -> Bool {
         switch verb {
+        case "popmenu":
+            // A right-click's menu at X Y of the window (from its top left),
+            // shown on the screen as a click shows it, for a run asked to be
+            // seen to picture (MenuIcons); "close": the one up, put away.
+            guard shown else { answer(["error": "popmenu is for a run asked to be seen"]); return true }
+            if request["close"] as? Bool == true {
+                popped?.cancelTracking()
+                popped = nil
+                answer([:])
+                return true
+            }
+            guard let window = browser.window, let frame = window.contentView?.superview,
+                  let x = request["x"] as? Double, let y = request["y"] as? Double
+            else { answer(["error": "popmenu needs an x and a y"]); return true }
+            let point = NSPoint(x: x, y: Double(window.frame.height) - y)
+            DragStrip.probingRightClick = true
+            let hit = frame.hitTest(frame.convert(point, from: nil))
+            DragStrip.probingRightClick = false
+            guard let hit, let event = NSEvent.mouseEvent(
+                with: .rightMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1),
+                let menu = hit.menu(for: event)
+            else { answer(["error": "no menu there"]); return true }
+            popped = menu
+            DispatchQueue.main.async { NSMenu.popUpContextMenu(menu, with: event, for: hit) }
+            // Put away by itself in a while, should "close" not reach it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { menu.cancelTracking() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                answer(["heard": MenuIcons.heard, "items": menu.items.filter { !$0.isSeparatorItem }.map { [$0.title, $0.image != nil] }])
+            }
+
         case "unload": 
             guard Store.testing else { answer(["error": "unload is for test runs"]); return true }
             guard let tab = find(request, browser) else { answer(missing(request)); return true }

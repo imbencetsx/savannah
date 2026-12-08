@@ -84,6 +84,7 @@ final class FollowFileTests: XCTestCase {
             "roomySquares",
             "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
             "sideGlass", // [savannah] Liquid Glass sidebar
+            "cleanLook", // [savannah] Clean look
         ])
     }
 

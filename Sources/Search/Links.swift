@@ -213,6 +213,7 @@ final class Links: NSObject, NSApplicationDelegate {
             Launcher.shared.start()
             // Live folders fetched, and kept fresh (LiveFolders.swift).
             LiveFolders.start()
+            MenuIcons.start() // [savannah] icons in right-click menus
             // Back to a page's full screen after ⌘Tab (FullScreenReturn.swift).
             FullScreenReturn.start()
             // The Mac's screenshots in Downloads, once asked for (Screenshots.swift).

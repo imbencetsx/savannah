@@ -334,6 +334,7 @@ struct SideBar: View {
                         // Gone up to the row above the page, with the address,
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
+                        if CleanLook.on(prefs), !prefs.doorsUp, !prefs.toolbar, !helmBelow { Spacer(minLength: 0) } // [savannah] Clean look: at the far end
                         if !prefs.toolbar, !helmBelow { Helm(browser: browser, buttonWidth: navigationButton).transition(.opacity) } // [savannah]
                         Spacer(minLength: 0)
                     }
@@ -1277,7 +1278,7 @@ struct SideBar: View {
     /// empty tab a window starts with, it was a line with nothing to keep
     /// apart (Drice, 18 Nov 2026).
     private func showsLine(kept: Int, listed: Int, loose: Int) -> Bool {
-        prefs.showsPinRows && kept > 0 && listed + loose > 0
+        (prefs.showsPinRows || CleanLook.on(prefs)) && kept > 0 && listed + loose > 0 // [savannah] Clean look: its dashes under the tiles
     }
 
     /// What stands above the line in this space: its pins and its groups.
@@ -2150,7 +2151,9 @@ struct SideBar: View {
         Group {
             if icons {
                 Quiet(icon: "plus", title: "", height: rowHeight, size: prefs.sideTitle, centred: true) { browser.launch() }
-            } else {
+            } else if CleanLook.on(prefs) { // [savannah] begin: Clean look's, with its menu
+                CleanNewTab(browser: browser, height: rowHeight, size: prefs.sideTitle)
+            } else { // [savannah] end
                 Quiet(icon: "plus", title: "New tab", height: rowHeight, size: prefs.sideTitle) { browser.launch() }
             }
         }
@@ -3134,6 +3137,7 @@ struct KeepLine: View {
     /// not the map's (inSpaceMap). Test runs only.
     @MainActor static var drawn = 0
     @Environment(\.inSpaceMap) private var inMap
+    @Environment(\.cleanLook) private var cleanLook // [savannah]
     /// Whether there is anything under it to clear.
     let clears: Bool
     let act: () -> Void
@@ -3142,9 +3146,11 @@ struct KeepLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            if cleanLook { CleanDashes() } else { // [savannah] Clean look: dashed
             Rectangle()
                 .fill(Palette.hairline)
                 .frame(height: 1)
+            } // [savannah]
             if clears && hovering {
                 Button(action: act) {
                     HStack(spacing: 3) {
@@ -3199,6 +3205,7 @@ struct Speaker: View {
 /// A small square holding one symbol. Lit when what it opens is open.
 struct Door: View {
     @Environment(\.greys) private var greys
+    @Environment(\.cleanLook) private var cleanLook // [savannah]
     let icon: String
     var on = false
     var help = ""
@@ -3234,7 +3241,7 @@ struct Door: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
+                .font(CleanLook.doorFont(cleanLook)) // [savannah] Search: .system(size: 11, weight: .medium)
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque

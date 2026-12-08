@@ -135,7 +135,9 @@ extension Preferences {
     }
 
     func defaultSidebarSize(_ measure: SidebarMeasure) -> CGFloat {
-        // Arc mode's roomier rows and taller tiles (ArcMode.swift).
+        // The clean look's sizes (CleanLook.swift), then Arc mode's roomier
+        // rows and taller tiles (ArcMode.swift).
+        if cleanLook, let size = CleanLook.size(measure) { return size }
         if arcMode, let size = ArcMode.size(measure, roomy: roomyTabs, squares: roomySquares) { return size }
         switch measure {
         case .width: return Metrics.side

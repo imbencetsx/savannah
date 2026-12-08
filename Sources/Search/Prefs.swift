@@ -429,6 +429,10 @@ final class Preferences: ObservableObject {
     @Published var sideGlass: Bool {
         didSet { store.set(sideGlass, forKey: SideGlass.key) }
     }
+    /// Clean look (CleanLook.swift); turned on and off by setCleanLook.
+    @Published var cleanLook: Bool {
+        didSet { store.set(cleanLook, forKey: CleanLook.key) }
+    }
     // [savannah] end
     /// With Roomier tabs, the pinned squares grow with the rows (idea 1383);
     /// turned off, roomy rows keep the usual squares, as in Arc, for a small
@@ -2016,6 +2020,7 @@ final class Preferences: ObservableObject {
         arcMode = store.bool(forKey: ArcMode.key) // [savannah]
         addressFloats = store.object(forKey: FloatingAddress.key) as? Bool ?? true // [savannah]
         sideGlass = store.bool(forKey: SideGlass.key) // [savannah]
+        cleanLook = store.bool(forKey: CleanLook.key) // [savannah]
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
         extensionsAtAddress = store.bool(forKey: "extensions.atAddress")
@@ -2488,6 +2493,13 @@ final class Preferences: ObservableObject {
             setArcMode(false)
         } else {
             take(\.arcMode, arc)
+        }
+        // Clean look the same way (setCleanLook).
+        let clean = store.bool(forKey: CleanLook.key)
+        if clean != cleanLook, !clean, store.dictionary(forKey: CleanLook.beforeKey) != nil {
+            setCleanLook(false)
+        } else {
+            take(\.cleanLook, clean)
         }
         // [savannah] end
     }

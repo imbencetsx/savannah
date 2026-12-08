@@ -822,8 +822,8 @@ struct Helm: View {
             Helm.stack(vertical) {
                 // [savannah] arrows, not chevrons, at Sidebar sizing's width
                 // [savannah] begin
-                if !browser.prefs.hidesBack { Door(icon: "arrow.left", width: buttonWidth) {} }
-                if !browser.prefs.hidesForward { Door(icon: "arrow.right", width: buttonWidth) {} }
+                if !browser.prefs.hidesBack { Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), width: buttonWidth) {} }
+                if !browser.prefs.hidesForward { Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), width: buttonWidth) {} }
                 if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise", width: buttonWidth) {} }
                 // [savannah] end
             }
@@ -850,7 +850,7 @@ struct Helm: View {
             Helm.stack(vertical) {
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
-                    Door(icon: "arrow.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth) { // [savannah]
+                    Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth) { // [savannah]
                         browser.backClick(from: tab)
                     }
                     .overlay {
@@ -864,7 +864,7 @@ struct Helm: View {
                     .opacity(back ? 1 : Helm.dimmed)
                 }
                 if !browser.prefs.hidesForward {
-                    Door(icon: "arrow.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth) { // [savannah]
+                    Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth) { // [savannah]
                         browser.forwardClick(from: tab)
                     }
                     .overlay {
