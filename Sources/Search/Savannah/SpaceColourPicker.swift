@@ -180,7 +180,7 @@ struct SpaceColourPicker: View {
 
     private var strengths: some View {
         let current = space.washStrength
-        let symbols: [SpaceStrength: String] = [.subtle: "drop", .rich: "drop.halffull", .vivid: "drop.fill"]
+        let symbols: [SpaceStrength: String] = [.subtle: "drop", .rich: "drop.halffull", .vivid: "drop.fill", .bold: "paintbrush.fill"]
         return HStack(spacing: 4) {
             ForEach(SpaceStrength.allCases, id: \.self) { strength in
                 GlassButton(symbol: symbols[strength] ?? "drop", name: strength.name, enabled: !dots.isEmpty,

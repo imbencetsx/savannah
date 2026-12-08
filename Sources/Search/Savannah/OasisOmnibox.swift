@@ -83,14 +83,22 @@ struct OasisOmnibox: View {
     /// wider than it, the suggestions under it. Nil: centred, as ever.
     var anchor: CGRect?
 
+    /// The page's card corners, for the cover over a pane (see CardClip):
+    /// cut to them, as the page under it is, not square over them. Nought
+    /// for a cover over more than a card (the whole window's field).
+    var corner: CGFloat = 0
+    var squareTop = false
+
     nonisolated static let anchoredHeight: CGFloat = 44
     /// The least the words typed get beside a site chip and the send button.
     nonisolated static let wordsRoom: CGFloat = 120
     nonisolated static let anchoredWidth: CGFloat = 600
 
     init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false,
-         anchor: CGRect? = nil) {
+         anchor: CGRect? = nil, corner: CGFloat = 0, squareTop: Bool = false) {
         self.anchor = anchor
+        self.corner = corner
+        self.squareTop = squareTop
         self.high = high
         self.browser = browser
         self.typing = browser.typing
@@ -142,8 +150,12 @@ struct OasisOmnibox: View {
                     // The page is still there, just out of the way.
                     // Or out of sight, for whoever asked (Settings › Hide
                     // the page behind the field).
-                    Rectangle()
+                    Metrics.cardOutline(corner, squareTop: squareTop)
                         .fill(browser.prefs.fieldHidesPage ? Palette.ground : .black.opacity(0.14))
+                        // The whole pane still puts the field away: the
+                        // page's view, cut round only to the eye, would take
+                        // a click in its corners.
+                        .contentShape(Rectangle())
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)

@@ -25,6 +25,23 @@ Merged so far under that rule:
   only sizes it (`SideBar.savannahHelmBelow` and the rest in
   SidebarSizing.swift).
 
+Overlaps kept on savannah's side at Search 1.0.26, to look at again:
+
+- **⌃Tab switcher's glass** (Search's #2092 `PanelGround`): savannah's
+  `SwitcherPane` stays, always Liquid Glass and roomier; Search's follows
+  Settings › Glass. Same look with savannah's default glass on.
+- **⌘L in the floating field** (Search's #2231 `address.floatingOnCommand`):
+  savannah's Zen-style floating address (`FloatingAddress`) still decides
+  where a click and ⌘L edit; Search's switch, when on, also sends ⌘L to
+  the floating field. `Browser.edit(inAddressLine:)` keeps Search's
+  signature.
+- **The field over a pane** (Search's #2120 rounded cover, #2254 inset):
+  carried over to `OasisOmnibox` (`corner`, `squareTop`); the inset is
+  nought while the field is anchored over the bar.
+- **Settings' section, erased**: `AnyView(content)` in `SettingsPanel.tabbed`;
+  with savannah's narrow-tab rows, Swift 6.2 found `body`'s type defined in
+  terms of itself. Try without it at the next merge.
+
 ## Where savannah's code goes
 
 | What | Where |

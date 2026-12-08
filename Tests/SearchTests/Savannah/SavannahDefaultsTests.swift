@@ -32,7 +32,6 @@ final class SavannahDefaultsTests: XCTestCase {
     }
 
     func testATestWorldStartsFromSearchsLook() {
-        let test = SavannahDefaults.registered(testing: true)
-        XCTAssertEqual(Set(test.keys), ["address.shown", "newtab.floating"])
+        XCTAssertTrue(SavannahDefaults.registered(testing: true).isEmpty)
     }
 }

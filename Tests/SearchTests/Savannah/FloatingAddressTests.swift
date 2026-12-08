@@ -16,7 +16,8 @@ final class FloatingAddressTests: XCTestCase {
         let store = Store.settings
         let saved = store.object(forKey: FloatingAddress.key)
         defer { if let saved { store.set(saved, forKey: FloatingAddress.key) } else { store.removeObject(forKey: FloatingAddress.key) } }
-        store.removeObject(forKey: FloatingAddress.key)
+        XCTAssertEqual(SavannahDefaults.registered(testing: false)[FloatingAddress.key] as? Bool, true)
+        store.set(true, forKey: FloatingAddress.key)
         XCTAssertTrue(Preferences().addressFloats)
         store.set(false, forKey: FloatingAddress.key)
         XCTAssertFalse(Preferences().addressFloats, "turned off, it stays off")

@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Search 1.0.26 merged in, with savannah's patches kept: Search's sleep
+  moon shows on a tab unloaded by hand too, Bold is a fourth strength in
+  the space colour picker, Split View's pinned pair and the icons column's
+  titles keep Sidebar sizing's sizes, the field over a split's pane is cut
+  to the page's rounded corners, and a swipe between spaces carries the
+  colour on savannah's glass as well.
 - A space's Colour… is a picker you can see: a field of the colours
   themselves, one dot a colour (+ for a gradient of two or three), how
   strongly it shows above it, the colours and ready-made gradients in a

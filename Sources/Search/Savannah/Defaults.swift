@@ -15,15 +15,18 @@ enum SavannahDefaults {
     /// Registered over Search's defaults as Preferences starts, before it
     /// reads a line (and after a new install is told from an old one, so
     /// none of SyncDefault's or SidebarDefault's traces are among them).
-    /// A test world starts from Search's look, as Search's own tests expect
-    /// (as SidebarDefault.fresh does), and takes only the first two.
+    /// A test world starts from Search's defaults, none of these, as
+    /// Search's own tests expect (as SidebarDefault.fresh does): the address
+    /// bar in the column put every row its height lower than the rows its
+    /// tests press on.
     static func registered(testing: Bool) -> [String: Any] {
-        testing ? always : always.merging(look) { _, new in new }
+        testing ? [:] : always.merging(look) { _, new in new }
     }
 
     /// On until turned off: the address bar in the column, with its panel
-    /// (SiteHub), and ⌘T's field floating over the page (OasisOmnibox).
-    static let always: [String: Any] = ["address.shown": true, "newtab.floating": true]
+    /// (SiteHub), ⌘T's field floating over the page (OasisOmnibox), and the
+    /// bar's field opened over the bar, as Zen's (FloatingAddress).
+    static let always: [String: Any] = ["address.shown": true, "newtab.floating": true, FloatingAddress.key: true]
 
     /// savannah's look and ways, where they differ from Search's. The
     /// sidebar stays on the left, Search's side.

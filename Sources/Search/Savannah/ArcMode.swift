@@ -169,12 +169,13 @@ enum ArcMode {
 
     // MARK: - the page's card
 
-    /// The card's corners while Arc mode is on.
+    /// The card's corners while Arc mode is on, at the least.
     static let cardRadius: CGFloat = 12
 
-    /// The card's corners: Arc mode's, or Search's.
+    /// The card's corners: Arc mode's, or Search's where those are rounder
+    /// (since Search 1.0.26 they nest inside the window's, #2214).
     @MainActor static func cardRadius(_ prefs: Preferences, search: CGFloat) -> CGFloat {
-        prefs.arcMode && search > 0 ? cardRadius : search
+        prefs.arcMode && search > 0 ? max(cardRadius, search) : search
     }
 
     /// Whether the window's card is the soft one, with a shadow, rather

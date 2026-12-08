@@ -118,6 +118,8 @@ struct GlassGround: View {
     var frosted = false
     /// The folded sidebar's glass samples the page through its own rounded pane. // [savannah]
     var floatingCorner: CGFloat? // [savannah]
+    /// The window's, for the colour to go with a swipe (WashMix.swift).
+    var mix: WashMix? = nil
     @Environment(\.washStrength) private var strength
     @Environment(\.washRoom) private var room
     @Environment(\.colorScheme) private var scheme
@@ -162,7 +164,14 @@ struct GlassGround: View {
             if prefs.glassStyle.usesLiquidGlass {
                 Palette.frame.opacity(backingOpacity)
             }
-            tint.opacity(Self.tintOpacity(clear: prefs.glassClear, style: prefs.glassStyle))
+            Group {
+                if let mix {
+                    WashCrossfade(mix: mix, look: look) { tint($0).opacity($1) }
+                } else {
+                    tint(look)
+                }
+            }
+            .opacity(Self.tintOpacity(clear: prefs.glassClear, style: prefs.glassStyle))
             // Glass tuning (experimental, GlassTune.swift): your colour,
             // then lighter or darker, over the tint and under the grain.
             let tune = prefs.activeGlassTune
@@ -198,9 +207,9 @@ struct GlassGround: View {
 
     /// The colour itself, at its full strength: Transparency says how much
     /// of it lies on the glass.
-    /// Toned as the wash tones it (Subtle, Rich or Vivid), so a space keeps
+    /// Toned as the wash tones it (Subtle, Rich, Vivid or Bold), so a space keeps
     /// the hue it has without glass.
-    @ViewBuilder private var tint: some View {
+    @ViewBuilder private func tint(_ look: SpaceLook?) -> some View {
         let dark = scheme == .dark
         switch look {
         case .colour(let colour)? where Spaces.wash(colour, dark: dark) != nil:
@@ -216,6 +225,60 @@ struct GlassGround: View {
             if !prefs.glassStyle.usesLiquidGlass { Palette.frame } // [savannah] Liquid Glass has its backing
         }
     }
+}
+
+/// A floating panel's ground (⌘L's and ⌘K's field and the list under it,
+/// the ⌃Tab switcher): with the window on glass, a pane of the same glass,
+/// Liquid or frosted as Settings › Glass › Style has it, over the page
+/// rather than the desktop; otherwise the plain ground it always had.
+struct PanelGround: View {
+    /// The window is glass right now (Browser.glassy).
+    let glassy: Bool
+    let style: GlassStyle
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if glassy {
+            if style == .liquid, #available(macOS 26, *) {
+                LiquidPanel(cornerRadius: cornerRadius)
+            } else {
+                FrostedPanel().clipShape(shape)
+            }
+        } else {
+            shape.fill(Palette.ground)
+        }
+    }
+}
+
+/// Liquid Glass, rounded as the panel is, bending what lies under it.
+@available(macOS 26, *)
+private struct LiquidPanel: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let view = NSGlassEffectView()
+        view.style = .regular
+        view.cornerRadius = cornerRadius
+        return view
+    }
+
+    func updateNSView(_ view: NSGlassEffectView, context: Context) {
+        view.cornerRadius = cornerRadius
+    }
+}
+
+/// The Mac's frosted blur of what is in the window under the panel.
+private struct FrostedPanel: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .withinWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 /// What is behind the window, blurred by the Mac. Kept active when the

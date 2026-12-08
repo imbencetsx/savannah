@@ -21,8 +21,10 @@ import WebKit
 // Shared by every profile, on purpose: the settings, the extensions (one
 // WKWebExtensionController for the app; one per profile would run each
 // extension's worker once per profile), the passwords in the keychain (as
-// Safari's profiles share theirs), downloads, and the icons of sites.
-// Never synced anywhere.
+// Safari's profiles share theirs), and the icons of sites. Each has its own
+// downloads list and downloads button (Loot.of, Fetches.gauge), and each but
+// Personal may have a folder of its own for them (Settings › General › Save
+// to). Never synced anywhere.
 
 struct Profile: Codable, Identifiable, Equatable {
     var id: UUID
@@ -32,6 +34,10 @@ struct Profile: Codable, Identifiable, Equatable {
     /// home's going makes the next one in the order the home (Personal's
     /// too, kept in profiles.json; an older Search reads the first back).
     var home: UUID
+    /// Where its downloads land, when not Personal's folder (Settings'
+    /// own, prefs.downloads). Never set for Personal; a space's own
+    /// folder still comes first.
+    var downloads: String? = nil
 
     static let personalID = UUID(uuidString: "00000000-0000-0000-0000-0000000000A1") ?? UUID()
     var isPersonal: Bool { id == Profile.personalID }
@@ -161,6 +167,13 @@ final class Profiles: ObservableObject {
         return made
     }
 
+    /// A profile's own downloads folder, or nil to go back to Personal's.
+    func setDownloads(_ id: UUID, to folder: URL?) {
+        guard id != Profile.personalID, let at = list.firstIndex(where: { $0.id == id }) else { return }
+        list[at].downloads = folder?.path
+        write()
+    }
+
     func rename(_ id: UUID, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let at = list.firstIndex(where: { $0.id == id }) else { return }
@@ -216,7 +229,8 @@ final class Profiles: ObservableObject {
         for name in ["history-\(id.uuidString).json", "bookmarks-\(id.uuidString).json"] {
             Disk.remove(Store.file(name))
         }
-        Shared.forgetDownloadAddresses()
+        Shared.forgetDownloadAddresses(of: id)
+        Loot.forget(profile: id)
         Store.settings.removeObject(forKey: "space.current.\(id.uuidString)")
         list.removeAll { $0.id == id }
         write()
@@ -381,7 +395,7 @@ struct ProfileList: View {
     }
 }
 
-private struct OrderButtons: View {
+struct OrderButtons: View {
     let name: String
     let index: Int
     let count: Int
@@ -389,23 +403,49 @@ private struct OrderButtons: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            button("chevron.up", label: "Move \(name) up", enabled: index > 0, step: -1)
-            button("chevron.down", label: "Move \(name) down", enabled: index + 1 < count, step: 1)
+            OrderButton(symbol: "chevron.up", label: "Move \(name) up", enabled: index > 0, step: -1, move: move)
+            OrderButton(symbol: "chevron.down", label: "Move \(name) down", enabled: index + 1 < count, step: 1, move: move)
         }
     }
+}
 
-    private func button(_ symbol: String, label: String, enabled: Bool, step: Int) -> some View {
+/// One arrow: a wash under the pointer and a small press, ruined by neither
+/// when it is the one that can't be used.
+private struct OrderButton: View {
+    let symbol: String
+    let label: String
+    let enabled: Bool
+    let step: Int
+    let move: (Int) -> Void
+    @State private var hovering = false
+
+    var body: some View {
         Button { move(step) } label: {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(enabled && hovering ? Palette.ink : Palette.muted)
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(enabled && hovering ? Palette.hover : .clear)
+                )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OrderPress())
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.3)
+        .onHover { hovering = $0 }
+        .animation(Motion.quick, value: hovering)
         .help(label)
         .accessibilityLabel(label)
+    }
+}
+
+private struct OrderPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(Motion.quick, value: configuration.isPressed)
     }
 }
 

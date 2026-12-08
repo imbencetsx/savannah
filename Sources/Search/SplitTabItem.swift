@@ -134,6 +134,15 @@ struct SplitTabItem: View {
         focused == tab.id || hovered == tab.id || browser.selectedTabIDs.contains(tab.id)
     }
 
+    /// The split's layout, when its pages are stacked as well as side by
+    /// side: each line then shows where its page is (SplitMap). Pages side
+    /// by side read in the column's order, as they always did.
+    private var layout: TabSplit? {
+        guard stacked, !oneLine, let pair = pages.first.flatMap(browser.split(for:)),
+              !pair.isRow, pair.tabs == pages.map(\.id) else { return nil }
+        return pair
+    }
+
     private func half(at index: Int) -> some View {
         let tab = pages[index]
         let count = CGFloat(pages.count)
@@ -154,7 +163,8 @@ struct SplitTabItem: View {
                 ?? (oneLine && lineWidth > 0 ? SplitLine.titleRoom(lineWidth, count: pages.count, mark: prefs.sideMark(pinned: false)) : nil), // [savannah]
             interactive: interactive,
             pill: pill,
-            hovered: $hovered
+            hovered: $hovered,
+            map: layout.map { ($0, index) }
         )
         .frame(maxWidth: .infinity, maxHeight: stacked ? height : .infinity)
         .opacity(staying(tab) ? 0.35 : 1)
@@ -210,6 +220,8 @@ private struct SplitTabHalf: View {
     let interactive: Bool
     let pill: Namespace.ID
     @Binding var hovered: Tab.ID?
+    /// The split's layout and this page's place in it, to draw where it is.
+    var map: (split: TabSplit, index: Int)? = nil
     @State private var selectedOnPress = false
     /// The page process's memory, in the title's place once the pointer has
     /// rested here (Settings › Tabs › Memory).
@@ -261,10 +273,7 @@ private struct SplitTabHalf: View {
                 if focused { browser.beginTabEdit(tab) }
                 else { browser.focusPane(tab) }
             })
-            .modifier(ModifiedTabClick {
-                if interactive && !editing { browser.extendTabSelection(to: tab, modifiers: $0) }
-            })
-            .modifier(OptionClick { if interactive && !editing { browser.optionClick(tab) } })
+            .modifier(ModifiedTabClick(browser: browser, tab: tab, enabled: interactive && !editing))
             .overlay {
                 if browser.selectedTabIDs.contains(tab.id) {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -357,6 +366,9 @@ private struct SplitTabHalf: View {
                 if interactive, let number = shortcutNumbers[tab.id] {
                     TabShortcutNumber(number: number)
                 }
+                if let map {
+                    SplitMap(split: map.split, lit: map.index, live: focused)
+                }
                 if !compactLine { status } // [savannah] narrow: in the mark's slot
                 // In the column each line has its own cross at its own end,
                 // one under the other. Across the top the half under the
@@ -383,6 +395,7 @@ private struct SplitTabHalf: View {
                 else if (prefs.glyph == .icons || !tab.isBlank || narrow) && !crossForMark { // [savannah]
                     Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, // [savannah]
                          size: stacked ? prefs.sideMark(pinned: false) : 13, dim: tab.looksAsleep, desaturated: tab.manuallyUnloaded) // [savannah] Sidebar sizing's
+                        .modifier(SleepMoon(visible: interactive && tab.showsSleepMoon, size: stacked ? 11 : 10))
                         .frame(width: stacked ? prefs.sideMark(pinned: false) : 13, height: stacked ? prefs.sideMark(pinned: false) : 13) // [savannah]
                 }
                 if crossForMark { closeButton } // [savannah] in the mark's slot
@@ -442,5 +455,31 @@ private struct SplitTabHalf: View {
                 CloseClick(armed: shows, tab: tab.id) { deletes ? browser.deletePin(tab) : browser.close(tab) }
                     .frame(width: 26, height: stacked ? height : Self.pillHeight)
             }
+    }
+}
+
+/// A split's layout in small, its pages as cells, the one at `lit` filled:
+/// on each line of a split whose pages are stacked, where that page is, as
+/// the stage has it.
+struct SplitMap: View {
+    let split: TabSplit
+    let lit: Int
+    var live = false
+
+    static let size = CGSize(width: 15, height: 11)
+
+    var body: some View {
+        let laid = split.geometry(in: Self.size, gutter: 1.5)
+        ZStack(alignment: .topLeading) {
+            ForEach(laid.pages.indices, id: \.self) { index in
+                let frame = laid.pages[index]
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(index == lit ? Palette.ink.opacity(live ? 0.7 : 0.45) : Palette.ink.opacity(0.12))
+                    .frame(width: max(0, frame.width), height: max(0, frame.height))
+                    .offset(x: frame.minX, y: frame.minY)
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .accessibilityHidden(true)
     }
 }

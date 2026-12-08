@@ -127,8 +127,8 @@ final class ArcModeTests: XCTestCase {
     func testTheCardIsRounderAndSoftButEdgeToEdgeStaysSquare() {
         let prefs = Preferences()
         prefs.setArcMode(true)
-        XCTAssertEqual(ArcMode.cardRadius(prefs, search: Metrics.cardRadius), ArcMode.cardRadius)
-        XCTAssertGreaterThan(ArcMode.cardRadius, Metrics.cardRadius)
+        XCTAssertEqual(ArcMode.cardRadius(prefs, search: Metrics.cardRadius), max(ArcMode.cardRadius, Metrics.cardRadius))
+        XCTAssertEqual(ArcMode.cardRadius(prefs, search: 6), ArcMode.cardRadius, "rounder than a small card")
         XCTAssertEqual(ArcMode.cardRadius(prefs, search: 0), 0, "edge to edge, no corners")
         XCTAssertTrue(ArcMode.softCard(prefs))
     }

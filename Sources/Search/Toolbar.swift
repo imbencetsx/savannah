@@ -35,11 +35,15 @@ struct Toolbar: View {
     static let inCard: CGFloat = height - 2 * Metrics.cardGap // [savannah]
     /// The address field: a tab's height, as it is in the column.
     private static let field: CGFloat = 28
+    /// The site card under the line's right end, where its button is: the
+    /// bar above the page is nearly the window's width, as the row across
+    /// the top is (#1967, #2137).
+    static let cardAtEnd = true
 
     var body: some View {
         HStack(spacing: 8) {
             if prefs.helmDoors > 0 { Helm(browser: browser) }
-            AddressLine(browser: browser, height: Toolbar.field)
+            AddressLine(browser: browser, height: Toolbar.field, cardAtEnd: Toolbar.cardAtEnd)
                 // Its suggestions hang over the page below.
                 .zIndex(1)
             ExtensionSlot(browser: browser, edge: .bottom, puzzle: !prefs.hidesExtensionsDoor)
@@ -58,13 +62,17 @@ struct Toolbar: View {
                 // In the card, the card's own ground (CardEdge); on glass
                 // the window's shows through (Glass.swift).
                 if ground != .card {
-                    if browser.homeBehindChrome {
-                        Palette.ground.opacity(HomeBackground.chromeTint)
+                    if browser.homeCanShow {
+                        HomeBlend(mix: browser.washMix, atRest: browser.homeBehindChrome) {
+                            ground == .frame ? Palette.frame : Palette.ground
+                        } home: {
+                            Palette.ground.opacity(HomeBackground.chromeTint)
+                        }
                     } else if !browser.glassy {
                         ground == .frame ? Palette.frame : Palette.ground
                     }
                     // The space's wash carried on under it, as under the column.
-                    if !browser.glassy && !browser.homeBehindChrome { SpaceWash(look: browser.wash) }
+                    if !browser.glassy { SpaceWash(look: browser.chromeWash, mix: browser.washMix) }
                 }
                 // Under the row, not over it: the suggestions hang across
                 // this line and on down over the page. Beside or inside a
