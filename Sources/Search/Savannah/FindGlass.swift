@@ -1,9 +1,8 @@
 import AppKit
 import SwiftUI
 
-// ⌘F, savannah's way: the find bar on the same tuned Liquid Glass as the
-// folded sidebar (its tint, Transparency and Glass tuning), centred at the
-// top of the page; every match marked down the page's right edge, the
+// ⌘F, savannah's way: the find bar on the Mac's own Liquid Glass (SwiftUI),
+// centred at the top of the page; every match marked down the page's right edge, the
 // current one larger and orange; and each step brings the match to the
 // middle of the screen and flashes it, so the eye finds it at once.
 //
@@ -115,19 +114,16 @@ enum FindGlass {
     }
 }
 
-/// The find bar's ground: the folded sidebar's Liquid Glass, tint and
-/// tuning, when the window wears Liquid Glass; Search's white otherwise.
-struct FindGlassGround: View {
+/// The find bar on the Mac's own Liquid Glass (SwiftUI's `glassEffect`)
+/// when the window wears Liquid Glass; on Search's white otherwise.
+struct FindGlassPill: ViewModifier {
     @ObservedObject var browser: Browser
 
-    var body: some View {
-        if browser.glassy && browser.prefs.glassStyle.usesLiquidGlass {
-            GeometryReader { geo in
-                GlassGround(prefs: browser.prefs, look: browser.wash, floatingCorner: geo.size.height / 2)
-            }
-            .clipShape(Capsule())
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *), browser.glassy, browser.prefs.glassStyle.usesLiquidGlass {
+            content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
-            Capsule().fill(Palette.ground)
+            content.background(Palette.ground, in: Capsule())
         }
     }
 }

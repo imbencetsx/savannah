@@ -10,7 +10,7 @@ struct SavannahSettingsControl: View {
     @ObservedObject var prefs: Preferences
 
     static func draws(_ id: String) -> Bool {
-        id == ArcMode.key || id == FloatingAddress.key || id == "sidebar.sizing" || id == "window.glass.tuning"
+        id == ArcMode.key || id == FloatingAddress.key || id == SideGlass.key || id == "sidebar.sizing" || id == "window.glass.tuning"
             || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
             || spoofFeatures[id] != nil
     }
@@ -33,6 +33,11 @@ struct SavannahSettingsControl: View {
             ))
         case FloatingAddress.key:
             Switch(on: $prefs.addressFloats)
+        case SideGlass.key:
+            Switch(on: Binding(
+                get: { prefs.sideGlass },
+                set: { on in withAnimation(Motion.quick) { prefs.sideGlass = on } }
+            ))
         case "sidebar.sizing":
             Switch(on: Binding(
                 get: { prefs.sidebarSizing },

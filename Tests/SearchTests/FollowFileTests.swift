@@ -83,6 +83,7 @@ final class FollowFileTests: XCTestCase {
             // Bigger pinned squares with Roomier tabs (idea 1484).
             "roomySquares",
             "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
+            "sideGlass", // [savannah] Liquid Glass sidebar
         ])
     }
 

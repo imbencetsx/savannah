@@ -58,6 +58,12 @@ enum SavannahSettings {
                       keys: [SidebarMeasure.onKey],
                       words: ["size", "width", "height", "spacing", "density", "customize", "experimental", "beta"]),
          after: "tabs.liquid.pins"),
+        (SettingsItem(id: SideGlass.key, group: "tablook", icon: "square.stack.3d.up",
+                      title: "Liquid Glass sidebar", detail: "The address bar, pinned squares and the tab you're on as panes of glass",
+                      more: "Everything in the sidebar that stood on grey stands on Liquid Glass: the address bar is a pane of glass, each pinned square a brighter tile of its own, the one you're on brightest, and the tab you're on under a pane that catches the light. Each pane wears Glass tuning and a rim lit from above. Only while the window is Liquid Glass, with titles in the column.",
+                      keys: [SideGlass.key],
+                      words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
+         after: "tabs.liquid.pins"),
     ]
 
     /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field,
@@ -172,6 +178,7 @@ enum SavannahSettings {
         case "look.arc": return true
         case FloatingAddress.id: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
+        case SideGlass.key: return SideGlass.available(prefs)
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
         // In Settings with spaces on too, not only in a space's Colour…: it is
@@ -187,6 +194,7 @@ enum SavannahSettings {
         if item.id.hasPrefix(GlassTune.idPrefix) { return "Only with Glass and Glass tuning on" }
         switch item.id {
         case "sidebar.sizing": return "Only with titles in the column"
+        case SideGlass.key: return "Only with Liquid Glass on and titles in the column"
         case FloatingAddress.id: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
         case "tabs.liquid": return "Liquid Glass needs macOS 26"
@@ -203,6 +211,7 @@ enum SavannahSettings {
         [
             "look.arc.on": prefs.arcMode,
             "address.floats.on": prefs.addressFloats,
+            "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
             "window.glass.tuning.on": prefs.glassTuning,
             "window.glass.tune": Dictionary(uniqueKeysWithValues: GlassKnob.allCases.map { ($0.rawValue, prefs.glassTune[$0] as Any) } + [("tint", prefs.glassTune.tint as Any)]),
@@ -230,6 +239,9 @@ enum SavannahSettings {
         case FloatingAddress.key:
             guard let on = value as? Bool else { return false }
             prefs.addressFloats = on
+        case SideGlass.key:
+            guard let on = value as? Bool else { return false }
+            prefs.sideGlass = on
         case GlassTune.tintID:
             guard let hex = value as? String, GlassTune.colour(hex: hex) != nil else { return false }
             prefs.glassTune.tint = hex.uppercased()

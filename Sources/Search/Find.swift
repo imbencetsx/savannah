@@ -101,7 +101,7 @@ struct FindBar: View {
         .padding(.leading, narrow ? 10 : 16)
         .padding(.trailing, narrow ? 6 : 8)
         .padding(.vertical, 8)
-        .background { FindGlassGround(browser: browser) } // [savannah] the sidebar's glass (Search: Palette.ground)
+        .modifier(FindGlassPill(browser: browser)) // [savannah] Liquid Glass (Search: .background(Palette.ground, in: Capsule()))
         .overlay(
             Capsule().strokeBorder(
                 browser.missed ? Color.red.opacity(0.35) : Palette.hairline,

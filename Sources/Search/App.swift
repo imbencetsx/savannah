@@ -1366,6 +1366,7 @@ struct ContentView: View {
             .environment(\.washStrength, browser.washStrength)
             // The live tab as a pane of Liquid Glass, where the Mac has it.
             .environment(\.liquidTabs, browser.prefs.liquidTabs && LiquidTab.available)
+            .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.

@@ -2490,6 +2490,7 @@ private struct PinSquare: View, Equatable {
     /// editing): its letter is never changed there.
     @Environment(\.inSpaceMap) private var inMap
     @Environment(\.liquidTabs) private var liquid
+    @Environment(\.sideGlass) private var sideGlassOn // [savannah]
     let browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
@@ -2560,6 +2561,8 @@ private struct PinSquare: View, Equatable {
     /// Under a pane of Liquid Glass the live square leaves its grey out;
     /// in colour it keeps its own ground and border (LiquidTab.glassOnPin).
     private var glass: Bool { LiquidTab.glassOnPin(liquid: liquid, pins: prefs.liquidPins, colours: colours) && !inMap } // [savannah] none in the map
+    /// Each square a tile of glass of its own (SideGlass); in colour or in the map, Search's. // [savannah]
+    private var sideGlass: Bool { sideGlassOn && !colours && !inMap } // [savannah]
 
     /// The square's grey, as `background` paints it: the unread badge's ring.
     private var squareGround: Color {
@@ -2608,7 +2611,8 @@ private struct PinSquare: View, Equatable {
                     // row is darker than the white it sits on (Drice: the live
                     // pin barely showed among the others).
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
-                        .fill(glass ? Color.clear : liveGround)
+                        .fill(glass || sideGlass ? Color.clear : liveGround) // [savannah] SideGlass
+                        .background { if sideGlass { SideGlassTile(role: .pinLive, corner: scale * 9 / 34) } } // [savannah]
                         // The border under Increase contrast's edge, which marks the live square.
                         .overlay {
                             if colours {
@@ -2616,8 +2620,11 @@ private struct PinSquare: View, Equatable {
                                           scale: scale, hovering: hovering)
                             }
                         }
-                        .overlay { if !glass { LiveContrastEdge(radius: scale * 9 / 34) } }
+                        .overlay { if !glass && !sideGlass { LiveContrastEdge(radius: scale * 9 / 34) } } // [savannah]
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
+                } else if sideGlass { // [savannah] begin: SideGlass, a tile of glass
+                    SideGlassTile(role: selected || hovering ? .pinHovered : .pin, corner: scale * 9 / 34)
+                    // [savannah] end
                 } else {
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
                         .fill(selected ? greys.wash :

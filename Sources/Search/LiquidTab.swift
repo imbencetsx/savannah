@@ -244,6 +244,7 @@ struct LiquidPane: View { // [savannah]
     var over = false // [savannah]
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.sideGlass) private var sideGlass // [savannah]
 
     var body: some View {
         if #available(macOS 26, *) {
@@ -251,6 +252,7 @@ struct LiquidPane: View { // [savannah]
             // the pane under the rows gets a faint tint and a hairline edge,
             // as dark mode's glass already reads by its own (idea 843).
             let light = scheme == .light && !over // [savannah]
+            if sideGlass && !over { SideGlassLens(corner: cornerRadius, motion: motion) } else { // [savannah] SideGlass: SwiftUI's glass
             LiquidPaneView(cornerRadius: cornerRadius, motion: motion, light: light)
                 .overlay {
                     if light {
@@ -258,6 +260,7 @@ struct LiquidPane: View { // [savannah]
                             .strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5)
                     }
                 }
+            } // [savannah]
         }
     }
 }

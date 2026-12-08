@@ -9,8 +9,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
-- Find on Page (⌘F) sits centred at the top of the page, on the same Liquid
-  Glass as the closed sidebar, with its tint and Glass tuning. Every match
+- Find on Page (⌘F) sits centred at the top of the page, on the Mac's own
+  Liquid Glass (SwiftUI's glass, as the Mac's own controls are). Every match
   is marked down the page's right edge, the one you're on larger and
   orange, and each step brings that match to the middle of the screen and
   flashes it.
@@ -35,6 +35,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Settings › Appearance › Tabs › Liquid Glass sidebar, off unless turned on:
+  the address bar, each pinned square and the tab you're on stand on the
+  Mac's own Liquid Glass (SwiftUI) instead of grey. The pinned squares are
+  lit brighter than the column, the one you're on brightest, and the tab
+  you're on keeps its glass gliding from tab to tab. Only while the window
+  is Liquid Glass, with titles in the column. `swift test --filter SideGlassTests`
 - A click on the address bar, or ⌘L, opens the floating field right where
   the bar is, as Zen's does: wider than the bar, on glass, the address
   chosen to type over and the suggestions under it, the bar's own words

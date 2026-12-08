@@ -89,6 +89,7 @@ struct AddressLine: View {
         let trailing: AnyView?
         let cardAtEnd: Bool
         @Environment(\.greys) private var greys
+        @Environment(\.sideGlass) private var sideGlass // [savannah]
         @State private var frame: CGRect = .zero
         @State private var clicks: Any?
         // [savannah] No `line` anchor: SiteHub's popover hangs from the button.
@@ -155,7 +156,9 @@ struct AddressLine: View {
             .padding(.trailing, browser.editingInline || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
-            .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .sideGlassGround(sideGlass && inSidebar, role: .address, corner: 9) { // [savannah] SideGlass
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.hover) // [savannah] Search: .background(greys.hover, in: …)
+            } // [savannah]
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
             .onTapGesture { FloatingAddress.click(browser, blank: tab.isBlank) } // [savannah] Zen's floating address

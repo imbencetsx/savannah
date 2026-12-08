@@ -425,6 +425,10 @@ final class Preferences: ObservableObject {
     @Published var addressFloats: Bool {
         didSet { store.set(addressFloats, forKey: FloatingAddress.key) }
     }
+    /// Liquid Glass sidebar (SideGlass.swift). Off unless turned on.
+    @Published var sideGlass: Bool {
+        didSet { store.set(sideGlass, forKey: SideGlass.key) }
+    }
     // [savannah] end
     /// With Roomier tabs, the pinned squares grow with the rows (idea 1383);
     /// turned off, roomy rows keep the usual squares, as in Arc, for a small
@@ -2011,6 +2015,7 @@ final class Preferences: ObservableObject {
         sidebarSizing = store.bool(forKey: SidebarMeasure.onKey) // [savannah]
         arcMode = store.bool(forKey: ArcMode.key) // [savannah]
         addressFloats = store.object(forKey: FloatingAddress.key) as? Bool ?? true // [savannah]
+        sideGlass = store.bool(forKey: SideGlass.key) // [savannah]
         roomySquares = store.object(forKey: "sidebar.roomy.squares") as? Bool ?? true
         doorsUp = store.bool(forKey: "sidebar.doorsUp")
         extensionsAtAddress = store.bool(forKey: "extensions.atAddress")
@@ -2421,6 +2426,7 @@ final class Preferences: ObservableObject {
         take(\.sidebarSizing, store.bool(forKey: SidebarMeasure.onKey)) // [savannah]
         // [savannah] Arc mode: last, after the layout it changes (below)
         take(\.addressFloats, FloatingAddress.key, store.object(forKey: FloatingAddress.key) as? Bool, or: true) // [savannah]
+        take(\.sideGlass, store.bool(forKey: SideGlass.key)) // [savannah]
         take(\.roomySquares, "sidebar.roomy.squares", store.object(forKey: "sidebar.roomy.squares") as? Bool, or: true)
         take(\.doorsUp, store.bool(forKey: "sidebar.doorsUp"))
         take(\.extensionsAtAddress, store.bool(forKey: "extensions.atAddress"))

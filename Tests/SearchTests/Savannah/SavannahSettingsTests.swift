@@ -28,7 +28,9 @@ final class SavannahSettingsTests: XCTestCase {
         XCTAssertEqual(tuning, grain + 1, "Glass tuning right after Grain")
         let pins = try XCTUnwrap(ids.firstIndex(of: "tabs.liquid.pins"))
         let sizing = try XCTUnwrap(ids.firstIndex(of: "sidebar.sizing"))
-        XCTAssertEqual(sizing, pins + 1, "Sidebar sizing right after Glass on pinned squares")
+        let glass = try XCTUnwrap(ids.firstIndex(of: SideGlass.key))
+        XCTAssertEqual(glass, pins + 1, "Liquid Glass sidebar right after Glass on pinned squares")
+        XCTAssertEqual(sizing, glass + 1, "then Sidebar sizing")
         XCTAssertNotNil(SettingsIndex.group("spoof"))
         XCTAssertFalse(SettingsIndex.find("spoof").isEmpty, "the find field reaches Spoof Mode")
     }
