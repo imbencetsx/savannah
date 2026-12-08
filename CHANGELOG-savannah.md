@@ -9,6 +9,15 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- A private window, or a window showing a private tab, has a dashed line
+  round its edge, on its corners, so it is told apart at a glance.
+- savannah starts with its own look: the Clean look on Liquid Glass, with
+  Sidebar sizing's tuned sizes, the window's glass tuned darker and
+  clearer, the column's foot without bookmarks, extensions or profile, tabs
+  in high contrast with new ones on top, Spaces on, the loading line with
+  the column folded, fading scroll bars, animated downloads, and the Mac's
+  own picture in picture. The sidebar stays on the left. A choice already
+  made stands; every one can still be changed in Settings.
 - The traffic lights are the Mac's own again, in colour while the window
   is in front. The grey ones are a switch now, off unless turned on
   (Settings › Appearance › Grey traffic lights).

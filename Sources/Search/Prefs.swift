@@ -580,8 +580,8 @@ final class Preferences: ObservableObject {
     // [savannah] begin
     @Published var sidebarSizes: [String: Double] {
         didSet {
-            if sidebarSizes.isEmpty { store.removeObject(forKey: SidebarMeasure.settingsKey) }
-            else { store.set(sidebarSizes, forKey: SidebarMeasure.settingsKey) }
+            // Kept even empty: gone, savannah's defaults (SavannahDefaults) would come back.
+            store.set(sidebarSizes, forKey: SidebarMeasure.settingsKey)
         }
     }
     // [savannah] end
@@ -695,8 +695,8 @@ final class Preferences: ObservableObject {
     @Published var glassTune: GlassTune {
         didSet {
             let stored = glassTune.stored
-            if stored.isEmpty { store.removeObject(forKey: GlassTune.settingsKey) }
-            else { store.set(stored, forKey: GlassTune.settingsKey) }
+            // Kept even empty: gone, savannah's defaults (SavannahDefaults) would come back.
+            store.set(stored, forKey: GlassTune.settingsKey)
         }
     }
     // [savannah] end
@@ -1975,6 +1975,7 @@ final class Preferences: ObservableObject {
         // writes a line that would make it look like one from before.
         SyncDefault.settle(store, ranBefore: SidebarDefault.ranBefore(in: Store.folder))
         Preferences.settleLittleLinks(in: store)
+        store.register(defaults: SavannahDefaults.registered(testing: Store.testing)) // [savannah] before any read, after new or not is settled
         navigationLeft = store.bool(forKey: "toolbar.left")
         compactStrip = store.bool(forKey: "tabs.compact")
         // Carried over from when there were four ways of holding the browser
@@ -2044,7 +2045,6 @@ final class Preferences: ObservableObject {
         lightsInFullScreen = store.bool(forKey: "window.lightsFullScreen")
         menuBarOverPage = store.bool(forKey: "window.menuBarOver")
         squareFolded = store.bool(forKey: "window.squareFolded")
-        store.register(defaults: SavannahDefaults.registered) // [savannah]
         addressLine = store.bool(forKey: "address.shown")
         let fades = store.bool(forKey: "scrollbars.fade")
         scrollbarsFade = fades

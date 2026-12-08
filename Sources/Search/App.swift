@@ -1378,6 +1378,7 @@ struct ContentView: View {
             // lie over them, the page kept still (#2112).
             .padding(.top, browser.revealPush)
             .ignoresSafeArea()
+            .overlay { PrivateBorder(browser: browser, window: window) } // [savannah] a private window's dashed edge
             .background(windowSetup)
             .onChange(of: browser.prefs.sidebar) { _, _ in
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
