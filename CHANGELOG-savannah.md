@@ -40,7 +40,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
   Mac's own Liquid Glass (SwiftUI) instead of grey. The address bar and the
   pinned squares are the same clear glass, a square you're not on with its
   icon quieter; the square and the tab you're on are the regular glass, more
-  there but never whiter, gliding from tab to tab. Nothing is tinted. Only while the window
+  there with only a breath of white, gliding from tab to tab. Only while the window
   is Liquid Glass, with titles in the column. `swift test --filter SideGlassTests`
 - A click on the address bar, or ⌘L, opens the floating field right where
   the bar is, as Zen's does: wider than the bar, on glass, the address

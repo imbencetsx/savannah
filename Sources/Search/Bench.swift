@@ -7994,7 +7994,7 @@ final class Bench {
     /// titled window back onto one as it comes in. `pages on` again puts
     /// every window away before it shows the app.
     static func keepOff(_ window: NSWindow) {
-        guard Store.testing, pagesShown else { return }
+        guard Store.testing, pagesShown, !SavannahBench.shown else { return } // [savannah] a run asked to be seen
         NSApp.hide(nil)
         pagesShown = false
     }
@@ -8003,7 +8003,7 @@ final class Bench {
     /// panel, one made by a path nobody thought of: taken off at once and
     /// named in every answer.
     static func watchScreens() {
-        guard watching.isEmpty else { return }
+        guard watching.isEmpty, !SavannahBench.shown else { return } // [savannah] a run asked to be seen
         // The app itself shown or brought forward by anything but `pages on`
         // (which never activates it): hidden again at once.
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didUnhideNotification] {

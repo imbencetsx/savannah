@@ -6,8 +6,8 @@ import SwiftUI
 // instead, SwiftUI's `glassEffect`. The address bar and each pinned square
 // are the same clear glass, a pinned square you're not on with its mark
 // quieter; the pinned square you're on, and the tab you're on under a pane
-// that glides from tab to tab, are the regular glass: more there, never
-// whiter, as no pane is tinted. The panes answer the pointer (`interactive`),
+// that glides from tab to tab, are the regular glass: more there, with only
+// a breath of white, the glass's own tint. The panes answer the pointer (`interactive`),
 // as the Mac's own glass controls do.
 //
 // Off unless turned on; it counts only while the window is Liquid Glass,
@@ -40,12 +40,18 @@ enum SideGlass {
     /// Whether a pane is the Mac's clear glass, or its regular glass, which
     /// has more body. The address bar and every pinned square you're not on
     /// are the same clear glass; the pinned square and the tab you're on are
-    /// the regular glass: more there, not whiter. No pane is tinted.
+    /// the regular glass: more there, and only a breath of white (`white`).
     static func clear(_ role: Role) -> Bool {
         switch role {
         case .address, .pin, .pinHovered: return true
         case .pinLive, .liveTab: return false
         }
+    }
+
+    /// The white what you're on is tinted with, the glass's own tint: a
+    /// breath, so it reads as chosen without turning white.
+    static func white(_ role: Role, dark: Bool) -> Double {
+        clear(role) ? 0 : (dark ? 0.08 : 0.06)
     }
 
     /// A pinned square you're not on, its mark quieter, as an inactive
@@ -72,9 +78,12 @@ private struct SideGlassEffect<S: Shape>: ViewModifier {
     let role: SideGlass.Role
     let shape: S
     var interactive = true
+    @Environment(\.colorScheme) private var scheme
+
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            let glass = SideGlass.clear(role) ? Glass.clear : Glass.regular
+            let glass = SideGlass.clear(role) ? Glass.clear
+                : Glass.regular.tint(.white.opacity(SideGlass.white(role, dark: scheme == .dark)))
             content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content

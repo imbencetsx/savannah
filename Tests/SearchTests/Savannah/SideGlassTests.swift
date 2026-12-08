@@ -38,6 +38,12 @@ final class SideGlassTests: XCTestCase {
         XCTAssertTrue(SideGlass.clear(.pinHovered))
         XCTAssertFalse(SideGlass.clear(.pinLive), "the one you're on: the regular glass, not a white tint")
         XCTAssertFalse(SideGlass.clear(.liveTab))
+        for dark in [true, false] {
+            XCTAssertEqual(SideGlass.white(.pin, dark: dark), 0, "only what you're on is tinted")
+            XCTAssertEqual(SideGlass.white(.address, dark: dark), 0)
+            XCTAssertGreaterThan(SideGlass.white(.pinLive, dark: dark), 0)
+            XCTAssertLessThanOrEqual(SideGlass.white(.pinLive, dark: dark), 0.08, "a breath of white, no more")
+        }
     }
 
     func testSettingsHasItsSwitch() throws {

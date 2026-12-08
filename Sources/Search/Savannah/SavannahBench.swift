@@ -7,6 +7,14 @@ import WebKit
 // it is Search's.
 @MainActor
 enum SavannahBench {
+    /// A test run asked to be seen (SEARCH_PROBE_SHOWN=1): its window may
+    /// stay on the screen, to be looked at as it is drawn, Liquid Glass
+    /// included, which no picture taken off the screen can show. Only in
+    /// a test run, which has a world of its own.
+    static var shown: Bool {
+        Store.testing && ProcessInfo.processInfo.environment["SEARCH_PROBE_SHOWN"] == "1"
+    }
+
     static func handles(_ verb: String, _ request: [String: Any], _ browser: Browser,
                         _ answer: @escaping ([String: Any]) -> Void,
                         find: ([String: Any], Browser) -> Tab?,
