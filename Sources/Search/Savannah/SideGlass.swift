@@ -3,12 +3,12 @@ import SwiftUI
 
 // Liquid Glass sidebar (Settings › Appearance › Tabs, savannah): everything
 // in the column that stood on a grey stands on the Mac's own Liquid Glass
-// instead, SwiftUI's `glassEffect`, its clear glass. The address bar is a
-// pane of glass; each pinned square is a tile of glass of its own, see-through
-// until it is chosen; the tab you're on is under a pane of glass that glides
-// from tab to tab. Each takes only the grey it had before as its tint, so
-// nothing is brighter than it was; and the panes answer the pointer
-// (`interactive`), as the Mac's own glass controls do.
+// instead, SwiftUI's `glassEffect`. The address bar and each pinned square
+// are the same clear glass, a pinned square you're not on with its mark
+// quieter; the pinned square you're on, and the tab you're on under a pane
+// that glides from tab to tab, are the regular glass: more there, never
+// whiter, as no pane is tinted. The panes answer the pointer (`interactive`),
+// as the Mac's own glass controls do.
 //
 // Off unless turned on; it counts only while the window is Liquid Glass,
 // with titles in the column. Off, everything is as Search draws it.
@@ -37,18 +37,27 @@ enum SideGlass {
         case liveTab
     }
 
-    /// Which of the column's old greys a pane's glass is tinted with. Every
-    /// pane is the Mac's clear glass, the most see-through: a pinned square
-    /// you're not on is that glass alone, and what is chosen or under the
-    /// pointer takes the grey it had before, and no more, so nothing in the
-    /// column is brighter than it was without the glass.
-    static func tint(_ role: Role) -> KeyPath<Greys, Color>? {
+    /// Whether a pane is the Mac's clear glass, or its regular glass, which
+    /// has more body. The address bar and every pinned square you're not on
+    /// are the same clear glass; the pinned square and the tab you're on are
+    /// the regular glass: more there, not whiter. No pane is tinted.
+    static func clear(_ role: Role) -> Bool {
         switch role {
-        case .address: return \.hover
-        case .pin: return nil
-        case .pinHovered: return \.tileHover
-        case .pinLive: return \.pinLive
-        case .liveTab: return \.wash
+        case .address, .pin, .pinHovered: return true
+        case .pinLive, .liveTab: return false
+        }
+    }
+
+    /// A pinned square you're not on, its mark quieter, as an inactive
+    /// control's is: back to full under the pointer.
+    struct Resting: ViewModifier {
+        let on: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .opacity(on ? 0.55 : 1)
+                .saturation(on ? 0.35 : 1)
+                .animation(Motion.quick, value: on)
         }
     }
 }
@@ -58,16 +67,14 @@ extension EnvironmentValues {
     @Entry var sideGlass = false
 }
 
-/// A pane of the Mac's Liquid Glass, tinted with the light its role takes.
+/// A pane of the Mac's Liquid Glass: clear or regular, as its role takes.
 private struct SideGlassEffect<S: Shape>: ViewModifier {
     let role: SideGlass.Role
     let shape: S
     var interactive = true
-    @Environment(\.greys) private var greys
-
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            let glass = SideGlass.tint(role).map { Glass.clear.tint(greys[keyPath: $0]) } ?? Glass.clear
+            let glass = SideGlass.clear(role) ? Glass.clear : Glass.regular
             content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content

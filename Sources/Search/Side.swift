@@ -2599,6 +2599,7 @@ private struct PinSquare: View, Equatable {
             }
         }
         .frame(width: iconSize, height: iconSize)
+        .modifier(SideGlass.Resting(on: sideGlass && !live && !hovering && !selected)) // [savannah] SideGlass: quieter when not chosen
         // What its page counts as waiting, as a row's title would have said
         // it: from the icon, not the square (UnreadBadge).
         .unreadBadge(unreadCount, icon: iconSize, ring: squareGround)
@@ -2612,7 +2613,7 @@ private struct PinSquare: View, Equatable {
                     // pin barely showed among the others).
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
                         .fill(glass || sideGlass ? Color.clear : liveGround) // [savannah] SideGlass
-                        .background { if sideGlass { SideGlassTile(role: .pinLive, corner: scale * 9 / 34) } } // [savannah]
+                        .background { if sideGlass && !glass { SideGlassTile(role: .pinLive, corner: scale * 9 / 34) } } // [savannah] with the gliding pane, that is its glass
                         // The border under Increase contrast's edge, which marks the live square.
                         .overlay {
                             if colours {
