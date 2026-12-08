@@ -80,7 +80,7 @@ much of Search savannah changes, file by file.
    | --- | --- | --- |
    | `Omnibox` | `OasisOmnibox` (OasisOmnibox.swift) | Search's fixes to `Omnibox` don't reach `OasisOmnibox`: read Omnibox.swift's diff and carry over what applies |
    | `Trouble` (Stage.swift) | `ConnectionErrorPage` | the same, for the error page |
-   | `RestingLights` (Stage.swift) | `GreyLights` | the same, for the window's buttons while the app is behind |
+   | `RestingLights` (Stage.swift) | `GreyLights` | the same, for the window's buttons while the app is behind; savannah's grey them at rest only with Grey traffic lights on (off by default) |
    | `SiteCard`'s popover | `SiteHub` in `SiteHubPanel` | `SiteCardPanel` hands over to `SiteHubPanel` from marked lines |
 
 6. **Marked lines in place.** For behaviour inside Search's own functions

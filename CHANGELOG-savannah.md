@@ -9,6 +9,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The traffic lights are the Mac's own again, in colour while the window
+  is in front. The grey ones are a switch now, off unless turned on
+  (Settings › Appearance › Grey traffic lights).
 - With the Liquid Glass sidebar, the favourite you're on is glass slightly
   tinted with its own favicon's colour, and every favicon is at full
   strength again, not dimmed while you're not on it.

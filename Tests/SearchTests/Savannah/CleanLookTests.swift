@@ -156,4 +156,15 @@ final class CleanLookTests: XCTestCase {
         XCTAssertEqual(CleanLook.doorHeight(18), 30, "room round a larger symbol")
         XCTAssertEqual(CleanLook.doorHeight(nil), 26)
     }
+
+    func testTheTrafficLightsAreTheMacsOwnUnlessGreyIsAskedFor() {
+        Store.settings.removeObject(forKey: GreyLights.key)
+        XCTAssertFalse(GreyLights.wanted, "in colour, as the Mac draws them")
+        let prefs = Preferences()
+        XCTAssertTrue(SettingsIndex.apply(GreyLights.key, true, to: prefs))
+        XCTAssertTrue(GreyLights.wanted)
+        XCTAssertTrue(SettingsIndex.apply(GreyLights.key, false, to: prefs))
+        XCTAssertFalse(GreyLights.wanted)
+        XCTAssertTrue(SavannahSettingsControl.draws(GreyLights.key))
+    }
 }

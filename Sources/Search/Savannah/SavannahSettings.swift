@@ -51,6 +51,11 @@ enum SavannahSettings {
                       keys: [MenuIcons.key],
                       words: ["menu", "context menu", "right click", "icons", "symbols", "clean", "simple"]),
          after: CleanLook.key),
+        (SettingsItem(id: GreyLights.key, group: "window", icon: "circle.grid.3x3.circle",
+                      title: "Grey traffic lights", detail: "The window's close, minimise and zoom buttons grey until the pointer is on them",
+                      keys: [GreyLights.key],
+                      words: ["traffic lights", "window buttons", "close", "minimize", "minimise", "zoom", "grey", "gray", "colour", "color"]),
+         after: MenuIcons.key),
         (SettingsItem(id: FloatingAddress.id, group: "window", icon: "macwindow.and.cursorarrow",
                       title: "Clicking the address opens the floating field",
                       detail: "As in Zen: the address over the page, chosen, to type over",
@@ -225,6 +230,7 @@ enum SavannahSettings {
             "look.arc.on": prefs.arcMode,
             "look.clean.on": prefs.cleanLook,
             "menus.icons.on": MenuIcons.on,
+            "window.lights.grey.on": GreyLights.wanted,
             "address.floats.on": prefs.addressFloats,
             "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
@@ -257,6 +263,10 @@ enum SavannahSettings {
         case MenuIcons.key:
             guard let on = value as? Bool else { return false }
             MenuIcons.on = on
+            prefs.objectWillChange.send()
+        case GreyLights.key:
+            guard let on = value as? Bool else { return false }
+            GreyLights.wanted = on
             prefs.objectWillChange.send()
         case FloatingAddress.key:
             guard let on = value as? Bool else { return false }

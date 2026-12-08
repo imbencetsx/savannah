@@ -2,13 +2,35 @@ import AppKit
 import CoreImage
 
 // [savannah] The window's three buttons at rest, in place of Search's
-// RestingLights (Stage.swift): all three wear the middle button's own shape
-// and gloss, turned grey, whether the app is in front or not, and show their
-// colours only under the pointer, as macOS does. Search's grey circles were
-// drawn only with the app behind. Kept up by ContentView (App.swift).
+// RestingLights (Stage.swift): with Grey traffic lights on, all three wear
+// the middle button's own shape and gloss, turned grey, whether the app is
+// in front or not, and show their colours only under the pointer, as macOS
+// does. Off, the default, they are the Mac's own: in colour while the
+// window is in front. Kept up by ContentView (App.swift).
 
 /// Uses the middle window button's shape and finish for all three at rest.
 final class GreyLights: NSView {
+    static let key = "window.lights.grey"
+    /// Whether the buttons are grey at rest. Off unless turned on.
+    static var wanted: Bool {
+        get { Store.settings.bool(forKey: key) }
+        set {
+            Store.settings.set(newValue, forKey: key)
+            refreshAll()
+        }
+    }
+
+    /// Every window's buttons, as the setting now has them.
+    static func refreshAll() {
+        for window in NSApp.windows {
+            guard let titlebar = window.standardWindowButton(.closeButton)?.superview else { continue }
+            for view in titlebar.subviews.compactMap({ $0 as? GreyLights }) {
+                view.updateVisibility()
+                view.needsDisplay = true
+            }
+        }
+    }
+
     private static let imageContext = CIContext()
     private static let linearRGB = CGColorSpace(name: CGColorSpace.linearSRGB)
     private var buttons: [NSButton] = []
@@ -39,8 +61,8 @@ final class GreyLights: NSView {
         updateVisibility()
     }
 
-    private func updateVisibility() {
-        isHidden = fullScreen || hovering
+    func updateVisibility() {
+        isHidden = fullScreen || hovering || !Self.wanted
         showNativeButtons(isHidden || image == nil)
     }
 
@@ -55,6 +77,7 @@ final class GreyLights: NSView {
         }
         needsDisplay = true
         refreshHover()
+        updateVisibility()
     }
 
     func refreshHover() {
@@ -104,7 +127,7 @@ final class GreyLights: NSView {
     /// left grey circles over them, half covering what macOS drew (#1838,
     /// seen on Sequoia in every layout). They step aside while it is there.
     override func draw(_ dirty: NSRect) {
-        guard !hovering else { return }
+        guard !hovering, Self.wanted else { return }
         if image == nil, let reference { image = grayImage(of: reference) }
         guard let image else { return }
         for (button, spot) in zip(buttons, spots) where spot.intersects(dirty) && !button.isHidden {
