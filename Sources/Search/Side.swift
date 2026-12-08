@@ -259,7 +259,7 @@ struct SideBar: View {
     }
     /// The door that folds the column away, between the lights and back
     /// (FoldDoor), when it is asked for: one door and the air after it.
-    static func foldDoor(_ shown: Bool) -> CGFloat { shown ? 26 + 4 : 0 }
+    static func foldDoor(_ shown: Bool) -> CGFloat { shown ? foldWidth + 4 : 0 } // [savannah] Search: 26 + 4
     /// The foot's doors up in the lights' row (Preferences.doorsUp): only
     /// with titles, and only where the doors that always show fit there —
     /// downloads counted whether running or not, so a download starting
@@ -327,15 +327,15 @@ struct SideBar: View {
                     HStack(spacing: 0) {
                         Color.clear.frame(width: lights)
                         if fold {
-                            FoldDoor(browser: browser, right: prefs.sidePosition == .right)
-                                .padding(.trailing, SideBar.foldDoor(true) - 26)
+                            FoldDoor(browser: browser, right: prefs.sidePosition == .right) // [savannah] sized as back, forward and reload
+                                .padding(.trailing, SideBar.foldDoor(true) - SideBar.foldWidth) // [savannah]
                                 .transition(.opacity)
                         }
                         // Gone up to the row above the page, with the address,
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
                         if CleanLook.on(prefs), !prefs.doorsUp, !prefs.toolbar, !helmBelow { Spacer(minLength: 0) } // [savannah] Clean look: at the far end
-                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, buttonWidth: navigationButton).transition(.opacity) } // [savannah]
+                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, buttonWidth: navigationButton, iconSize: prefs.sidebarSize(.navigationIcon)).transition(.opacity) } // [savannah]
                         Spacer(minLength: 0)
                     }
                     .frame(height: Metrics.strip)
@@ -364,7 +364,7 @@ struct SideBar: View {
                     // rows' first edge, as a narrow toolbar wraps.
                     if helmBelow {
                         HStack(spacing: 0) {
-                            Helm(browser: browser, buttonWidth: navigationButton) // [savannah]
+                            Helm(browser: browser, buttonWidth: navigationButton, iconSize: prefs.sidebarSize(.navigationIcon)) // [savannah]
                             Spacer(minLength: 0)
                         }
                         .frame(height: SideBar.helmRow, alignment: .top)
@@ -2602,7 +2602,6 @@ private struct PinSquare: View, Equatable {
             }
         }
         .frame(width: iconSize, height: iconSize)
-        .modifier(SideGlass.Resting(on: sideGlass && !live && !hovering && !selected)) // [savannah] SideGlass: quieter when not chosen
         // What its page counts as waiting, as a row's title would have said
         // it: from the icon, not the square (UnreadBadge).
         .unreadBadge(unreadCount, icon: iconSize, ring: squareGround)
@@ -2616,7 +2615,7 @@ private struct PinSquare: View, Equatable {
                     // pin barely showed among the others).
                     RoundedRectangle(cornerRadius: scale * 9 / 34, style: .continuous)
                         .fill(glass || sideGlass ? Color.clear : liveGround) // [savannah] SideGlass
-                        .background { if sideGlass && !glass { SideGlassTile(role: .pinLive, corner: scale * 9 / 34) } } // [savannah] with the gliding pane, that is its glass
+                        .background { if sideGlass && !glass { SideGlassTile(role: .pinLive, corner: scale * 9 / 34, icon: tab.icon) } } // [savannah] with the gliding pane, that is its glass
                         // The border under Increase contrast's edge, which marks the live square.
                         .overlay {
                             if colours {
@@ -3223,6 +3222,7 @@ struct Door: View {
     /// centred in its own box: the puzzle's weighs almost a point left.
     var nudge: CGFloat = 0
     var width: CGFloat = 26 // [savannah] Sidebar sizing's back, forward and reload
+    var iconSize: CGFloat? = nil // [savannah] and their symbols' size
     let act: () -> Void
 
     @State private var hovering = false
@@ -3241,7 +3241,7 @@ struct Door: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(CleanLook.doorFont(cleanLook)) // [savannah] Search: .system(size: 11, weight: .medium)
+                .font(CleanLook.doorFont(cleanLook, size: iconSize)) // [savannah] Search: .system(size: 11, weight: .medium)
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque
@@ -3249,7 +3249,7 @@ struct Door: View {
                 // ground is whatever is behind the window.
                 .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                 .offset(x: nudge)
-                .frame(width: width, height: 26) // [savannah]
+                .frame(width: width, height: CleanLook.doorHeight(iconSize)) // [savannah]
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(on ? greys.wash : (hovering ? greys.hover : .clear))
@@ -3488,7 +3488,8 @@ private struct FoldDoor: View {
 
     var body: some View {
         Door(icon: right ? "sidebar.right" : "sidebar.left",
-             help: browser.folded ? "Keep the Sidebar Out   ⌘S" : "Hide Sidebar   ⌘S") {
+             help: browser.folded ? "Keep the Sidebar Out   ⌘S" : "Hide Sidebar   ⌘S", // [savannah] a comma, for the sizes after it
+             width: SideBar.foldWidth, iconSize: browser.prefs.sidebarSize(.navigationIcon)) { // [savannah] Sidebar sizing
             browser.toggleFold()
         }
         .accessibilityLabel(browser.folded ? "Show Sidebar" : "Hide Sidebar")

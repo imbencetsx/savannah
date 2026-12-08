@@ -1367,6 +1367,7 @@ struct ContentView: View {
             // The live tab as a pane of Liquid Glass, where the Mac has it.
             .environment(\.liquidTabs, browser.prefs.liquidTabs && LiquidTab.available)
             .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
+            .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
             .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what

@@ -812,19 +812,20 @@ struct Helm: View {
     /// One above the other, for the column of icons.
     var vertical = false
     var buttonWidth: CGFloat = 26 // [savannah] Sidebar sizing
+    var iconSize: CGFloat? = nil // [savannah] Sidebar sizing
 
     var body: some View {
         if let tab = browser.active {
-            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, buttonWidth: buttonWidth) // [savannah]
+            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, buttonWidth: buttonWidth, iconSize: iconSize) // [savannah]
         } else {
             // Nowhere to go and nothing to reload: the doors stay in place,
             // greyed, so the row doesn't shift when a tab arrives.
             Helm.stack(vertical) {
                 // [savannah] arrows, not chevrons, at Sidebar sizing's width
                 // [savannah] begin
-                if !browser.prefs.hidesBack { Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), width: buttonWidth) {} }
-                if !browser.prefs.hidesForward { Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), width: buttonWidth) {} }
-                if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise", width: buttonWidth) {} }
+                if !browser.prefs.hidesBack { Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), width: buttonWidth, iconSize: iconSize) {} }
+                if !browser.prefs.hidesForward { Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), width: buttonWidth, iconSize: iconSize) {} }
+                if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise", width: buttonWidth, iconSize: iconSize) {} }
                 // [savannah] end
             }
             .opacity(Helm.dimmed)
@@ -843,6 +844,7 @@ struct Helm: View {
         @ObservedObject var nav: Navigation
         let vertical: Bool // [savannah] Search: var vertical = false
         let buttonWidth: CGFloat // [savannah]
+        let iconSize: CGFloat? // [savannah]
 
         var body: some View {
             let back = !tab.isBlank && nav.canGoBack
@@ -850,7 +852,7 @@ struct Helm: View {
             Helm.stack(vertical) {
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
-                    Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth) { // [savannah]
+                    Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth, iconSize: iconSize) { // [savannah]
                         browser.backClick(from: tab)
                     }
                     .overlay {
@@ -864,7 +866,7 @@ struct Helm: View {
                     .opacity(back ? 1 : Helm.dimmed)
                 }
                 if !browser.prefs.hidesForward {
-                    Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth) { // [savannah]
+                    Door(icon: CleanLook.door(back: false, clean: CleanLook.on(browser.prefs)), help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }, width: buttonWidth, iconSize: iconSize) { // [savannah]
                         browser.forwardClick(from: tab)
                     }
                     .overlay {
@@ -884,7 +886,8 @@ struct Helm: View {
                     // Stop's ⌘. is the Mac's own, not one of Settings › Shortcuts.
                     help: nav.loading ? "Stop   ⌘." : "Reload",
                     shortcut: nav.loading ? nil : "view.reload", // [savannah]
-                    width: buttonWidth // [savannah]
+                    width: buttonWidth, // [savannah]
+                    iconSize: iconSize // [savannah]
                 ) {
                     if nav.loading { tab.stop() } else { browser.reload() }
                 }

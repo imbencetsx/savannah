@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarMeasure: String, CaseIterable, Identifiable {
-    case width, inset, topBar, lightsLeft, lightsTop, navigationButton, addressHeight, addressText, addressButton
+    case width, inset, topBar, lightsLeft, lightsTop, navigationButton, navigationIcon, addressHeight, addressText, addressButton
     case tabHeight, tabText, tabIcon, pinnedTabIcon, tabSpacing, pinHeight, pinIcon, pinSpacing
 
     static let settingsKey = "sidebar.sizes"
@@ -24,6 +24,7 @@ enum SidebarMeasure: String, CaseIterable, Identifiable {
         case .lightsLeft: return "Traffic lights from the left"
         case .lightsTop: return "Traffic lights from the top"
         case .navigationButton: return "Navigation button width"
+        case .navigationIcon: return "Navigation icon size"
         case .addressHeight: return "Address bar height"
         case .addressText: return "Address text size"
         case .addressButton: return "Address button width"
@@ -47,6 +48,7 @@ enum SidebarMeasure: String, CaseIterable, Identifiable {
         case .lightsLeft: return 8...60
         case .lightsTop: return 8...40
         case .navigationButton: return 18...36
+        case .navigationIcon: return 8...24
         case .addressHeight, .tabHeight: return 24...64
         case .addressText, .tabText: return 10...20
         case .addressButton: return 16...36
@@ -149,6 +151,7 @@ extension Preferences {
         case .lightsLeft: return Lights.homeX
         case .lightsTop: return Metrics.strip / 2
         case .navigationButton: return 26
+        case .navigationIcon: return 11
         case .addressHeight, .tabHeight: return roomyTabs ? 36 : 28
         case .addressText: return 13
         case .addressButton: return 22
@@ -182,6 +185,10 @@ extension SideBar {
         guard count > 0, !helmBelow(width, lightsAway: lightsAway, prefs: prefs) else { return 0 }
         return count * 18 + (count - 1) * 4
     }
+
+    /// The sidebar's button beside the lights (FoldDoor): as wide as back,
+    /// forward and reload are set.
+    @MainActor static var foldWidth: CGFloat { Shared.prefs.sidebarSize(.navigationButton) }
 
     /// Space for the doors shown in the lights' row: none when they have
     /// gone down to their own row.

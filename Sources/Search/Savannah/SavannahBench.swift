@@ -54,6 +54,15 @@ enum SavannahBench {
                 answer(["heard": MenuIcons.heard, "items": menu.items.filter { !$0.isSeparatorItem }.map { [$0.title, $0.image != nil] }])
             }
 
+        case "glasstint":
+            // The tab you're on: its favicon's colour, as the glass takes it
+            // (FaviconTint), and whether the column is on glass.
+            let tab = browser.active
+            let colour = tab?.icon.flatMap(FaviconTint.measure)
+            answer(["pinned": tab?.pin != nil, "listed": tab?.listed ?? false, "icon": tab?.icon != nil,
+                    "colour": colour.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent)" } ?? "",
+                    "sideGlass": SideGlass.on(browser.prefs), "liquidPins": browser.prefs.liquidPins])
+
         case "welcomepage":
             // The welcome shown at page N, for a run asked to be seen to
             // picture it; "close": put away.

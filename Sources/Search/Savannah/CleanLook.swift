@@ -40,6 +40,7 @@ enum CleanLook {
         case .lightsLeft: return 25
         case .lightsTop: return 23.5
         case .navigationButton: return 32
+        case .navigationIcon: return 15
         case .addressHeight: return 34
         case .addressText: return 14
         case .addressButton: return 24
@@ -59,10 +60,15 @@ enum CleanLook {
         clean ? (back ? "chevron.left" : "chevron.right") : (back ? "arrow.left" : "arrow.right")
     }
 
-    /// A door's symbol size and weight: larger and lighter in the clean look.
-    static func doorFont(_ clean: Bool) -> Font {
-        clean ? .system(size: 15, weight: .regular) : .system(size: 11, weight: .medium)
+    /// A door's symbol size and weight: Sidebar sizing's for back, forward,
+    /// reload and the sidebar's button; otherwise larger and lighter in the
+    /// clean look.
+    static func doorFont(_ clean: Bool, size: CGFloat? = nil) -> Font {
+        .system(size: size ?? (clean ? 15 : 11), weight: clean ? .regular : .medium)
     }
+
+    /// A door's height: room round its symbol, never less than Search's 26.
+    static func doorHeight(_ size: CGFloat?) -> CGFloat { max(26, (size ?? 0) + 12) }
 
     /// The address bar's buttons: in sight only under the pointer, or while
     /// what they open is out, in the clean look.
@@ -209,6 +215,26 @@ extension Preferences {
             }
             if let glass = before["sideGlass"] as? Bool, sideGlass { sideGlass = glass }
             Store.settings.removeObject(forKey: CleanLook.beforeKey)
+        }
+    }
+}
+
+/// The column to the window's other side, from its right-click menu: the
+/// same as Settings › Appearance › Tabs, Left or Right.
+@MainActor
+enum SidebarSide {
+    /// The menu's line, or nil while the tabs aren't in a column of titles.
+    static func title(_ prefs: Preferences) -> String? {
+        switch prefs.tabsLayout {
+        case .left: return "Move Sidebar to the Right"
+        case .right: return "Move Sidebar to the Left"
+        case .top, .icons: return nil
+        }
+    }
+
+    static func flip(_ prefs: Preferences) {
+        withAnimation(Motion.glide) {
+            prefs.tabsLayout = prefs.tabsLayout == .right ? .left : .right
         }
     }
 }

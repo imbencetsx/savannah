@@ -124,4 +124,36 @@ final class CleanLookTests: XCTestCase {
         WindowLook.plain.choose(prefs)
         XCTAssertFalse(prefs.cleanLook || prefs.arcMode)
     }
+
+    func testTheColumnsMenuMovesItToTheOtherSide() {
+        let prefs = Preferences()
+        let saved = prefs.tabsLayout
+        defer { prefs.tabsLayout = saved }
+        prefs.tabsLayout = .left
+        XCTAssertEqual(SidebarSide.title(prefs), "Move Sidebar to the Right")
+        SidebarSide.flip(prefs)
+        XCTAssertEqual(prefs.tabsLayout, .right)
+        XCTAssertEqual(SidebarSide.title(prefs), "Move Sidebar to the Left")
+        SidebarSide.flip(prefs)
+        XCTAssertEqual(prefs.tabsLayout, .left)
+        prefs.tabsLayout = .top
+        XCTAssertNil(SidebarSide.title(prefs), "no column, nothing to move")
+        XCTAssertEqual(MenuIcons.symbol(for: "Move Sidebar to the Right"), "sidebar.right")
+    }
+
+    func testTheNavigationButtonsAndTheSidebarsAreSized() {
+        let prefs = Shared.prefs
+        let saved = (prefs.sidebarSizing, prefs.sidebarSizes)
+        defer { prefs.setCleanLook(false); (prefs.sidebarSizing, prefs.sidebarSizes) = saved }
+        prefs.setCleanLook(false)
+        prefs.sidebarSizing = false
+        XCTAssertEqual(prefs.sidebarSize(.navigationIcon), 11, "Search's own size by default")
+        prefs.sidebarSizing = true
+        prefs.setSidebarSize(18, for: .navigationIcon)
+        prefs.setSidebarSize(34, for: .navigationButton)
+        XCTAssertEqual(prefs.sidebarSize(.navigationIcon), 18)
+        XCTAssertEqual(SideBar.foldWidth, 34, "the sidebar's button as wide as the others")
+        XCTAssertEqual(CleanLook.doorHeight(18), 30, "room round a larger symbol")
+        XCTAssertEqual(CleanLook.doorHeight(nil), 26)
+    }
 }

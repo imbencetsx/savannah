@@ -3,7 +3,7 @@ import XCTest
 
 /// Liquid Glass sidebar (SideGlass): a switch of its own, off unless turned
 /// on, that counts only while the window is Liquid Glass with titles in the
-/// column; the address bar and pins one clear glass, the one you're on more there.
+/// column; the address bar and pins one clear glass, the one you're on slightly tinted.
 @MainActor
 final class SideGlassTests: XCTestCase {
     override class func setUp() {
@@ -36,13 +36,15 @@ final class SideGlassTests: XCTestCase {
         XCTAssertTrue(SideGlass.clear(.address))
         XCTAssertEqual(SideGlass.clear(.pin), SideGlass.clear(.address), "the address bar and the pins: the same glass")
         XCTAssertTrue(SideGlass.clear(.pinHovered))
-        XCTAssertFalse(SideGlass.clear(.pinLive), "the one you're on: the regular glass, not a white tint")
+        XCTAssertFalse(SideGlass.clear(.pinLive), "the one you're on: the regular glass, slightly tinted")
         XCTAssertFalse(SideGlass.clear(.liveTab))
         for dark in [true, false] {
             XCTAssertEqual(SideGlass.white(.pin, dark: dark), 0, "only what you're on is tinted")
             XCTAssertEqual(SideGlass.white(.address, dark: dark), 0)
-            XCTAssertGreaterThan(SideGlass.white(.pinLive, dark: dark), 0)
-            XCTAssertLessThanOrEqual(SideGlass.white(.pinLive, dark: dark), 0.08, "a breath of white, no more")
+            XCTAssertGreaterThan(SideGlass.white(.liveTab, dark: dark), 0)
+            XCTAssertLessThanOrEqual(SideGlass.white(.liveTab, dark: dark), 0.08, "a breath of white, no more")
+            XCTAssertGreaterThan(SideGlass.favicon(dark: dark), 0.1, "the favourite you're on: its colour, to see at a glance")
+            XCTAssertLessThanOrEqual(SideGlass.favicon(dark: dark), 0.2, "a slight tint: still glass, never vibrant")
         }
     }
 
@@ -59,5 +61,17 @@ final class SideGlassTests: XCTestCase {
         XCTAssertTrue(prefs.sideGlass)
         XCTAssertEqual(SettingsIndex.values(prefs)["sidebar.glass.on"] as? Bool, true)
         XCTAssertFalse(SettingsIndex.apply(SideGlass.key, "on", to: prefs), "only a switch's value")
+    }
+
+    func testAFaviconGivesItsOwnColourAndAGreyOneNone() throws {
+        func icon(_ colour: NSColor) -> NSImage {
+            NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+                colour.setFill(); NSBezierPath(ovalIn: rect).fill(); return true
+            }
+        }
+        let red = try XCTUnwrap(FaviconTint.measure(icon(.systemRed)))
+        XCTAssertGreaterThan(red.redComponent, red.blueComponent + 0.2)
+        XCTAssertNil(FaviconTint.measure(icon(NSColor(white: 0.5, alpha: 1))), "a grey mark has no colour to give")
+        XCTAssertNil(FaviconTint.colour(of: nil))
     }
 }

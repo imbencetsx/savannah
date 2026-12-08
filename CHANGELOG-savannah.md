@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- With the Liquid Glass sidebar, the favourite you're on is glass slightly
+  tinted with its own favicon's colour, and every favicon is at full
+  strength again, not dimmed while you're not on it.
+- Sidebar sizing has Navigation icon size: back, forward, reload and the
+  sidebar's button, whose width now follows Navigation button width too.
+- A right-click on the sidebar moves it to the window's other side (Move
+  Sidebar to the Right, or Left).
 - Settings › Appearance opens with the three looks side by side,
   [savannah], Arc mode and Clean look, each a small picture of the window;
   a click puts one on.
