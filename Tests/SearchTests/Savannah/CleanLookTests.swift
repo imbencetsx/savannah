@@ -107,4 +107,21 @@ final class CleanLookTests: XCTestCase {
         MenuIcons.dress(off)
         XCTAssertNil(off.items[0].image)
     }
+
+    func testTheLooksShowcasePutsOneOnAndTheOthersOff() {
+        let prefs = Preferences()
+        let saved = (prefs.sidebar, prefs.sideIcons)
+        defer { WindowLook.plain.choose(prefs); (prefs.sidebar, prefs.sideIcons) = saved }
+        (prefs.sidebar, prefs.sideIcons) = (true, false)
+        WindowLook.plain.choose(prefs)
+        XCTAssertEqual(WindowLook.current(prefs), .plain)
+        WindowLook.clean.choose(prefs)
+        XCTAssertEqual(WindowLook.current(prefs), .clean)
+        XCTAssertFalse(prefs.arcMode)
+        WindowLook.arc.choose(prefs)
+        XCTAssertEqual(WindowLook.current(prefs), .arc)
+        XCTAssertFalse(prefs.cleanLook, "one look at a time")
+        WindowLook.plain.choose(prefs)
+        XCTAssertFalse(prefs.cleanLook || prefs.arcMode)
+    }
 }

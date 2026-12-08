@@ -161,7 +161,8 @@ struct CleanNewTab: View {
 // MARK: - on and off
 
 extension Preferences {
-    /// Turns the clean look on or off. On, the column takes its width, the
+    /// Turns the clean look on or off. On, the tabs go into a column on the
+    /// left if they weren't, and the column takes its width, the
     /// sidebar's button, New Tab on top and Liquid Glass, and Sidebar sizing
     /// steps aside so its sizes count; what that changed is kept, and put
     /// back when it is turned off, unless it was changed since.
@@ -169,6 +170,14 @@ extension Preferences {
         guard on != cleanLook else { return }
         if on {
             var before: [String: Any] = [:]
+            if tabsLayout != .left {
+                // The layout's three keys, kept as Arc mode keeps them.
+                before["sidebar"] = sidebar
+                before["sideIcons"] = sideIcons
+                before["sidePosition"] = sidePosition.rawValue
+                before["foldTurned"] = iconsTurnedByFold
+                tabsLayout = .left
+            }
             before["sizing"] = sidebarSizing
             before["width"] = Double(sideWidth)
             before["foldButton"] = foldButton
@@ -185,6 +194,13 @@ extension Preferences {
             cleanLook = false
             let before = Store.settings.dictionary(forKey: CleanLook.beforeKey) ?? [:]
             // Only what is still as the clean look left it goes back.
+            if tabsLayout == .left, let shown = before["sidebar"] as? Bool, let icons = before["sideIcons"] as? Bool,
+               let raw = before["sidePosition"] as? String, let position = SidebarPosition(rawValue: raw) {
+                sidePosition = position
+                sideIcons = icons
+                sidebar = shown
+                if before["foldTurned"] as? Bool == true, icons, foldsToIcons { iconsTurnedByFold = true }
+            }
             if let sizing = before["sizing"] as? Bool, !sidebarSizing { sidebarSizing = sizing }
             if let width = before["width"] as? Double, sideWidth == CleanLook.width { sideWidth = CGFloat(width) }
             if let fold = before["foldButton"] as? Bool, foldButton { foldButton = fold }

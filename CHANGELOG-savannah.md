@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Settings › Appearance opens with the three looks side by side,
+  [savannah], Arc mode and Clean look, each a small picture of the window;
+  a click puts one on.
+- The welcome is cleaner: each page on one pane of Liquid Glass, a
+  one-line hello, and a Make it yours page with the three looks, light or
+  dark (each its own picture) and where the tabs go. The long list of
+  shortcuts is folded under one line.
 - Clean look (Settings › Appearance): one switch for a roomy, plain
   sidebar. The window's buttons sit 25 in and 23.5 down with the sidebar's
   button beside them, and back, forward and reload are chevrons at the far

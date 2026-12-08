@@ -54,6 +54,15 @@ enum SavannahBench {
                 answer(["heard": MenuIcons.heard, "items": menu.items.filter { !$0.isSeparatorItem }.map { [$0.title, $0.image != nil] }])
             }
 
+        case "welcomepage":
+            // The welcome shown at page N, for a run asked to be seen to
+            // picture it; "close": put away.
+            guard Store.testing else { answer(["error": "welcomepage is for test runs"]); return true }
+            browser.welcoming = false
+            if request["close"] as? Bool == true { WelcomeClean.startPage = 0; answer([:]); return true }
+            WelcomeClean.startPage = request["page"] as? Int ?? 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { browser.welcoming = true; answer(["page": WelcomeClean.startPage]) }
+
         case "unload": 
             guard Store.testing else { answer(["error": "unload is for test runs"]); return true }
             guard let tab = find(request, browser) else { answer(missing(request)); return true }

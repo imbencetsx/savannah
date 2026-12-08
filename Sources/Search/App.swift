@@ -1204,7 +1204,7 @@ struct ContentView: View {
     @ViewBuilder
     private var panels: some View {
         if browser.welcoming {
-            WelcomePanel(browser: browser, prefs: browser.prefs)
+            WelcomePanel(browser: browser, prefs: browser.prefs, startPage: WelcomeClean.startPage) // [savannah] the bench's page
                 .ignoresSafeArea()
         }
         // What's new, once after an update (see WhatsNew.swift). Every

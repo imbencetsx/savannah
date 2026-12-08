@@ -550,6 +550,7 @@ struct SettingsPanel: View {
         case .whatsNew:
             whatsNew
         default:
+            if page == .appearance { LookShowcase(prefs: prefs) } // [savannah] the looks, shown
             groups(of: page)
         }
         // Last on the page, under everything else it has.
