@@ -3,7 +3,7 @@ import XCTest
 
 /// Liquid Glass sidebar (SideGlass): a switch of its own, off unless turned
 /// on, that counts only while the window is Liquid Glass with titles in the
-/// column; the pins lit brighter than the column, the one you're on most.
+/// column; what isn't chosen clear, the one you're on no brighter than before.
 @MainActor
 final class SideGlassTests: XCTestCase {
     override class func setUp() {
@@ -32,16 +32,12 @@ final class SideGlassTests: XCTestCase {
         XCTAssertFalse(SideGlass.on(prefs), "only with the glass window")
     }
 
-    func testThePinsAreBrighterAndTheOneYoureOnBrightest() {
-        for dark in [true, false] {
-            let address = SideGlass.light(.address, dark: dark)
-            let pin = SideGlass.light(.pin, dark: dark)
-            let hovered = SideGlass.light(.pinHovered, dark: dark)
-            let live = SideGlass.light(.pinLive, dark: dark)
-            XCTAssertLessThan(address, pin)
-            XCTAssertLessThan(pin, hovered)
-            XCTAssertLessThan(hovered, live)
-        }
+    func testWhatIsntChosenIsClearAndNothingBrighterThanBefore() {
+        XCTAssertNil(SideGlass.tint(.pin), "a pin you're not on: the clear glass alone")
+        XCTAssertEqual(SideGlass.tint(.pinHovered), \Greys.tileHover)
+        XCTAssertEqual(SideGlass.tint(.pinLive), \Greys.pinLive, "the old live grey, no more")
+        XCTAssertEqual(SideGlass.tint(.liveTab), \Greys.wash, "the old live row's grey")
+        XCTAssertEqual(SideGlass.tint(.address), \Greys.hover, "the address bar's old grey")
     }
 
     func testSettingsHasItsSwitch() throws {

@@ -37,9 +37,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - Settings › Appearance › Tabs › Liquid Glass sidebar, off unless turned on:
   the address bar, each pinned square and the tab you're on stand on the
-  Mac's own Liquid Glass (SwiftUI) instead of grey. The pinned squares are
-  lit brighter than the column, the one you're on brightest, and the tab
-  you're on keeps its glass gliding from tab to tab. Only while the window
+  Mac's own clear Liquid Glass (SwiftUI) instead of grey. A pinned square
+  you're not on is the glass alone, see-through; under the pointer, and the
+  one you're on, it takes the grey it had before and no more, so nothing is
+  brighter than it was. The tab you're on keeps its glass gliding from tab
+  to tab. Only while the window
   is Liquid Glass, with titles in the column. `swift test --filter SideGlassTests`
 - A click on the address bar, or ⌘L, opens the floating field right where
   the bar is, as Zen's does: wider than the bar, on glass, the address

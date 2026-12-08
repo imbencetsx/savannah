@@ -3,11 +3,11 @@ import SwiftUI
 
 // Liquid Glass sidebar (Settings › Appearance › Tabs, savannah): everything
 // in the column that stood on a grey stands on the Mac's own Liquid Glass
-// instead, SwiftUI's `glassEffect`. The address bar is a pane of glass; each
-// pinned square is a tile of glass of its own, lit brighter than the column,
-// and the one you're on brighter still; the tab you're on is under a pane of
-// glass that glides from tab to tab. What savannah adds is only how much
-// light each pane is tinted with, and that the panes answer the pointer
+// instead, SwiftUI's `glassEffect`, its clear glass. The address bar is a
+// pane of glass; each pinned square is a tile of glass of its own, see-through
+// until it is chosen; the tab you're on is under a pane of glass that glides
+// from tab to tab. Each takes only the grey it had before as its tint, so
+// nothing is brighter than it was; and the panes answer the pointer
 // (`interactive`), as the Mac's own glass controls do.
 //
 // Off unless turned on; it counts only while the window is Liquid Glass,
@@ -27,7 +27,7 @@ enum SideGlass {
         LiquidTab.available && prefs.glass && prefs.glassStyle.usesLiquidGlass && prefs.sidebar && !prefs.sideIcons
     }
 
-    /// What a pane is, for how much light it is tinted with.
+    /// What a pane is, for how much it shows.
     enum Role {
         /// The address bar.
         case address
@@ -37,16 +37,18 @@ enum SideGlass {
         case liveTab
     }
 
-    /// White the glass is tinted with: the pins brighter than the column
-    /// around them, the one you're on brightest. Light mode starts brighter,
-    /// as the column under it is.
-    static func light(_ role: Role, dark: Bool) -> Double {
+    /// Which of the column's old greys a pane's glass is tinted with. Every
+    /// pane is the Mac's clear glass, the most see-through: a pinned square
+    /// you're not on is that glass alone, and what is chosen or under the
+    /// pointer takes the grey it had before, and no more, so nothing in the
+    /// column is brighter than it was without the glass.
+    static func tint(_ role: Role) -> KeyPath<Greys, Color>? {
         switch role {
-        case .address: return dark ? 0.04 : 0.20
-        case .pin: return dark ? 0.08 : 0.28
-        case .pinHovered: return dark ? 0.13 : 0.38
-        case .pinLive: return dark ? 0.22 : 0.55
-        case .liveTab: return dark ? 0.12 : 0.42
+        case .address: return \.hover
+        case .pin: return nil
+        case .pinHovered: return \.tileHover
+        case .pinLive: return \.pinLive
+        case .liveTab: return \.wash
         }
     }
 }
@@ -61,11 +63,11 @@ private struct SideGlassEffect<S: Shape>: ViewModifier {
     let role: SideGlass.Role
     let shape: S
     var interactive = true
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.greys) private var greys
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            let glass = Glass.regular.tint(.white.opacity(SideGlass.light(role, dark: scheme == .dark)))
+            let glass = SideGlass.tint(role).map { Glass.clear.tint(greys[keyPath: $0]) } ?? Glass.clear
             content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content
