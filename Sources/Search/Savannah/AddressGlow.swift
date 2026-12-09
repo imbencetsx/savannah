@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 
 // [savannah] While the page loads, a refresh as much as a link, the
-// address bar's rim lights up from its left as far as the page has come,
+// address bar's foot lights up from its left as far as the page has come,
 // in the accent colour's shades flowing along it; once the page is in, the light
 // runs to the end and lets go. Drawn over the bar and never in the way of
 // a click; with Reduce Motion, the colours stand still.
@@ -14,7 +14,7 @@ struct AddressGlow: View {
     /// The colours flowing along it: the accent's, as Search's loading line
     /// wears it.
     let colours: [Color]
-    /// The bar's corners: the light keeps to their curve.
+    /// The bar's corners: the light keeps to the straight between them.
     let corner: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var progress = LoadProgress()
@@ -28,32 +28,38 @@ struct AddressGlow: View {
     /// How soft the light's leading edge is, in points.
     static let edge: CGFloat = 36
 
+    /// Room left about the line for its light to spread into, in points.
+    static let spill: CGFloat = 10
+
     var body: some View {
         GeometryReader { box in
             let size = box.size
-            let rim = RoundedRectangle(cornerRadius: corner, style: .continuous)
+            // The straight run of the bar's foot, between its curves.
+            let span = max(0, size.width - corner * 2)
             TimelineView(.animation(paused: !on || reduceMotion)) { time in
                 let phase = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
                     .truncatingRemainder(dividingBy: Self.period) / Self.period
-                // The light it throws, spilling past the bar, then the rim
-                // itself: the colours flowing along the bar's edge, lit at
-                // its foot and fading up its rounded ends.
-                ZStack {
-                    lit(rim, width: Self.thickness * 4, size: size, phase: phase)
+                // The light it throws, spilling past the bar, then the line
+                // itself: the colours flowing along the bar's foot.
+                ZStack(alignment: .bottom) {
+                    line(height: Self.thickness * 4, span: span, phase: phase)
                         .blur(radius: 6)
                         .opacity(0.85)
-                    lit(rim, width: Self.thickness, size: size, phase: phase)
+                    line(height: Self.thickness, span: span, phase: phase)
                 }
+                .frame(width: span, alignment: .bottom)
+                .padding(Self.spill)
                 // As far as the page has come, from the left.
                 .mask(alignment: .leading) {
                     LinearGradient(stops: [.init(color: .white, location: 0),
-                                           .init(color: .white, location: max(0, 1 - Self.edge / max(size.width * reach, 1))),
+                                           .init(color: .white, location: max(0, 1 - Self.edge / max(Self.spill + span * reach, 1))),
                                            .init(color: .clear, location: 1)],
                                    startPoint: .leading, endPoint: .trailing)
-                        .frame(width: (size.width + Self.edge) * reach)
+                        .frame(width: Self.spill + (span + Self.edge) * reach)
                 }
+                .offset(y: Self.spill)
+                .frame(width: size.width, height: size.height, alignment: .bottom)
             }
-            .frame(width: size.width, height: size.height)
         }
         .opacity(on ? 1 : 0)
         .animation(on ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.45), value: on)
@@ -77,15 +83,16 @@ struct AddressGlow: View {
         }
     }
 
-    /// The flowing colours on the bar's edge, that thick, brightest at its
-    /// foot.
-    private func lit(_ rim: RoundedRectangle, width: CGFloat, size: CGSize, phase: Double) -> some View {
-        flow(width: size.width, phase: phase)
-            .mask(rim.strokeBorder(lineWidth: width))
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0.15),
-                                         .init(color: .white.opacity(0.35), location: 0.55),
-                                         .init(color: .white, location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
+    /// The flowing colours along the bar's foot, that thick, fading out
+    /// where the curves begin.
+    private func line(height: CGFloat, span: CGFloat, phase: Double) -> some View {
+        flow(width: span, phase: phase)
+            .frame(width: span, height: height)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
+                                         .init(color: .white, location: 0.12),
+                                         .init(color: .white, location: 0.88),
+                                         .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
     }
 
     /// The colours running along: the gradient twice, side by side, slid
