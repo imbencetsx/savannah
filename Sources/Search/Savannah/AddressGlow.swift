@@ -3,7 +3,7 @@ import WebKit
 
 // [savannah] While the page loads, a refresh as much as a link, the
 // address bar's foot lights up from its left as far as the page has come,
-// in the space's colours flowing along it, white where it has none; once the page is in, the light
+// in the space's colours flowing along it, white and greys where it has none; once the page is in, the light
 // runs to the end and lets go. Drawn over the bar and never in the way of
 // a click; with Reduce Motion, the colours stand still.
 
@@ -111,14 +111,14 @@ struct AddressGlow: View {
 
     /// The colours to flow between. A space's colours each with a lighter,
     /// whitened tint of itself and a white glint, so the line is seen to
-    /// move; none, the window's own ink: white on dark, a soft dark line on
-    /// light, where white wouldn't show.
+    /// move. None, the window's own ink: white and greys in a dark window,
+    /// a soft dark line in a light one, where white wouldn't show.
     static func tones(_ colours: [Color], dark: Bool) -> [Color] {
-        guard !colours.isEmpty else {
-            return dark ? [.white.opacity(0.45), .white.opacity(0.95)]
-                        : [.black.opacity(0.25), .black.opacity(0.6)]
+        guard colours.isEmpty else {
+            return colours.flatMap { [$0, whitened($0)] } + [.white.opacity(0.9)]
         }
-        return colours.flatMap { [$0, whitened($0)] } + [.white.opacity(0.9)]
+        return dark ? [.white.opacity(0.95), Color(white: 0.62), .white.opacity(0.85), Color(white: 0.45)]
+                    : [.black.opacity(0.25), .black.opacity(0.6)]
     }
 
     /// A colour halfway to white.

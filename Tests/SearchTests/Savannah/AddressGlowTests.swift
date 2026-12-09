@@ -20,8 +20,10 @@ final class AddressGlowTests: XCTestCase {
         XCTAssertEqual(tones[1], AddressGlow.whitened(blue))
     }
 
-    func testNoColourIsWhiteOnDarkAndDarkOnLight() {
-        XCTAssertEqual(AddressGlow.tones([], dark: true).last, .white.opacity(0.95))
+    func testNoColourIsWhiteAndGreysOnDarkAndDarkOnLight() {
+        let dark = AddressGlow.tones([], dark: true)
+        XCTAssertEqual(dark.first, .white.opacity(0.95))
+        XCTAssertTrue(dark.contains(Color(white: 0.45)), "greys among the white")
         XCTAssertEqual(AddressGlow.tones([], dark: false).last, .black.opacity(0.6))
     }
 
