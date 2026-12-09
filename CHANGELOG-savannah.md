@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- The welcome is Search's own plain monochrome one again by default: its
+  ground, mark, name, dots and greys. The stage (evening lights, rising
+  icon, glass panes) is still there, on with
+  `defaults write <bundle id> welcome.stage -bool true`.
+  `swift test --filter WelcomeStyleTests`
 - Each space keeps its own Transparency and Grain: moving them in one
   space's Colour picker leaves the other spaces as they are. A space you
   haven't set wears Settings' (the default for every space).

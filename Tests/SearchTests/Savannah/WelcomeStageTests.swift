@@ -30,3 +30,16 @@ final class WelcomeStageTests: XCTestCase {
         XCTAssertLessThan(delays.last!, 1.0, "all in within a second")
     }
 }
+
+/// The welcome is Search's plain monochrome one unless the stage is on.
+final class WelcomeStyleTests: XCTestCase {
+    func testPlainByDefaultAndOnlyTheKeyTurnsTheStageOn() {
+        let defaults = UserDefaults.standard
+        let before = defaults.object(forKey: WelcomeStyle.key)
+        defer { before.map { defaults.set($0, forKey: WelcomeStyle.key) } ?? defaults.removeObject(forKey: WelcomeStyle.key) }
+        defaults.removeObject(forKey: WelcomeStyle.key)
+        XCTAssertTrue(WelcomeStyle.plain)
+        defaults.set(true, forKey: WelcomeStyle.key)
+        XCTAssertFalse(WelcomeStyle.plain)
+    }
+}

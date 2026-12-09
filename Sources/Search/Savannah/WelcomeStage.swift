@@ -9,6 +9,14 @@ import SwiftUI
 // on drawn out long. With Reduce Motion it all stands still. Hooked into
 // Search's WelcomePanel (Welcome.swift) from tagged lines.
 
+/// How the welcome looks. Search's own, plain and monochrome, is the
+/// default; the stage below (evening lights, the rising icon, glass panes)
+/// is on with `defaults write <bundle id> welcome.stage -bool true`.
+enum WelcomeStyle {
+    static let key = "welcome.stage"
+    static var plain: Bool { !((UserDefaults.standard.object(forKey: key) as? Bool) ?? false) }
+}
+
 /// The lights behind the welcome, drifting.
 struct WelcomeBackdrop: View {
     @ObservedObject var browser: Browser
@@ -43,9 +51,17 @@ struct WelcomeBackdrop: View {
     }
 
     var body: some View {
+        if WelcomeStyle.plain {
+            Palette.ground // Search's, plain
+        } else {
+            stage
+        }
+    }
+
+    private var stage: some View {
         let lights = Self.lights(AddressGlow.colours(for: browser))
         let dark = scheme == .dark
-        ZStack {
+        return ZStack {
             (dark ? Color(red: 0.05, green: 0.05, blue: 0.08) : Color(red: 0.98, green: 0.96, blue: 0.93))
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
                 let time = reduceMotion ? 40 : context.date.timeIntervalSinceReferenceDate
@@ -175,9 +191,10 @@ struct WelcomeDots: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<pages, id: \.self) { index in
+                // Search's plain dots, all round, unless the stage is on.
                 Capsule()
-                    .fill(index == page ? Palette.ink : WelcomeContrast.quiet.opacity(0.72))
-                    .frame(width: index == page ? 20 : 6, height: 6)
+                    .fill(index == page ? Palette.ink : (WelcomeStyle.plain ? Palette.faint.opacity(0.6) : WelcomeContrast.quiet.opacity(0.72)))
+                    .frame(width: index == page && !WelcomeStyle.plain ? 20 : 6, height: 6)
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.75), value: page)

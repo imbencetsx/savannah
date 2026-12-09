@@ -15,9 +15,17 @@ import SwiftUI
 struct WelcomeCard: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if WelcomeStyle.plain {
+            content // Search's: the page on its plain ground
+        } else {
+            pane(content)
+        }
+    }
+
+    private func pane(_ content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        content
+        return content
             .padding(.horizontal, 36)
             .padding(.vertical, 32)
             .background {
@@ -29,8 +37,9 @@ struct WelcomeCard: ViewModifier {
 
 /// Welcome text sits over moving colours rather than the browser's grey ground.
 enum WelcomeContrast {
-    static let detail = ink(light: 0.29, dark: 0.92)
-    static let quiet = ink(light: 0.34, dark: 0.87)
+    /// On the plain ground, Search's own greys.
+    static var detail: Color { WelcomeStyle.plain ? Palette.muted : ink(light: 0.29, dark: 0.92) }
+    static var quiet: Color { WelcomeStyle.plain ? Palette.faint : ink(light: 0.34, dark: 0.87) }
 
     private static func ink(light: CGFloat, dark: CGFloat) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

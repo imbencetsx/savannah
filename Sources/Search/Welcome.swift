@@ -56,7 +56,7 @@ struct WelcomePanel: View {
 
     var body: some View {
         ZStack {
-            WelcomeBackdrop(browser: browser).ignoresSafeArea() // [savannah] Search: Palette.ground, plain
+            WelcomeBackdrop(browser: browser).ignoresSafeArea() // [savannah] Search: Palette.ground, plain (WelcomeStyle)
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -82,6 +82,7 @@ struct WelcomePanel: View {
             .padding(40)
         }
         .animation(Motion.glide, value: page)
+        .environment(\.plainGlass, WelcomeStyle.plain) // [savannah] no glass on Search's plain welcome
         .transition(.opacity)
         .onAppear {
             guard !began else { return }
@@ -94,9 +95,15 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            WelcomeIcon() // [savannah] rising in, its glow breathing (WelcomeStage.swift)
+            if WelcomeStyle.plain { Plate(size: 72) } else { WelcomeIcon() } // [savannah] the stage's rising icon when on (WelcomeStage.swift)
             VStack(spacing: 10) {
-                WelcomeTitle(text: BrowserBrand.name) // [savannah] a letter at a time; Search: its name at 34, medium
+                // [savannah] begin: the stage's letter by letter; Search: its name at 34, medium
+                if WelcomeStyle.plain {
+                    Text(BrowserBrand.name).font(.system(size: 34, weight: .medium)).foregroundStyle(Palette.ink)
+                } else {
+                    WelcomeTitle(text: BrowserBrand.name)
+                }
+                // [savannah] end
                 Text(WelcomeClean.line) // [savannah] Search: "A browser with nothing in the way. …"
                     .font(.system(size: 14.5))
                     .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass

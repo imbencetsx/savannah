@@ -62,9 +62,10 @@ struct RealGlass<S: Shape>: ViewModifier {
     var tint: Color? = nil
     var interactive = false
     var otherwise: Color = .clear
+    @Environment(\.plainGlass) private var plain
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !plain {
             let glass = tint.map { SwiftUI.Glass.regular.tint($0) } ?? SwiftUI.Glass.regular
             content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
@@ -83,4 +84,7 @@ extension View {
 extension EnvironmentValues {
     /// Whether the look cards stand on panes of glass, as on the welcome.
     @Entry var glassCards = false
+    /// Whether glass is left as the flat ground it would stand on (the
+    /// welcome, in its plain monochrome look: WelcomeStyle).
+    @Entry var plainGlass = false
 }
