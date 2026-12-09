@@ -996,9 +996,7 @@ private struct LittleToast: View {
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 9)
-                    .background(Palette.ground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.10), radius: 18, y: 6)
+                    .toastGlass(nil, in: ToastShape.shape) // [savannah] Search: Palette.ground, a hairline and a shadow
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
