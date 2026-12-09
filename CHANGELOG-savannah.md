@@ -9,6 +9,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Tab groups lie among the tabs, under the dashed line and over the New
+  Tab row, not up with the pins; Clear still keeps them. Each is set apart
+  by a soft card, a rail down its tabs in its colour and a dot by its
+  name; folded, it shows its tabs' icons and how many; under the pointer,
+  a + opens a new tab in it. Settings › Appearance › Tabs › Tab groups
+  among the tabs puts them back above the line.
+- A tab playing sound shows three little bars rising and falling where
+  the speaker was; the speaker comes back under the pointer, to mute it.
+- Every popup, ⇧⌘C's, the line at the bottom, the small window's and the
+  hiding mode's hint, is on Liquid Glass tinted the space's colour, with
+  rounded corners. `swift test --filter GroupPolishTests`
 - Small things done as Dia does them:
   - ⇧⌘C and Copy as Markdown Link leave out what only tracks a click
     (utm_source, fbclid and the like), and the line says "Copied a clean

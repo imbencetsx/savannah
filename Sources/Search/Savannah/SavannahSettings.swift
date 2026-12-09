@@ -87,6 +87,12 @@ enum SavannahSettings {
                       keys: [SideGlass.key],
                       words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
+        (SettingsItem(id: GroupsAmongTabs.key, group: "tablook", icon: "square.stack",
+                      title: "Tab groups among the tabs", detail: "Under the dashed line, each on a card of its own, not up with the pins",
+                      more: "A group lies under the line and over the New Tab row, as Dia and Chrome keep groups with the tabs, set apart by a soft card, a rail down its tabs in its colour and a dot by its name. Folded, it shows its tabs' icons and how many there are. Clear still keeps it. Off, groups stand above the line with the pins.",
+                      keys: [GroupsAmongTabs.key],
+                      words: ["groups", "tab groups", "folders", "dia", "chrome", "pins", "pinned", "line", "sidebar"]),
+         after: "sidebar.sizing"),
     ]
 
     /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field,

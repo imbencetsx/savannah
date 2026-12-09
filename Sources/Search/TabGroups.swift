@@ -189,6 +189,7 @@ struct GroupHeading: View {
 
     private var long: some View {
         HStack(spacing: 8) {
+            if !horizontal { GroupDot(colour: group.colour) } // [savannah] GroupPolish.swift
             if editing {
                 TextField("Group name", text: $draft)
                     .textFieldStyle(.plain)
@@ -204,6 +205,13 @@ struct GroupHeading: View {
                     .truncationMode(.tail)
             }
             if !horizontal { Spacer(minLength: 0) }
+            // [savannah] begin: folded, its tabs' icons and how many (GroupPolish.swift)
+            if !horizontal, !editing, group.collapsed {
+                let members = browser.tabs(in: group.id)
+                GroupFaces(tabs: members)
+                GroupCount(count: members.count)
+            }
+            // [savannah] end
             if !editing, group.collapsed {
                 if let number = shortcutNumbers[group.id] {
                     TabShortcutNumber(number: number)
@@ -211,6 +219,7 @@ struct GroupHeading: View {
                     Color.clear.frame(width: 15, height: 15)
                 }
             }
+            if !editing && !horizontal && hovering { GroupPlus { browser.newTab(inGroup: group.id) } } // [savannah] GroupPolish.swift
             if !editing && !horizontal {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .medium))

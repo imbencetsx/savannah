@@ -57,6 +57,8 @@ struct CopiedAddressToast: View { // [savannah]
     // [savannah] begin
     let address: URL
     let text: String
+    /// The space's colour its glass is tinted, or none (ToastGlass).
+    var tint: Color? = nil
     // [savannah] end
 
     // [savannah] begin
@@ -68,19 +70,17 @@ struct CopiedAddressToast: View { // [savannah]
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 12, weight: .medium))
                     .frame(width: 28, height: 26)
-                    .background(Color(red: 0.31, green: 0.49, blue: 0.73).opacity(0.34),
-                                in: RoundedRectangle(cornerRadius: 6))
-                    .contentShape(RoundedRectangle(cornerRadius: 6))
+                    .background(Palette.ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
             .help("Share copied URL")
             .accessibilityLabel("Share copied URL")
         }
-        .foregroundStyle(.white)
-        .padding(.leading, 11)
+        .foregroundStyle(Palette.ink)
+        .padding(.leading, 14)
         .padding([.trailing, .vertical], 6)
-        .background(Color(red: 0.04, green: 0.16, blue: 0.31), in: RoundedRectangle(cornerRadius: 11))
-        .shadow(color: .black.opacity(0.20), radius: 10, y: 3)
+        .toastGlass(tint, in: ToastShape.shape)
     }
 }
     // [savannah] end

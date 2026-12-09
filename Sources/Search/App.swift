@@ -1571,7 +1571,7 @@ struct ContentView: View {
         let showing = browser.announcedAddress != nil
         return ZStack {
             if let address = browser.announcedAddress, let text = browser.announcement {
-                CopiedAddressToast(address: address, text: text)
+                CopiedAddressToast(address: address, text: text, tint: ToastTint.colour(for: browser))
                     .transition(Motion.reduced ? .opacity : .asymmetric(
                         insertion: .scale(scale: 0.72, anchor: .topTrailing).combined(with: .opacity),
                         removal: .opacity
@@ -1609,9 +1609,7 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 15)
                 .padding(.vertical, 9)
-                .background(Palette.ground, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 6)
+                .toastGlass(ToastTint.colour(for: browser), in: ToastShape.shape) // [savannah] Search: Palette.ground, a hairline and a shadow
                 // Comes into focus where it stands, and goes out of it: no
                 // travel, so it doesn't rise from or sink into the edge. With
                 // Reduce Motion, a plain fade.
@@ -1626,11 +1624,10 @@ struct ContentView: View {
     private func hint(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11.5))
-            .foregroundStyle(Palette.ground.opacity(0.92))
+            .foregroundStyle(Palette.ink) // [savannah] Search: Palette.ground.opacity(0.92)
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
-            .background(Palette.ink.opacity(0.92), in: Capsule())
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+            .toastGlass(ToastTint.colour(for: browser), in: ToastShape.shape) // [savannah] Search: Palette.ink.opacity(0.92) and a shadow
     }
 
     /// The same dimmed ground and spring for every panel that floats over a

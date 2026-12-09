@@ -1248,9 +1248,9 @@ struct SideBar: View {
     /// left is the keep line, which has Clear.
     private var marksLined: Bool {
         let between = (prefs.showsPinRows && (!browser.listedPins.isEmpty || browser.showsPinFolderRows))
-            || (prefs.usesTabGroups && !browser.tabGroups.isEmpty)
+            || (GroupsAmongTabs.aboveLine(usesGroups: prefs.usesTabGroups) && !browser.tabGroups.isEmpty) // [savannah] among the tabs, they're under the line
         return between || !showsLine(kept: keptCount, listed: browser.listedPins.count,
-                                     loose: looseTabs.filter { !$0.isBlank }.count)
+                                     loose: looseTabs.filter { !$0.isBlank }.count + groupsUnderLine) // [savannah] groupsUnderLine
     }
 
     /// The pinned rows, the loose tabs and the row that makes another, added
@@ -1261,7 +1261,7 @@ struct SideBar: View {
         let listed = browser.listedPins.count
         let ungrouped = browser.looseRow.count
         let listBlock = listedHeight(listed)
-            + (showsLine(kept: keptCount, listed: listed, loose: ungrouped) ? KeepLine.height + SideBar.gap : 0)
+            + (showsLine(kept: keptCount, listed: listed, loose: ungrouped + groupsUnderLine) ? KeepLine.height + SideBar.gap : 0) // [savannah] groupsUnderLine
         let grouped = prefs.usesTabGroups ? browser.tabGroups.map { browser.visibleTabs(in: $0) } : []
         let rows = prefs.usesTabGroups
             ? displayed.filter { $0.pin == nil && browser.group(of: $0) == nil } + grouped.flatMap { $0 }
@@ -1375,9 +1375,12 @@ struct SideBar: View {
         (prefs.showsPinRows || CleanLook.on(prefs)) && kept > 0 && listed + loose > 0 // [savannah] Clean look: its dashes under the tiles
     }
 
+    /// [savannah] The groups that lie under the line, among the tabs (GroupPolish.swift).
+    private var groupsUnderLine: Int { GroupsAmongTabs.amongTabs(usesGroups: prefs.usesTabGroups) ? browser.tabGroups.count : 0 } // [savannah]
+
     /// What stands above the line in this space: its pins and its groups.
     private var keptCount: Int {
-        browser.squarePins.count + browser.listedPins.count + (prefs.usesTabGroups ? browser.tabGroups.count : 0)
+        browser.squarePins.count + browser.listedPins.count + (GroupsAmongTabs.aboveLine(usesGroups: prefs.usesTabGroups) ? browser.tabGroups.count : 0) // [savannah] groups among the tabs aren't above it
     }
 
     /// How many squares go in each row: at most four — fewer only when the
@@ -1756,6 +1759,7 @@ struct SideBar: View {
             plan.units.append(ColumnPlan.Unit(id: id, kind: kind, y: y, height: height))
             y += height
         }
+        func addGroups() { // [savannah] the groups, above the line or under it (GroupPolish.swift)
         if prefs.usesTabGroups {
             let heading = icons ? GroupHeading.compactHeight : GroupHeading.height
             for group in browser.tabGroups {
@@ -1768,11 +1772,15 @@ struct SideBar: View {
                     heading + SideBar.gap + max(0, lines.reduce(0, +) - SideBar.gap))
             }
         }
+        } // [savannah]
+        let amongTabs = GroupsAmongTabs.amongTabs(usesGroups: prefs.usesTabGroups) // [savannah]
+        if !amongTabs { addGroups() } // [savannah]
         // Under the groups: Clear keeps them, as it keeps the pins, so
         // everything above the line is what stays.
-        if showsLine(kept: keptCount, listed: browser.listedPins.count, loose: loose.filter { !$0.isBlank }.count) {
+        if showsLine(kept: keptCount, listed: browser.listedPins.count, loose: loose.filter { !$0.isBlank }.count + groupsUnderLine) { // [savannah] groups under it
             add("keep", .keep, KeepLine.height)
         }
+        if amongTabs { addGroups() } // [savannah] among the tabs, under the line
         // Above the loose tabs, where a new one goes with New tab position
         // on Top (Browser.placeForNew): under the groups and the line.
         if newTabOnTop { add("new-tab", .newTab, rowHeight) }
@@ -1993,6 +2001,7 @@ struct SideBar: View {
             GroupHeading(browser: browser, group: group, compact: icons)
             groupRows(group, members: members, ghost: ghost)
         }
+        .background { if !icons { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift
         .background(alignment: .top) {
             groupWash(group.colour)
                 .frame(height: members.isEmpty && ghost == nil
@@ -3476,9 +3485,17 @@ struct Speaker: View {
 
     var body: some View {
         Button(action: tab.toggleMute) {
-            Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(Palette.muted)
+            // [savannah] begin: playing, its bars (SoundBars.swift); the speaker under the pointer
+            Group {
+                if tab.noisy && !tab.muted && !hovering {
+                    SoundBars()
+                } else {
+                    Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Palette.muted)
+                }
+            }
+            // [savannah] end
                 .frame(width: 15, height: 15)
                 .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
