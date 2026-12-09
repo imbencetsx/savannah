@@ -95,7 +95,7 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            if WelcomeStyle.plain { Plate(size: 72) } else { WelcomeIcon() } // [savannah] the stage's rising icon when on (WelcomeStage.swift)
+            if WelcomeStyle.plain { WelcomeMark() } else { WelcomeIcon() } // [savannah] the app's icon, still, or the stage's rising one when on (WelcomeStage.swift); Search: Plate(size: 72)
             VStack(spacing: 10) {
                 // [savannah] begin: the stage's letter by letter; Search: its name at 34, medium
                 if WelcomeStyle.plain {

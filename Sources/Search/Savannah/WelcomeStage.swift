@@ -121,6 +121,18 @@ struct WelcomeGrain: View {
     }
 }
 
+/// The app's own icon, still, on the plain welcome.
+struct WelcomeMark: View {
+    var size: CGFloat = 84
+
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 /// The app's icon, rising into place with a glow behind it that breathes.
 struct WelcomeIcon: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
