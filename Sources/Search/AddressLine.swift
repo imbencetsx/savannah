@@ -165,7 +165,7 @@ struct AddressLine: View {
             .sideGlassGround(sideGlass && inSidebar, role: .address, corner: 9) { // [savannah] SideGlass
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.hover) // [savannah] Search: .background(greys.hover, in: …)
             } // [savannah]
-            .overlay { AddressGlow(nav: tab.nav, colours: AddressGlow.colours(for: browser), corner: 9) } // [savannah] a glow while the page loads
+            .overlay { AddressGlow(nav: tab.nav, tab: tab, colours: AddressGlow.accent(), corner: 9) } // [savannah] a glow while the page loads
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
             .onHover { hovering = $0 } // [savannah] Clean look

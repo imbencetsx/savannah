@@ -10,8 +10,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 ### Added
 
 - While a page loads, a refresh as much as a link, the address bar's
-  bottom rim lights up in the space's colours, flowing along it with a
-  white glint, and fades once the page is in. Still with Reduce Motion.
+  bottom rim fills from the left as far as the page has come, in the
+  accent colour's shades flowing along it with a white glint; once the
+  page is in, the light runs to the end and fades. Still with Reduce
+  Motion. `swift test --filter "AddressGlowTests|LoadProgressTests"`
 
 ### Changed
 
