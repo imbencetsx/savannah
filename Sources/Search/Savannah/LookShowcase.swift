@@ -42,7 +42,12 @@ enum WindowLook: String, CaseIterable, Identifiable {
             prefs.setCleanLook(false)
             prefs.setArcMode(true)
         case .clean:
+            // Both on (each has its own switch): Arc mode going puts back
+            // the layout it found, maybe tabs across the top, so the Clean
+            // look goes off and on again to lay its column out once more.
+            let both = prefs.cleanLook && prefs.arcMode
             prefs.setArcMode(false)
+            if both { prefs.setCleanLook(false) }
             prefs.setCleanLook(true)
         }
     }

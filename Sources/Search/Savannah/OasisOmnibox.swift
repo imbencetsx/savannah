@@ -34,6 +34,14 @@ struct OasisOmnibox: View {
         min(maximumWidth, max(0, width - 64))
     }
 
+    /// Centred on a window that wide, this field and its list stand clear
+    /// of a column that wide at the window's side, with a margin: Search's
+    /// `Omnibox.clearsColumn`, for this field's own width (#2254).
+    nonisolated static func clearsColumn(window: CGFloat, column: CGFloat) -> Bool {
+        guard column > 0 else { return true }
+        return (window - fieldWidth(in: window)) / 2 >= column + 14
+    }
+
     nonisolated static func fieldBottom(in height: CGFloat) -> CGFloat {
         height / 2 - fieldLift(in: height) + fieldHeight / 2
     }

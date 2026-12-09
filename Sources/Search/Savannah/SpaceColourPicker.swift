@@ -98,6 +98,16 @@ struct SpaceColourPicker: View {
                     Dot(colour: Self.colour(hex), first: index == 0, held: dragging == index)
                         .position(Self.point(Self.place(of: hex), in: size))
                         .allowsHitTesting(false)
+                        // Each colour on its own without the pointer: its
+                        // hue round in steps, its colour more or less.
+                        .accessibilityElement()
+                        .accessibilityLabel("Colour \(index + 1)")
+                        .accessibilityValue(Self.describe(hex))
+                        .accessibilityAdjustableAction { step in
+                            nudge(index, hue: step == .increment ? 1 / 24 : -1 / 24)
+                        }
+                        .accessibilityAction(named: "More Colour") { nudge(index, colour: 0.1) }
+                        .accessibilityAction(named: "Less Colour") { nudge(index, colour: -0.1) }
                 }
             }
             .contentShape(shape)
@@ -145,6 +155,23 @@ struct SpaceColourPicker: View {
             return hypot(at.x - to.x, at.y - to.y)
         }
         return dots.indices.min { distance(dots[$0]) < distance(dots[$1]) } ?? 0
+    }
+
+    /// A dot moved round the hues (a share of the circle) or up and down
+    /// the field's colour, as a drag would move it.
+    private func nudge(_ index: Int, hue: CGFloat = 0, colour: CGFloat = 0) {
+        guard dots.indices.contains(index) else { return }
+        let at = Self.place(of: dots[index])
+        var x = (at.x + hue).truncatingRemainder(dividingBy: 1)
+        if x < 0 { x += 1 }
+        move(index, to: CGPoint(x: x, y: min(max(at.y - colour, 0), 1)))
+    }
+
+    /// What VoiceOver says of a dot: where it is round the hues, and how
+    /// much colour it has.
+    static func describe(_ hex: String) -> String {
+        let at = place(of: hex)
+        return "hue \(Int((at.x * 360).rounded())) degrees, \(Int(((1 - at.y) * 100).rounded())) percent colour"
     }
 
     private func move(_ index: Int, to unit: CGPoint) {
@@ -253,8 +280,22 @@ struct SpaceColourPicker: View {
         if browser.prefs.glass {
             return Binding(get: { browser.prefs.glassGrain }, set: { browser.prefs.glassGrain = $0 })
         }
+        // On or off: any step up turns it on, any step down off, so
+        // VoiceOver's steps of a tenth reach both ends.
         return Binding(get: { space.gradient?.grain == true ? 1 : 0 },
-                       set: { value in browser.editGradient(id) { $0.grain = value > 0.5 } })
+                       set: { value in
+                           let now = space.gradient?.grain == true
+                           let on = value == (now ? 1 : 0) ? now : value > (now ? 1 : 0)
+                           guard on != now, let first = dots.first else { return }
+                           // A plain colour keeps its colour, grained:
+                           // editGradient alone would start a gradient of
+                           // its own colours.
+                           let colours = space.gradient == nil ? [first, first] : nil
+                           browser.editGradient(id) { gradient in
+                               if let colours { gradient.colours = colours }
+                               gradient.grain = on
+                           }
+                       })
     }
 
     // MARK: colour and place

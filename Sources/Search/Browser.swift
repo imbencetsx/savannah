@@ -6794,7 +6794,7 @@ final class Browser: NSObject, ObservableObject {
     /// just before its last tab leaves, so it comes back whole. Read before
     /// closing: closing can add to the row, as closing the last tab beside
     /// pins leaves a new empty one.
-    private func closeGoing(_ going: [Tab]) {
+    func closeGoing(_ going: [Tab]) { // [savannah] for Close Duplicate Tabs (CleanNewTabMenu)
         for tab in going.reversed() {
             if let id = group(of: tab), tabs(in: id).count == 1,
                let at = tabGroups.firstIndex(where: { $0.id == id }) {

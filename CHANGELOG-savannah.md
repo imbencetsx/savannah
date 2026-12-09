@@ -9,6 +9,14 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The space colour picker's dots each have VoiceOver controls (their
+  hue round in steps, more or less colour), and Grain no longer changes a
+  plain colour into a gradient or misses VoiceOver's steps.
+- Close Duplicate Tabs closes grouped duplicates too, rather than putting
+  them away, and ⇧⌘T brings them back.
+- Choosing the Clean look with Arc mode also on lays the column out again;
+  ⌘T's field centred on the window keeps clear of the column by its own
+  width.
 - Search 1.0.26 merged in, with savannah's patches kept: Search's sleep
   moon shows on a tab unloaded by hand too, Bold is a fourth strength in
   the space colour picker, Split View's pinned pair and the icons column's
@@ -92,7 +100,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
-- Settings › Appearance › Tabs › Liquid Glass sidebar, off unless turned on:
+- Settings › Appearance › Tabs › Liquid Glass sidebar, on unless turned off:
   the address bar, each pinned square and the tab you're on stand on the
   Mac's own Liquid Glass (SwiftUI) instead of grey. The address bar and the
   pinned squares are the same clear glass, a square you're not on with its

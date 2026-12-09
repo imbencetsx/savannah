@@ -99,10 +99,11 @@ extension Browser {
         }
     }
 
-    /// Closes them as one, so one ⇧⌘T brings them all back.
+    /// Closes them as one, so one ⇧⌘T brings them all back: closed, as
+    /// Close Tabs Below closes them, not put away in their groups.
     func closeDuplicates() {
         let going = duplicateTabs
         guard !going.isEmpty else { return }
-        closingTogether(.tabs) { _ in going.forEach(closeTab) }
+        closingTogether(.tabs) { _ in closeGoing(going) }
     }
 }

@@ -38,6 +38,10 @@ Overlaps kept on savannah's side at Search 1.0.26, to look at again:
 - **The field over a pane** (Search's #2120 rounded cover, #2254 inset):
   carried over to `OasisOmnibox` (`corner`, `squareTop`); the inset is
   nought while the field is anchored over the bar.
+- **`Browser.closeGoing`** is no longer private: Close Duplicate Tabs
+  closes through it, as Close Tabs Below does.
+- **The field's clearance** (#2254): `App.windowFieldInset` asks
+  `OasisOmnibox.clearsColumn`, the same rule for savannah's wider field.
 - **Settings' section, erased**: `AnyView(content)` in `SettingsPanel.tabbed`;
   with savannah's narrow-tab rows, Swift 6.2 found `body`'s type defined in
   terms of itself. Try without it at the next merge.

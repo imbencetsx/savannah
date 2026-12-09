@@ -1167,7 +1167,7 @@ struct ContentView: View {
     /// narrow for that, it is centred on the page beside the column instead,
     /// rather than lying over the column's tabs (#2254).
     private var windowFieldInset: CGFloat {
-        guard sidebar, !Omnibox.clearsColumn(window: across, column: columnRoom) else { return 0 }
+        guard sidebar, !OasisOmnibox.clearsColumn(window: across, column: columnRoom) else { return 0 } // [savannah] its field's width
         if FloatingAddress.anchored(browser) { return 0 } // [savannah] over the bar, wherever it is
         return columnRoom
     }

@@ -2564,6 +2564,9 @@ final class Preferences: ObservableObject {
         // Clean look the same way (setCleanLook).
         let clean = store.bool(forKey: CleanLook.key)
         if clean != cleanLook, !clean, store.dictionary(forKey: CleanLook.beforeKey) != nil {
+            // Where new tabs go as the file has it now: a choice made there
+            // since stands over the one the Clean look puts back.
+            if let place = store.string(forKey: "tabs.newPlace").flatMap(NewTabPlace.init(rawValue:)) { take(\.newTabPlace, place) }
             setCleanLook(false)
         } else {
             take(\.cleanLook, clean)
