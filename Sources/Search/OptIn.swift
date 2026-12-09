@@ -308,7 +308,7 @@ struct OptInForm: View {
             Text("?")
         }
         .font(.system(size: 11.5))
-        .foregroundStyle(Palette.muted)
+        .foregroundStyle(source == .welcome ? WelcomeContrast.detail : Palette.muted) // [savannah] contrast on glass
         .lineLimit(1)
         .truncationMode(.middle)
         .transition(.opacity)
@@ -319,7 +319,7 @@ struct OptInForm: View {
     private var field: some View {
         ZStack(alignment: .leading) {
             if email.isEmpty {
-                Text(verbatim: "you@example.com").foregroundStyle(Palette.muted.opacity(0.75))
+                Text(verbatim: "you@example.com").foregroundStyle(source == .welcome ? WelcomeContrast.quiet : Palette.muted.opacity(0.75)) // [savannah] contrast on glass
             }
             TextField("", text: $email)
                 .textFieldStyle(.plain)
@@ -415,6 +415,7 @@ struct OptInForm: View {
 /// The quiet line under every form: how to stop, and the privacy page.
 struct OptInFinePrint: View {
     var open: (URL) -> Void
+    var colour = Palette.muted // [savannah] the welcome uses brighter text on glass
     var body: some View {
         HStack(spacing: 4) {
             Text("Unsubscribe anytime. Your email is used for nothing else.")
@@ -425,7 +426,7 @@ struct OptInFinePrint: View {
             .help(OptIn.privacy.absoluteString)
         }
         .font(.system(size: 11))
-        .foregroundStyle(Palette.muted)
+        .foregroundStyle(colour) // [savannah] contrast on glass
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -475,7 +476,7 @@ struct OptInWelcomePage: View {
                     .foregroundStyle(Palette.ink)
                 Text("Leave your email and get the iPhone beta before everyone else. After that, rare emails: only useful new features and big updates.")
                     .font(.system(size: 14))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -483,12 +484,12 @@ struct OptInWelcomePage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     OptInForm(source: .welcome, start: start, email: startEmail)
                         .frame(maxWidth: 420, alignment: .leading)
-                    OptInFinePrint(open: open)
+                    OptInFinePrint(open: open, colour: WelcomeContrast.detail) // [savannah] contrast on glass
                 }
             } else {
                 Text("You're offline. Settings › About has the same field for later.")
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.faint)
+                    .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
             }
         }
         // Offered here once: the first What's New card leaves it out.

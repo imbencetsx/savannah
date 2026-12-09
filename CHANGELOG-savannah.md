@@ -9,6 +9,21 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Each space keeps its own Transparency and Grain: moving them in one
+  space's Colour picker leaves the other spaces as they are. A space you
+  haven't set wears Settings' (the default for every space).
+  `swift test --filter SpaceGlassTests`
+- Real Liquid Glass in place of drawn glass: the welcome's pane, its
+  Continue and Back, and its look cards; the tab groups' cards; and the
+  popups, lighter tinted and answering the pointer.
+- The welcome's evening is in oranges and greens: the savanna's sun and
+  its grass.
+- The welcome is a stage: a savanna's evening of slow-drifting lights
+  under a fine grain behind its pane of glass, the icon rising in with a
+  breathing glow, the name set down a letter at a time, and the page
+  you're on a longer dot. Make it yours has a colour for the first space,
+  and the lights turn to it. Still with Reduce Motion.
+  `swift test --filter WelcomeStageTests`
 - Tab groups lie among the tabs, under the dashed line and over the New
   Tab row, not up with the pins; Clear still keeps them. Each is set apart
   by a soft card, a rail down its tabs in its colour and a dot by its
@@ -40,6 +55,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Dark welcome pages use brighter text and a deeper glass pane for the import, iCloud, and setup controls.
 - The space colour picker's dots each have VoiceOver controls (their
   hue round in steps, more or less colour), and Grain no longer changes a
   plain colour into a gradient or misses VoiceOver's steps.
