@@ -13,11 +13,6 @@ a patch listed in [PATCHES.md](PATCHES.md).
   space's Colour picker leaves the other spaces as they are. A space you
   haven't set wears Settings' (the default for every space).
   `swift test --filter SpaceGlassTests`
-- The pinned square you're on no longer turns its icon's colour all over:
-  a light in that colour, with a streak of a lighter tint, runs round its
-  whole edge inside it, corners and all, its colours drifting very
-  slowly a little one way and back. An icon with no colour, as ChatGPT's,
-  lights it in whites and greys. `swift test --filter RimLightTests`
 - Real Liquid Glass in place of drawn glass: the welcome's pane, its
   Continue and Back, and its look cards; the tab groups' cards; and the
   popups, lighter tinted and answering the pointer.
@@ -60,6 +55,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Dark welcome pages use brighter text and a deeper glass pane for the import, iCloud, and setup controls.
 - The space colour picker's dots each have VoiceOver controls (their
   hue round in steps, more or less colour), and Grain no longer changes a
   plain colour into a gradient or misses VoiceOver's steps.

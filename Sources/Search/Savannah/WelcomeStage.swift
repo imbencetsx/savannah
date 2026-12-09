@@ -68,6 +68,12 @@ struct WelcomeBackdrop: View {
                 .opacity(dark ? 0.22 : 0.16)
                 .blendMode(.overlay)
         }
+        .overlay(alignment: .bottom) {
+            if dark {
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 140)
+            }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -170,7 +176,7 @@ struct WelcomeDots: View {
         HStack(spacing: 6) {
             ForEach(0..<pages, id: \.self) { index in
                 Capsule()
-                    .fill(index == page ? Palette.ink : Palette.faint.opacity(0.6))
+                    .fill(index == page ? Palette.ink : WelcomeContrast.quiet.opacity(0.72))
                     .frame(width: index == page ? 20 : 6, height: 6)
             }
         }

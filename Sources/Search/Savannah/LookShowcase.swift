@@ -101,14 +101,14 @@ private struct LookCard: View {
                 HStack(spacing: 6) {
                     Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 12))
-                        .foregroundStyle(chosen ? Color.accentColor : Palette.muted)
+                        .foregroundStyle(chosen ? Color.accentColor : (glassCards ? WelcomeContrast.quiet : Palette.muted))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(look.title)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Palette.ink)
                         Text(look.detail)
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Palette.muted)
+                            .foregroundStyle(glassCards ? WelcomeContrast.detail : Palette.muted)
                     }
                 }
             }
