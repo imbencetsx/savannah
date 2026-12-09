@@ -57,6 +57,7 @@ struct WelcomeLooks: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             LookChoices(prefs: prefs)
+                .environment(\.glassCards, true)
             VStack(alignment: .leading, spacing: 8) {
                 label("Colour")
                 WelcomeColour(browser: browser)

@@ -9,6 +9,18 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Each space keeps its own Transparency and Grain: moving them in one
+  space's Colour picker leaves the other spaces as they are. A space you
+  haven't set wears Settings' (the default for every space).
+  `swift test --filter SpaceGlassTests`
+- The pinned square you're on no longer turns its icon's colour all over:
+  a light in that colour, with a whiter tint and a glint, runs round its
+  whole edge, corners and all. `swift test --filter RimLightTests`
+- Real Liquid Glass in place of drawn glass: the welcome's pane, its
+  Continue and Back, and its look cards; the tab groups' cards; and the
+  popups, lighter tinted and answering the pointer.
+- The welcome's evening is in oranges and greens: the savanna's sun and
+  its grass.
 - The welcome is a stage: a savanna's evening of slow-drifting lights
   under a fine grain behind its pane of glass, the icon rising in with a
   breathing glow, the name set down a letter at a time, and the page

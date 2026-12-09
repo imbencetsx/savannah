@@ -32,35 +32,7 @@ struct AddressGlow: View {
     static let spill: CGFloat = 10
 
     var body: some View {
-        GeometryReader { box in
-            let size = box.size
-            // The straight run of the bar's foot, between its curves.
-            let span = max(0, size.width - corner * 2)
-            TimelineView(.animation(paused: !on || reduceMotion)) { time in
-                let phase = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
-                    .truncatingRemainder(dividingBy: Self.period) / Self.period
-                // The light it throws, spilling past the bar, then the line
-                // itself: the colours flowing along the bar's foot.
-                ZStack(alignment: .bottom) {
-                    line(height: Self.thickness * 4, span: span, phase: phase)
-                        .blur(radius: 6)
-                        .opacity(0.85)
-                    line(height: Self.thickness, span: span, phase: phase)
-                }
-                .frame(width: span, alignment: .bottom)
-                .padding(Self.spill)
-                // As far as the page has come, from the left.
-                .mask(alignment: .leading) {
-                    LinearGradient(stops: [.init(color: .white, location: 0),
-                                           .init(color: .white, location: max(0, 1 - Self.edge / max(Self.spill + span * reach, 1))),
-                                           .init(color: .clear, location: 1)],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .frame(width: Self.spill + (span + Self.edge) * reach)
-                }
-                .offset(y: Self.spill)
-                .frame(width: size.width, height: size.height, alignment: .bottom)
-            }
-        }
+        FootLight(tones: Self.tones(colours, dark: scheme == .dark), corner: corner, reach: reach, running: on)
         .opacity(on ? 1 : 0)
         .animation(on ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.45), value: on)
         .allowsHitTesting(false)
@@ -81,32 +53,6 @@ struct AddressGlow: View {
                 }
             }
         }
-    }
-
-    /// The flowing colours along the bar's foot, that thick, fading out
-    /// where the curves begin.
-    private func line(height: CGFloat, span: CGFloat, phase: Double) -> some View {
-        flow(width: span, phase: phase)
-            .frame(width: span, height: height)
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
-                                         .init(color: .white, location: 0.12),
-                                         .init(color: .white, location: 0.88),
-                                         .init(color: .clear, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
-    }
-
-    /// The colours running along: the gradient twice, side by side, slid
-    /// by `phase` of its width, so it flows without a seam.
-    private func flow(width: CGFloat, phase: Double) -> some View {
-        let tones = Self.tones(colours, dark: scheme == .dark)
-        let gradient = LinearGradient(colors: tones + [tones[0]], startPoint: .leading, endPoint: .trailing)
-        return HStack(spacing: 0) {
-            gradient.frame(width: width)
-            gradient.frame(width: width)
-        }
-        .offset(x: -CGFloat(phase) * width)
-        .frame(width: width, alignment: .leading)
-        .clipped()
     }
 
     /// The colours to flow between. A space's colours each with a lighter,
@@ -202,4 +148,127 @@ final class LoadProgress: ObservableObject {
     }
 
     deinit { ticking?.invalidate() }
+}
+
+/// A light along a rounded shape's foot, the straight run between its
+/// curves: the colours flowing along it, the light it throws spilling just
+/// past it, lit from the left as far as `reach`. The address bar's loading
+/// glow and the pinned square you're on both wear it.
+struct FootLight: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let tones: [Color]
+    let corner: CGFloat
+    /// How far along it is lit, 0 to 1.
+    var reach: Double = 1
+    /// Whether its colours flow; still, they stand.
+    var running = true
+    var thickness: CGFloat = AddressGlow.thickness
+    var period: Double = AddressGlow.period
+
+    var body: some View {
+        GeometryReader { box in
+            let size = box.size
+            let span = max(0, size.width - corner * 2)
+            TimelineView(.animation(paused: !running || reduceMotion)) { time in
+                let phase = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
+                    .truncatingRemainder(dividingBy: period) / period
+                ZStack(alignment: .bottom) {
+                    line(height: thickness * 4, span: span, phase: phase)
+                        .blur(radius: 6)
+                        .opacity(0.85)
+                    line(height: thickness, span: span, phase: phase)
+                }
+                .frame(width: span, alignment: .bottom)
+                .padding(AddressGlow.spill)
+                .mask(alignment: .leading) {
+                    LinearGradient(stops: [.init(color: .white, location: 0),
+                                           .init(color: .white, location: max(0, 1 - AddressGlow.edge / max(AddressGlow.spill + span * reach, 1))),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: AddressGlow.spill + (span + AddressGlow.edge) * reach)
+                }
+                .offset(y: AddressGlow.spill)
+                .frame(width: size.width, height: size.height, alignment: .bottom)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The flowing colours, that thick, fading out where the curves begin.
+    private func line(height: CGFloat, span: CGFloat, phase: Double) -> some View {
+        flow(width: span, phase: phase)
+            .frame(width: span, height: height)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0),
+                                         .init(color: .white, location: 0.12),
+                                         .init(color: .white, location: 0.88),
+                                         .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
+    }
+
+    /// The colours running along: the gradient twice, side by side, slid
+    /// by `phase` of its width, so it flows without a seam.
+    private func flow(width: CGFloat, phase: Double) -> some View {
+        let gradient = LinearGradient(colors: tones + [tones[0]], startPoint: .leading, endPoint: .trailing)
+        return HStack(spacing: 0) {
+            gradient.frame(width: width)
+            gradient.frame(width: width)
+        }
+        .offset(x: -CGFloat(phase) * width)
+        .frame(width: width, alignment: .leading)
+        .clipped()
+    }
+}
+
+/// The pinned square you're on: its icon's colour as a light running all
+/// the way round its edge, corners and all, in place of the glass tinted
+/// all over with it (SideGlass).
+struct PinGlow: View {
+    let colour: Color
+    let corner: CGFloat
+
+    /// The icon's colour, a lighter tint of it and a white glint.
+    static func tones(_ colour: Color) -> [Color] {
+        [colour, AddressGlow.whitened(colour), .white.opacity(0.85)]
+    }
+
+    var body: some View {
+        RimLight(tones: Self.tones(colour), corner: corner)
+            .transition(.opacity)
+    }
+}
+
+/// A light round a rounded rectangle's whole edge: the colours turning
+/// slowly round it, twice over so two glints chase each other, a soft glow
+/// spilling out under a fine line.
+struct RimLight: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let tones: [Color]
+    let corner: CGFloat
+    /// One turn round, in seconds.
+    var period: Double = 4
+    var thickness: CGFloat = AddressGlow.thickness
+
+    /// The colours round the edge: the tones twice, closed into a ring.
+    static func ring(_ tones: [Color]) -> [Color] {
+        guard let first = tones.first else { return [] }
+        return tones + tones + [first]
+    }
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { time in
+            let turn = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: period) / period
+            let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+            let paint = AngularGradient(colors: Self.ring(tones), center: .center, angle: .degrees(turn * 360))
+            ZStack {
+                shape.stroke(paint, lineWidth: thickness * 3)
+                    .blur(radius: 4)
+                    .opacity(0.8)
+                shape.strokeBorder(paint, lineWidth: thickness)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }

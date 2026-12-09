@@ -54,3 +54,29 @@ final class LoadProgressTests: XCTestCase {
         XCTAssertEqual(steps, steps.sorted())
     }
 }
+
+/// The pinned square you're on (PinGlow): its icon's colour as a light
+/// along its foot, with a lighter tint of it and a white glint.
+@MainActor
+final class PinGlowTests: XCTestCase {
+    func testThePinsLightIsItsIconsColourLightenedWithAGlint() {
+        let red = Color(red: 1, green: 0, blue: 0)
+        let tones = PinGlow.tones(red)
+        XCTAssertEqual(tones.count, 3)
+        XCTAssertEqual(tones.first, red)
+        XCTAssertEqual(tones[1], AddressGlow.whitened(red))
+    }
+
+    func testThePinsGlassIsNoLongerTintedByItsIcon() {
+        XCTAssertEqual(SideGlass.tint(.pinLive, favicon: nil, dark: true), .white.opacity(SideGlass.white(.pinLive, dark: true)))
+    }
+}
+
+/// The pinned square's light runs round its whole edge (RimLight).
+final class RimLightTests: XCTestCase {
+    func testTheRingIsTheTonesTwiceClosed() {
+        let ring = RimLight.ring([.red, .green])
+        XCTAssertEqual(ring, [.red, .green, .red, .green, .red])
+        XCTAssertEqual(RimLight.ring([]), [])
+    }
+}

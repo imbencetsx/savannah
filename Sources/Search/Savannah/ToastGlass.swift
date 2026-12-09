@@ -13,16 +13,17 @@ struct ToastGlass<S: InsettableShape>: ViewModifier {
     let tint: Color?
     let shape: S
 
-    /// How much of the colour the glass takes: enough to be seen as the
-    /// space's, little enough that the words on it stay in ink.
-    static func strength(dark: Bool) -> Double { dark ? 0.42 : 0.3 }
+    /// How much of the colour the glass takes: a breath, so it is the
+    /// glass that is seen, bending what is behind it, and only then the
+    /// space's colour in it.
+    static func strength(dark: Bool) -> Double { dark ? 0.2 : 0.14 }
 
     func body(content: Content) -> some View {
         let tinted = tint?.opacity(Self.strength(dark: scheme == .dark))
         if #available(macOS 26, *) {
+            // The glass alone: its own edge and depth, no shadow painted on.
             content
-                .glassEffect(tinted.map { SwiftUI.Glass.regular.tint($0) } ?? SwiftUI.Glass.regular, in: shape)
-                .shadow(color: .black.opacity(0.12), radius: 16, y: 5)
+                .glassEffect((tinted.map { SwiftUI.Glass.regular.tint($0) } ?? SwiftUI.Glass.regular).interactive(), in: shape)
         } else {
             content
                 .background { shape.fill(tinted ?? .clear) }
@@ -51,4 +52,35 @@ extension View {
     func toastGlass<S: InsettableShape>(_ tint: Color?, in shape: S) -> some View {
         modifier(ToastGlass(tint: tint, shape: shape))
     }
+}
+
+/// A pane of the Mac's own Liquid Glass, not a fill dressed as one: SwiftUI's
+/// `glassEffect`, tinted when asked, answering the pointer when interactive.
+/// Before macOS 26, `otherwise`, the flat ground it stood on.
+struct RealGlass<S: Shape>: ViewModifier {
+    let shape: S
+    var tint: Color? = nil
+    var interactive = false
+    var otherwise: Color = .clear
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            let glass = tint.map { SwiftUI.Glass.regular.tint($0) } ?? SwiftUI.Glass.regular
+            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
+        } else {
+            content.background(otherwise, in: shape)
+        }
+    }
+}
+
+extension View {
+    /// On real Liquid Glass (RealGlass).
+    func realGlass<S: Shape>(in shape: S, tint: Color? = nil, interactive: Bool = false, otherwise: Color = .clear) -> some View {
+        modifier(RealGlass(shape: shape, tint: tint, interactive: interactive, otherwise: otherwise))
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the look cards stand on panes of glass, as on the welcome.
+    @Entry var glassCards = false
 }

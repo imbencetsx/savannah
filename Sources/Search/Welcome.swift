@@ -119,7 +119,7 @@ struct WelcomePanel: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .realGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous), otherwise: Palette.wash) // [savannah] Search: on Palette.wash
             Text("Nothing starts until you leave this welcome. Both are in Settings › General.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.muted)
@@ -447,7 +447,8 @@ struct WelcomePanel: View {
                     .foregroundStyle(filled ? Palette.ground : Palette.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .background(filled ? Palette.ink : (hovering ? Palette.hover : Palette.wash), in: Capsule())
+                    .realGlass(in: Capsule(), tint: filled ? Palette.ink.opacity(0.85) : nil, interactive: true, // [savannah] real glass; Search: a flat capsule
+                               otherwise: filled ? Palette.ink : (hovering ? Palette.hover : Palette.wash)) // [savannah]
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
