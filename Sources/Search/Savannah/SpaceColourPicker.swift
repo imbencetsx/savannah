@@ -59,7 +59,8 @@ struct SpaceColourPicker: View {
             swatchRow
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    WaveSlider(value: grain, symbol: "circle.dotted", name: "Grain", wavy: true)
+                    WaveSlider(value: grain, symbol: "circle.dotted", name: "Grain", wavy: true,
+                               step: browser.prefs.glass ? 0.1 : 1)
                     if browser.prefs.glass {
                         WaveSlider(value: Binding(get: { browser.prefs.glassClear }, set: { browser.prefs.glassClear = $0 }),
                                    symbol: "square.on.square.intersection.dashed", name: "Transparency", wavy: false)
@@ -280,17 +281,18 @@ struct SpaceColourPicker: View {
         if browser.prefs.glass {
             return Binding(get: { browser.prefs.glassGrain }, set: { browser.prefs.glassGrain = $0 })
         }
-        // On or off: any step up turns it on, any step down off, so
-        // VoiceOver's steps of a tenth reach both ends.
+        // On or off, past the middle or not (VoiceOver steps it whole:
+        // `grainStep`).
         return Binding(get: { space.gradient?.grain == true ? 1 : 0 },
                        set: { value in
-                           let now = space.gradient?.grain == true
-                           let on = value == (now ? 1 : 0) ? now : value > (now ? 1 : 0)
-                           guard on != now, let first = dots.first else { return }
-                           // A plain colour keeps its colour, grained:
+                           let on = value > 0.5
+                           guard on != (space.gradient?.grain == true), !dots.isEmpty else { return }
+                           // A plain colour keeps its own colour, grained:
                            // editGradient alone would start a gradient of
-                           // its own colours.
-                           let colours = space.gradient == nil ? [first, first] : nil
+                           // other colours.
+                           let plain: String? = if case .colour(let index) = space.lookChoice,
+                               Spaces.colours.indices.contains(index) { Self.hex(of: Spaces.colours[index]) } else { nil }
+                           let colours = space.gradient == nil ? plain.map { [$0, $0] } : nil
                            browser.editGradient(id) { gradient in
                                if let colours { gradient.colours = colours }
                                gradient.grain = on
@@ -336,6 +338,13 @@ struct SpaceColourPicker: View {
     }
 
     /// A plain colour's hex, from the swatch of its name.
+    /// One of Spaces' plain colours as it is drawn, as a gradient's hex.
+    static func hex(of colour: Color) -> String {
+        let rgb = NSColor(colour).usingColorSpace(.sRGB) ?? .gray
+        func byte(_ part: CGFloat) -> Int { Int((min(max(part, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(rgb.redComponent), byte(rgb.greenComponent), byte(rgb.blueComponent))
+    }
+
     static func hex(ofColour index: Int) -> String? {
         guard Spaces.colourNames.indices.contains(index) else { return nil }
         let name = Spaces.colourNames[index]
@@ -416,6 +425,9 @@ struct WaveSlider: View {
     let symbol: String
     let name: String
     let wavy: Bool
+    /// How far VoiceOver's increment and decrement go: a tenth, or the
+    /// whole way for a setting that is only on or off.
+    var step: Double = 0.1
 
     var body: some View {
         HStack(spacing: 8) {
@@ -447,8 +459,8 @@ struct WaveSlider: View {
         .accessibilityValue("\(Int((value * 100).rounded())) percent")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: value = min(1, value + 0.1)
-            case .decrement: value = max(0, value - 0.1)
+            case .increment: value = min(1, value + step)
+            case .decrement: value = max(0, value - step)
             @unknown default: break
             }
         }

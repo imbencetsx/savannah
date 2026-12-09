@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Search
 
@@ -10,6 +11,34 @@ final class CleanLookTests: XCTestCase {
     override class func setUp() {
         TestWorld.enter()
         super.setUp()
+    }
+
+    /// Turned off in the file with where new tabs go changed there too:
+    /// that choice stands, even when it is Clean's own `.top`.
+    func testAnOutsideNewTabPlaceStandsWhenItGoesOffOutside() {
+        let prefs = Preferences()
+        let saved = (prefs.newTabPlace, prefs.sidebar, prefs.sideIcons)
+        defer {
+            prefs.setCleanLook(false)
+            (prefs.newTabPlace, prefs.sidebar, prefs.sideIcons) = saved
+        }
+        for (mine, outside, expected) in [(NewTabPlace.top, NewTabPlace.end, NewTabPlace.end),
+                                          (.next, .top, .top),
+                                          (.top, .top, .next)] {
+            prefs.newTabPlace = .next
+            prefs.setCleanLook(true)
+            prefs.newTabPlace = mine
+            Store.settings.set(outside.rawValue, forKey: "tabs.newPlace")
+            Store.settings.set(false, forKey: CleanLook.key)
+            prefs.reread()
+            XCTAssertFalse(prefs.cleanLook)
+            XCTAssertEqual(prefs.newTabPlace, expected, "had \(mine), the file \(outside)")
+        }
+    }
+
+    func testAPlainColourIsItsOwnHex() {
+        XCTAssertEqual(SpaceColourPicker.hex(of: Color(red: 1, green: 0, blue: 0)), "#FF0000")
+        XCTAssertEqual(SpaceColourPicker.hex(of: Spaces.colours[1]), "#4285F5")
     }
 
     func testTurningItOnAndOffPutsBackWhatItChanged() {
