@@ -185,7 +185,7 @@ enum MenuIcons {
         "Paste and Match Style": "doc.on.clipboard", "Paste and Go": "arrow.right.doc.on.clipboard",
         "Select All": "selection.pin.in.out", "Delete": "trash", "Remove": "minus.circle",
         "Copy Link": "link", "Copy Address": "link", "Copy Addresses": "link", "Copy Clean Link": "link.badge.plus",
-        "Copy as Markdown Link": "text.badge.checkmark", "Copy Link Address": "link",
+        "Copy as Markdown Link": "text.badge.checkmark", "Copy as Markdown Links": "text.badge.checkmark", "Reload Every": "clock.arrow.circlepath", "Stop Reloading": "stop.circle", "Copy Link Address": "link",
         "Open Link": "arrow.up.forward.square", "Open Link in New Tab": "plus.square.on.square",
         "Open Link in New Window": "macwindow", "Open Link in Background": "square.on.square",
         "Download Linked File": "arrow.down.circle", "Download Linked File As": "arrow.down.circle",

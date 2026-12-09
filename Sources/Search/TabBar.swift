@@ -2158,6 +2158,8 @@ struct TabMenu: View {
         Divider()
         Button("Copy Addresses") { browser.copySelectedTabLinks() }
             .disabled(browser.selectedTabLinkCount == 0)
+        Button("Copy as Markdown Links") { browser.copyPickedAsMarkdown() } // [savannah] Copying.swift
+            .disabled(browser.selectedTabLinkCount == 0) // [savannah]
         Button("Share…") { browser.share(picked, atPointer: true) }
             .disabled(browser.selectedTabLinkCount == 0)
         // Unmute when every one is muted; otherwise the ones still playing
@@ -2393,6 +2395,7 @@ struct TabMenu: View {
                 .disabled(!tab.isWeb || tab.shy)
         }
         Button(tab.muted ? "Unmute Tab" : "Mute Tab") { tab.toggleMute() }
+        ReloadEveryMenu(tab: tab) // [savannah] ReloadEvery.swift
         CaptureMenuItems(tab: tab)
         // Its page let go of now, as it would be after half an hour unseen:
         // the row keeps its title and picture, and it loads again when gone

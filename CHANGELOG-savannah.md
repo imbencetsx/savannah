@@ -9,6 +9,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Small things done as Dia does them:
+  - ⇧⌘C and Copy as Markdown Link leave out what only tracks a click
+    (utm_source, fbclid and the like), and the line says "Copied a clean
+    link, without trackers" when they did. Settings › Browsing › Links ›
+    Copy links without trackers turns it off.
+  - Copy Address from a right-click menu says "Next time, ⇧⌘C", the first
+    three times.
+  - Tabs picked together: Copy as Markdown Links, one linked title a line.
+  - A tab's menu has Reload Every: 1, 5, 15 or 30 minutes, or an hour. A
+    page asleep, still loading or with something typed into it is left
+    alone. `swift test --filter "CopyingTests|ReloadEveryTests"`
 - While a page loads, a refresh as much as a link, the address bar's
   foot, the straight edge between its curves, fills from the left as far
   as the page has come, in the space's colour and a whitened tint of it
