@@ -7,6 +7,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ## Unreleased
 
+### Added
+
+- While a page loads, a refresh as much as a link, the address bar's
+  bottom rim lights up in the space's colours, flowing along it with a
+  white glint, and fades once the page is in. Still with Reduce Motion.
+
 ### Changed
 
 - The space colour picker's dots each have VoiceOver controls (their
