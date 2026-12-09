@@ -40,7 +40,7 @@ struct WelcomePanel: View {
 
     /// Read once: the email page stays to the end once it is there, for
     /// its thanks.
-    @State private var offersEmail = OptIn.offered()
+    @State private var offersEmail = OptIn.offered() && IPhoneAsk.on // [savannah] no iPhone beta page
     /// For pictures: the page to open at, and the email page's state.
     var startPage = 0
     var optInStart: OptInForm.Phase = .idle

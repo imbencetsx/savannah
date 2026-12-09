@@ -13,6 +13,18 @@ final class WhatsNewTests: XCTestCase {
         super.setUp()
     }
 
+    // [savannah] begin: savannah has the iPhone beta asks off; the card's tests want it
+    override func setUp() {
+        super.setUp()
+        IPhoneAsk.on = true
+    }
+
+    override func tearDown() {
+        IPhoneAsk.on = false
+        super.tearDown()
+    }
+    // [savannah] end
+
     /// Top-level lines under each section's Added, Changed and Fixed.
     private func changelog() throws -> [String: (changes: Int, fixes: Int)] {
         let url = URL(fileURLWithPath: #filePath)

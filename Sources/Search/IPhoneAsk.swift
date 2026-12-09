@@ -25,7 +25,7 @@ import SwiftUI
 
 enum IPhoneAsk {
     /// The one switch for every place.
-    static let on = true
+    nonisolated(unsafe) static var on = false // [savannah] no iPhone beta asks (About, Help, the blank tab, the welcome, What's New); Search: `let on = true`. Its tests turn it on.
 
     /// "Not now", pressed in any place: never offered again anywhere.
     nonisolated static let dismissedKey = "iphoneask.dismissed"

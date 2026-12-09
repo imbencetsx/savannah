@@ -11,12 +11,14 @@ final class IPhoneAskTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        IPhoneAsk.on = true // [savannah] savannah has the asks off
         store = UserDefaults(suiteName: suite)
         store.removePersistentDomain(forName: suite)
     }
 
     override func tearDown() {
         store.removePersistentDomain(forName: suite)
+        IPhoneAsk.on = false // [savannah]
         super.tearDown()
     }
 

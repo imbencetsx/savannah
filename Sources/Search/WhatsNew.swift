@@ -1310,7 +1310,7 @@ struct WhatsNewCard: View {
     @ObservedObject private var reach = OptIn.Reach.shared
 
     /// Left off while the Mac is offline, where a press could only fail.
-    private var showsOptIn: Bool { (optInForced ?? offering ?? OptIn.cardOffers()) && (optInForced != nil || reach.online) }
+    private var showsOptIn: Bool { IPhoneAsk.on && (optInForced ?? offering ?? OptIn.cardOffers()) && (optInForced != nil || reach.online) } // [savannah] no iPhone beta block
 
     var body: some View {
         Plate(Self.title, width: 420, close: close) {

@@ -9,6 +9,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- No more asks for Search's iPhone beta: not under the version in About, in
+  Help, on a blank tab, as the welcome's last page, or in What's New.
+  (Settings › About keeps its field, in case you want it.)
 - The welcome is Search's own plain monochrome one again by default: its
   ground, mark, name, dots and greys. The stage (evening lights, rising
   icon, glass panes) is still there, on with
