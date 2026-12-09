@@ -43,7 +43,7 @@ enum SideGlass {
     /// has more body. The address bar and every pinned square you're not on
     /// are the same clear glass; the pinned square and the tab you're on are
     /// the regular glass: more there, with a breath of white (`white`); the
-    /// pinned square's favicon colour is a light along its foot (PinGlow).
+    /// pinned square's favicon colour is a light round its edge (PinGlow).
     static func clear(_ role: Role) -> Bool {
         switch role {
         case .address, .pin, .pinHovered: return true
@@ -125,9 +125,10 @@ struct SideGlassTile: View {
     var body: some View {
         Color.clear
             .sideGlass(role, in: RoundedRectangle(cornerRadius: corner, style: .continuous), interactive: false)
-            // Its icon's colour as a light along its foot (PinGlow), not
-            // the glass tinted all over with it.
-            .overlay { if role == .pinLive, let colour = FaviconTint.colour(of: icon) { PinGlow(colour: colour, corner: corner) } }
+            // Its icon's colour as a light round its edge (PinGlow), not
+            // the glass tinted all over with it; whites and greys for an
+            // icon with no colour.
+            .overlay { if role == .pinLive { PinGlow(colour: FaviconTint.colour(of: icon), corner: corner) } }
             .allowsHitTesting(false)
             .animation(Motion.quick, value: role)
     }
@@ -156,11 +157,12 @@ struct SideGlassLens: View {
         @ObservedObject var tab: Tab
 
         var body: some View {
-            // A pinned square's: its icon's colour as a light along the
-            // pane's foot (PinGlow), the pane itself untinted.
-            let glow = tab.pin != nil && !tab.listed ? FaviconTint.colour(of: tab.icon) : nil
+            // A pinned square's: its icon's colour as a light round the
+            // pane's edge (PinGlow), the pane itself untinted; whites and
+            // greys for an icon with no colour.
+            let pinned = tab.pin != nil && !tab.listed
             Pane(corner: corner, motion: motion, favicon: nil)
-                .overlay { if let glow { PinGlow(colour: glow, corner: corner) } }
+                .overlay { if pinned { PinGlow(colour: FaviconTint.colour(of: tab.icon), corner: corner) } }
                 .animation(Motion.quick, value: tab.id)
         }
     }

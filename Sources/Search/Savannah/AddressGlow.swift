@@ -222,31 +222,43 @@ struct FootLight: View {
 
 /// The pinned square you're on: its icon's colour as a light running all
 /// the way round its edge, corners and all, in place of the glass tinted
-/// all over with it (SideGlass).
+/// all over with it (SideGlass). An icon with no colour of its own, black
+/// and white as ChatGPT's, lights it as the address bar lights a space with
+/// none: whites and greys in a dark window, a soft dark line in a light one.
 struct PinGlow: View {
-    let colour: Color
+    @Environment(\.colorScheme) private var scheme
+    let colour: Color?
     let corner: CGFloat
 
-    /// The icon's colour, a lighter tint of it and a white glint.
-    static func tones(_ colour: Color) -> [Color] {
-        [colour, AddressGlow.whitened(colour), .white.opacity(0.85)]
+    /// The icon's colour, all but a streak of a lighter tint of it; with
+    /// none, the address bar's own.
+    static func tones(_ colour: Color?, dark: Bool) -> [Color] {
+        guard let colour else { return AddressGlow.tones([], dark: dark) }
+        return [colour, colour, AddressGlow.whitened(colour), colour]
     }
 
     var body: some View {
-        RimLight(tones: Self.tones(colour), corner: corner)
+        RimLight(tones: Self.tones(colour, dark: scheme == .dark), corner: corner)
             .transition(.opacity)
     }
 }
 
-/// A light round a rounded rectangle's whole edge: the colours turning
-/// slowly round it, twice over so two glints chase each other, a soft glow
-/// spilling out under a fine line.
+/// A light round a rounded rectangle's whole edge: the colours, twice over,
+/// drifting a little one way and back, very slowly, never spinning; a fine
+/// line with a soft glow inside it, none spilling out past the edge.
 struct RimLight: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tones: [Color]
     let corner: CGFloat
-    /// One turn round, in seconds.
-    var period: Double = 4
+    /// One drift there and back, in seconds.
+    var period: Double = 24
+    /// How far the colours drift either way, in degrees.
+    var sway: Double = 30
+
+    /// Where the colours are at `time`: eased out and back along an arc.
+    static func angle(at time: Double, period: Double, sway: Double) -> Double {
+        sway * sin(time / period * 2 * .pi)
+    }
     var thickness: CGFloat = AddressGlow.thickness
 
     /// The colours round the edge: the tones twice, closed into a ring.
@@ -257,16 +269,16 @@ struct RimLight: View {
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { time in
-            let turn = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: period) / period
+            let angle = reduceMotion ? 0 : Self.angle(at: time.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: period), period: period, sway: sway)
             let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-            let paint = AngularGradient(colors: Self.ring(tones), center: .center, angle: .degrees(turn * 360))
+            let paint = AngularGradient(colors: Self.ring(tones), center: .center, angle: .degrees(angle))
             ZStack {
-                shape.stroke(paint, lineWidth: thickness * 3)
+                shape.strokeBorder(paint, lineWidth: thickness * 5)
                     .blur(radius: 4)
-                    .opacity(0.8)
                 shape.strokeBorder(paint, lineWidth: thickness)
             }
+            .clipShape(shape)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

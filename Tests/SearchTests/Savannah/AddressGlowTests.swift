@@ -59,12 +59,18 @@ final class LoadProgressTests: XCTestCase {
 /// along its foot, with a lighter tint of it and a white glint.
 @MainActor
 final class PinGlowTests: XCTestCase {
-    func testThePinsLightIsItsIconsColourLightenedWithAGlint() {
+    func testThePinsLightIsMostlyItsIconsColour() {
         let red = Color(red: 1, green: 0, blue: 0)
-        let tones = PinGlow.tones(red)
-        XCTAssertEqual(tones.count, 3)
+        let tones = PinGlow.tones(red, dark: true)
+        XCTAssertEqual(tones.filter { $0 == red }.count, 3, "mostly the icon's own colour")
         XCTAssertEqual(tones.first, red)
-        XCTAssertEqual(tones[1], AddressGlow.whitened(red))
+        XCTAssertTrue(tones.contains(AddressGlow.whitened(red)))
+        XCTAssertFalse(tones.contains(.white.opacity(0.85)), "no white glint")
+    }
+
+    func testAnIconWithNoColourLightsItInWhitesAndGreys() {
+        XCTAssertEqual(PinGlow.tones(nil, dark: true), AddressGlow.tones([], dark: true))
+        XCTAssertEqual(PinGlow.tones(nil, dark: false), AddressGlow.tones([], dark: false))
     }
 
     func testThePinsGlassIsNoLongerTintedByItsIcon() {
@@ -78,5 +84,14 @@ final class RimLightTests: XCTestCase {
         let ring = RimLight.ring([.red, .green])
         XCTAssertEqual(ring, [.red, .green, .red, .green, .red])
         XCTAssertEqual(RimLight.ring([]), [])
+    }
+
+    func testItDriftsSlowlyAndNeverSpins() {
+        let period = 24.0, sway = 30.0
+        let angles = stride(from: 0.0, through: period, by: 0.1).map { RimLight.angle(at: $0, period: period, sway: sway) }
+        XCTAssertLessThanOrEqual(angles.map(abs).max() ?? 0, sway + 0.001)
+        XCTAssertEqual(RimLight.angle(at: 0, period: period, sway: sway), 0, accuracy: 0.001)
+        // Under a degree a tenth of a second: hardly seen to move.
+        XCTAssertLessThan(zip(angles, angles.dropFirst()).map { abs($1 - $0) }.max() ?? 0, 1)
     }
 }

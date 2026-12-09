@@ -14,8 +14,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
   haven't set wears Settings' (the default for every space).
   `swift test --filter SpaceGlassTests`
 - The pinned square you're on no longer turns its icon's colour all over:
-  a light in that colour, with a whiter tint and a glint, runs round its
-  whole edge, corners and all. `swift test --filter RimLightTests`
+  a light in that colour, with a streak of a lighter tint, runs round its
+  whole edge inside it, corners and all, its colours drifting very
+  slowly a little one way and back. An icon with no colour, as ChatGPT's,
+  lights it in whites and greys. `swift test --filter RimLightTests`
 - Real Liquid Glass in place of drawn glass: the welcome's pane, its
   Continue and Back, and its look cards; the tab groups' cards; and the
   popups, lighter tinted and answering the pointer.
