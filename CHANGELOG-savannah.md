@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Select words on a page and a small Search button comes up over them, on
+  the dark Liquid Glass of the floating new tab field, as Dia and Arc offer
+  it; a click searches them in a new tab. It goes with the selection, or on
+  a click, a key or a scroll, and leaves words in a field alone. Settings ›
+  Links › Search button on selected words. `swift test --filter SelectionSearchTests`
 - No more asks for Search's iPhone beta: not under the version in About, in
   Help, on a blank tab, as the welcome's last page, or in What's New.
   (Settings › About keeps its field, in case you want it.)

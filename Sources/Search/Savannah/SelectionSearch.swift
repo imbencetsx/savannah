@@ -1,0 +1,227 @@
+import AppKit
+import SwiftUI
+import WebKit
+
+// Select some words on a page and a small Search button comes up over them,
+// on the dark Liquid Glass of the floating new tab field (OasisOmnibox), as
+// Dia and Arc offer it. A click searches the words with your search engine,
+// as the page menu's Search with … does (PageView.onSearch). It goes as soon
+// as the selection does, or on a click, a key or a scroll.
+//
+// The page's side runs in Search's own world, the main frame only, and
+// sends nothing but the words and where they lie on the screen, after a
+// selection made with the mouse. Words in a field you type in are left
+// alone. Tab.swift installs the handler and the script from tagged lines;
+// Settings › Links turns it off.
+
+@MainActor
+final class SelectionSearch: NSObject, WKScriptMessageHandler {
+    static let shared = SelectionSearch()
+    static let name = "savannahSelectionSearch"
+    static let key = "page.selectionSearch"
+    /// The most words it offers to search: a selection longer than this is
+    /// being copied, not looked up.
+    static let longest = 300
+
+    /// Whether the button comes up. On unless turned off.
+    static var wanted: Bool {
+        get { Store.settings.object(forKey: key) as? Bool ?? true }
+        set { Store.settings.set(newValue, forKey: key) }
+    }
+
+    static let script = """
+    (function () {
+      if (window.__savannahSelectionSearch) return;
+      window.__savannahSelectionSearch = true;
+      var shown = false;
+      function relay() {
+        return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.savannahSelectionSearch) || null;
+      }
+      function hide() {
+        if (!shown) return;
+        shown = false;
+        var r = relay();
+        if (r) r.postMessage({ hide: true });
+      }
+      function typing(node) {
+        var active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return true;
+        var el = node && (node.nodeType === 1 ? node : node.parentElement);
+        return !!(el && el.isContentEditable);
+      }
+      function show() {
+        var s = document.getSelection();
+        if (!s || s.isCollapsed || s.rangeCount === 0) { hide(); return; }
+        var text = s.toString().replace(/\\s+/g, ' ').trim();
+        if (!text || text.length > \(longest) || typing(s.anchorNode)) { hide(); return; }
+        var box = s.getRangeAt(0).getBoundingClientRect();
+        if (!box || (box.width === 0 && box.height === 0)) { hide(); return; }
+        var r = relay();
+        if (!r) return;
+        shown = true;
+        r.postMessage({ text: text, x: box.left, y: box.top, w: box.width, h: box.height,
+                        vw: window.innerWidth, vh: window.innerHeight });
+      }
+      document.addEventListener('mouseup', function (e) {
+        if (!e.isTrusted || e.button !== 0) return;
+        setTimeout(show, 0);
+      }, true);
+      document.addEventListener('mousedown', function (e) { if (e.isTrusted) hide(); }, true);
+      document.addEventListener('keydown', function (e) { if (e.isTrusted) hide(); }, true);
+      document.addEventListener('scroll', hide, { capture: true, passive: true });
+      document.addEventListener('selectionchange', function () {
+        var s = document.getSelection();
+        if (!s || s.isCollapsed) hide();
+      });
+      window.addEventListener('pagehide', function () { shown = true; hide(); });
+    })();
+    """
+
+    /// Claims the name on a tab's controller; cleared first, as a name
+    /// claimed twice is a crash.
+    static func install(on controller: WKUserContentController) {
+        release(controller)
+        controller.add(shared, contentWorld: Web.world, name: name)
+    }
+
+    static func release(_ controller: WKUserContentController) {
+        controller.removeScriptMessageHandler(forName: name, contentWorld: Web.world)
+    }
+
+    /// What a page said: its words and their box, in the page's own CSS
+    /// pixels, with the size of its window on the page.
+    struct Selected: Equatable {
+        var text: String
+        var box: CGRect
+        var viewport: CGSize
+
+        init?(_ body: Any) {
+            guard let body = body as? [String: Any], body["hide"] == nil,
+                  let text = body["text"] as? String,
+                  let x = (body["x"] as? NSNumber)?.doubleValue, let y = (body["y"] as? NSNumber)?.doubleValue,
+                  let w = (body["w"] as? NSNumber)?.doubleValue, let h = (body["h"] as? NSNumber)?.doubleValue,
+                  let vw = (body["vw"] as? NSNumber)?.doubleValue, let vh = (body["vh"] as? NSNumber)?.doubleValue,
+                  vw > 0, vh > 0 else { return nil }
+            let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !words.isEmpty, words.count <= SelectionSearch.longest else { return nil }
+            // Words out of sight (scrolled away, or hidden text) have
+            // nowhere to put a button by.
+            let box = CGRect(x: x, y: y, width: w, height: h)
+            guard box.intersects(CGRect(x: 0, y: 0, width: vw, height: vh)) else { return nil }
+            self.text = words
+            self.box = box
+            viewport = CGSize(width: vw, height: vh)
+        }
+    }
+
+    /// The gap between the words and the button's view, past the room the
+    /// view keeps round the button for its shadow, which is gap enough.
+    static let gap: CGFloat = 0
+    /// How close to the view's edges the button may come.
+    static let margin: CGFloat = 0
+
+    /// Where the button's top-left corner goes, from the view's top-left:
+    /// centred over the words, under them when there is no room above, and
+    /// kept inside the view. The page's pixels are scaled to the view's
+    /// points by how wide the page's window is in each, which takes in the
+    /// page's zoom.
+    static func place(_ selected: Selected, in view: CGSize, button: CGSize) -> CGPoint {
+        let scale = view.width / selected.viewport.width
+        let box = CGRect(x: selected.box.minX * scale, y: selected.box.minY * scale,
+                         width: selected.box.width * scale, height: selected.box.height * scale)
+        var x = box.midX - button.width / 2
+        var y = box.minY - gap - button.height
+        if y < margin { y = box.maxY + gap }
+        x = min(max(x, margin), max(margin, view.width - button.width - margin))
+        y = min(max(y, margin), max(margin, view.height - button.height - margin))
+        return CGPoint(x: x, y: y)
+    }
+
+    nonisolated func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let body = message.body
+        MainActor.assumeIsolated {
+            guard let page = message.webView as? PageView, message.frameInfo.isMainFrame else { return }
+            let selected = SelectionSearch.wanted ? Selected(body) : nil
+            if let selected { show(selected, on: page) } else { hide(on: page) }
+        }
+    }
+
+    private func show(_ selected: Selected, on page: PageView) {
+        let host = button(on: page) ?? {
+            let made = ButtonHost(rootView: SelectionSearchButton(text: "", search: {}))
+            page.addSubview(made)
+            return made
+        }()
+        host.rootView = SelectionSearchButton(text: selected.text) { [weak page, weak host] in
+            page?.onSearch?(selected.text)
+            host?.removeFromSuperview()
+        }
+        let size = host.fittingSize
+        let origin = Self.place(selected, in: page.bounds.size, button: size)
+        let y = page.isFlipped ? origin.y : page.bounds.height - origin.y - size.height
+        host.frame = CGRect(x: origin.x, y: y, width: size.width, height: size.height)
+    }
+
+    private func hide(on page: PageView) {
+        button(on: page)?.removeFromSuperview()
+    }
+
+    private func button(on page: PageView) -> ButtonHost? {
+        page.subviews.lazy.compactMap { $0 as? ButtonHost }.first
+    }
+
+    /// The button's own view, found again by its kind.
+    final class ButtonHost: NSHostingView<SelectionSearchButton> {}
+}
+
+/// The button: a magnifying glass and Search, white on the dark glass.
+struct SelectionSearchButton: View {
+    let text: String
+    let search: () -> Void
+    @State private var shown = false
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: search) {
+            HStack(spacing: 5) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("Search")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(.white.opacity(hovering ? 1 : 0.92))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(SelectionGlass())
+        .onHover { hovering = $0 }
+        .help("Search for “\(text.count > 60 ? String(text.prefix(60)) + "…" : text)”")
+        .accessibilityLabel("Search for \(text)")
+        .environment(\.colorScheme, .dark)
+        .padding(10) // room for the shadow
+        .scaleEffect(shown || reduceMotion ? 1 : 0.85)
+        .opacity(shown || reduceMotion ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { shown = true } }
+    }
+}
+
+/// The floating new tab field's glass: the Mac's Liquid Glass in its dark
+/// variant, tinted darker still, from macOS 26; dark and blurred before it.
+private struct SelectionGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content
+                .glassEffect(SwiftUI.Glass.regular.tint(.black.opacity(0.6)).interactive(), in: Capsule())
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Color.black.opacity(0.6), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+        }
+    }
+}
