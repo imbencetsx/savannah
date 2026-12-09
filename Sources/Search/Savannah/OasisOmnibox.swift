@@ -24,6 +24,8 @@ struct OasisOmnibox: View {
     let over: Bool
 
     nonisolated private static let fieldHeight: CGFloat = 76
+    /// The field's corners: a squircle's, not a pill's.
+    nonisolated static let fieldCorner: CGFloat = 24
     nonisolated static let maximumWidth: CGFloat = 640
 
     /// Over a peek, room kept either side for its buttons beside the panel
@@ -353,8 +355,9 @@ struct OasisOmnibox: View {
     nonisolated static func tight(_ width: CGFloat) -> Bool { width < tightField }
 
     private func field(tight: Bool) -> some View {
-        // Match the circular ends of the AppKit backdrop beneath the fill.
-        let capsule = Capsule(style: .circular)
+        // A squircle, as Apple draws its fields, matching the AppKit
+        // backdrop's corners beneath the fill.
+        let capsule = Squircle.shape(Self.fieldCorner)
         let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(spacing: 8) {
             if let site = browser.siteChip {
@@ -383,8 +386,8 @@ struct OasisOmnibox: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 18, weight: .medium))
                     .frame(width: 38, height: 38)
-                    .background((dark ? Color.white : .primary).opacity(0.08), in: Circle())
-                    .contentShape(Circle())
+                    .background((dark ? Color.white : .primary).opacity(0.08), in: Squircle.shape(12))
+                    .contentShape(Squircle.shape(12))
                     .opacity(hasWords ? 1 : 0.4)
             }
             .buttonStyle(.plain)
@@ -408,7 +411,7 @@ struct OasisOmnibox: View {
                     ], startPoint: .top, endPoint: .bottom)
                 )
                 .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
-                .background { SearchFieldBackdrop().allowsHitTesting(false).accessibilityHidden(true) }
+                .background { SearchFieldBackdrop(cornerRadius: Self.fieldCorner).allowsHitTesting(false).accessibilityHidden(true) }
             } else if !liquid {
                 capsule.fill(Color(nsColor: .windowBackgroundColor))
                     .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
@@ -461,7 +464,7 @@ struct OasisOmnibox: View {
     nonisolated static let backing: Double = 0.9
 
     private func centeredList(maxHeight: CGFloat, backed: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18)
+        let shape = Squircle.shape(18)
         let rows = suggestions(glass: dark).padding(6)
         return ViewThatFits(in: .vertical) {
             rows.fixedSize(horizontal: false, vertical: true)
@@ -654,7 +657,8 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
 
         override func layout() {
             super.layout()
-            layer?.cornerRadius = cornerRadius ?? bounds.height / 2
+            layer?.cornerRadius = cornerRadius ?? Squircle.radius(for: bounds.size)
+            layer?.cornerCurve = .continuous
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }

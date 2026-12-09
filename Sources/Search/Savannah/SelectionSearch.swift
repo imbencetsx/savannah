@@ -184,16 +184,16 @@ struct SelectionSearchButton: View {
 
     var body: some View {
         Button(action: search) {
-            HStack(spacing: 5) {
+            HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Text("Search")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
             }
             .foregroundStyle(.white.opacity(hovering ? 1 : 0.92))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .contentShape(Capsule())
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(SelectionGlass.shape)
         }
         .buttonStyle(.plain)
         .modifier(SelectionGlass())
@@ -211,16 +211,20 @@ struct SelectionSearchButton: View {
 /// The floating new tab field's glass: the Mac's Liquid Glass in its dark
 /// variant, tinted darker still, from macOS 26; dark and blurred before it.
 private struct SelectionGlass: ViewModifier {
+    /// A squircle, not a pill.
+    static let shape = Squircle.shape(13)
+
     func body(content: Content) -> some View {
+        let shape = Self.shape
         if #available(macOS 26, *) {
             content
-                .glassEffect(SwiftUI.Glass.regular.tint(.black.opacity(0.6)).interactive(), in: Capsule())
+                .glassEffect(SwiftUI.Glass.regular.tint(.black.opacity(0.6)).interactive(), in: shape)
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         } else {
             content
-                .background(.ultraThinMaterial, in: Capsule())
-                .background(Color.black.opacity(0.6), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                .background(.ultraThinMaterial, in: shape)
+                .background(Color.black.opacity(0.6), in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         }
     }

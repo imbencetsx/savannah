@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Squircles, not pills, all through the app: every capsule, Search's and
+  savannah's, is a rounded rectangle with Apple's continuous corners, its
+  corners a share of its height (small dots and bars stay round). The
+  floating address field is one, and the Search button over selected words
+  is bigger and one too. `swift test --filter SquircleTests`
 - Select words on a page and a small Search button comes up over them, on
   the dark Liquid Glass of the floating new tab field, as Dia and Arc offer
   it; a click searches them in a new tab. It goes with the selection, or on
