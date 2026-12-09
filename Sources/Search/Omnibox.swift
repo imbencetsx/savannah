@@ -45,8 +45,17 @@ struct Omnibox: View {
     /// Settings › The field in the middle of the window (idea 753).
     var high = false
 
-    init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false) {
+    /// The page's card corners, for the cover over a pane (see CardClip):
+    /// cut to them, as the page under it is, not square over them. Nought
+    /// for a cover over more than a card (the whole window's field).
+    var corner: CGFloat = 0
+    var squareTop = false
+
+    init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false,
+         corner: CGFloat = 0, squareTop: Bool = false) {
         self.high = high
+        self.corner = corner
+        self.squareTop = squareTop
         self.browser = browser
         self.typing = browser.typing
         self.over = over
@@ -63,17 +72,30 @@ struct Omnibox: View {
                 }
             } else if fitted {
                 GeometryReader { geometry in
-                    content(width: min(Metrics.fieldWidth, max(0, geometry.size.width - 28)))
+                    content(width: Self.width(in: geometry.size.width))
                 }
             } else if high {
                 GeometryReader { geometry in
-                    content(width: min(Metrics.fieldWidth, max(0, geometry.size.width - 28)), top: geometry.size.height * 0.24)
+                    content(width: Self.width(in: geometry.size.width), top: geometry.size.height * 0.24)
                 }
             } else {
                 content(width: Metrics.fieldWidth)
             }
         }
         .allowsHitTesting(browser.fieldShowing)
+    }
+
+    /// The field's width in room that wide: its usual width, or the room
+    /// less a margin on either side when that is narrower.
+    static func width(in room: CGFloat) -> CGFloat {
+        min(Metrics.fieldWidth, max(0, room - 28))
+    }
+
+    /// Centred on a window that wide, the field and its list stand clear of
+    /// a column that wide at the window's side, with a margin (#2254).
+    static func clearsColumn(window: CGFloat, column: CGFloat) -> Bool {
+        guard column > 0 else { return true }
+        return (window - width(in: window)) / 2 >= column + 14
     }
 
     /// `top`: the field that far down from the top, rather than a little
@@ -97,8 +119,12 @@ struct Omnibox: View {
                     // The page is still there, just out of the way.
                     // Or out of sight, for whoever asked (Settings › Hide
                     // the page behind the field).
-                    Rectangle()
+                    Metrics.cardOutline(corner, squareTop: squareTop)
                         .fill(Palette.ground.opacity(browser.prefs.fieldHidesPage ? 1 : 0.74))
+                        // The whole pane still puts the field away: the
+                        // page's view, cut round only to the eye, would take
+                        // a click in its corners.
+                        .contentShape(Rectangle())
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)
@@ -173,8 +199,7 @@ struct Omnibox: View {
                     // picture as a white or dark smudge (idea 952).
                     UnlessThemed(over: over) { Breath() }
 
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Palette.ground)
+                    PanelGround(glassy: browser.glassy, style: browser.prefs.glassStyle, cornerRadius: 14)
                 }
             }
             .overlay(
@@ -230,7 +255,7 @@ struct Omnibox: View {
             }
         }
         .padding(6)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background { PanelGround(glassy: browser.glassy, style: browser.prefs.glassStyle, cornerRadius: 14) }
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Palette.hairline, lineWidth: 1)
@@ -634,13 +659,27 @@ struct AddressField: NSViewRepresentable {
     }
     // [savannah] end
 
+    /// Whether a field for `tab` is the one on show now, made last: not if it
+    /// stands on a page no longer in front while the field on show still
+    /// wants the keys. With The field in the middle of the window on, ⌘T from
+    /// a page makes the window's field, then the field of the page just left,
+    /// in the moment before its pane goes (#2150, #2149). That one was put on
+    /// show, the window's was refused the keys, and nothing had them.
+    @MainActor static func putsOnShow(_ tab: Tab.ID?, for browser: Browser) -> Bool {
+        tab == nil || tab == browser.activeID || shown.object(forKey: browser)?.wanted?() != true
+    }
+
     func makeNSView(context: Context) -> Field {
         let field = Field()
-        if takesKeys { Self.shown.setObject(field, forKey: browser) }
+        if takesKeys, Self.putsOnShow(tab, for: browser) { Self.shown.setObject(field, forKey: browser) }
         field.delegate = context.coordinator
         field.wanted = { [weak coordinator = context.coordinator, weak field] in
             guard let coordinator, let field else { return false }
             return coordinator.wantsKeys(field)
+        }
+        field.isNewTabField = { [weak coordinator = context.coordinator] in
+            guard let browser = coordinator?.browser, browser.fieldShowing, !browser.editingInline else { return false }
+            return browser.fieldMode == .blank || browser.fieldMode == .newTab
         }
         field.canPasteAndGo = { [weak field] in field?.wanted?() == true }
         field.pasteAndGo = { [weak coordinator = context.coordinator] url in
@@ -777,6 +816,8 @@ struct AddressField: NSViewRepresentable {
         var centered = false // [savannah] OasisOmnibox's
         var styled = false // [savannah] its editor in the field's own colours (OasisOmnibox.style)
         var arrived: (() -> Void)?
+        var isNewTabField: (() -> Bool)?
+        private var cursorExitArea: NSTrackingArea?
         /// Where the caret was as the field last let go of the keys.
         var leftAt: NSRange?
         /// How the selection looked then, for the keys given back.
@@ -792,6 +833,24 @@ struct AddressField: NSViewRepresentable {
         private var lostWithoutAsking = false
         /// The coordinator explicitly handed focus off (e.g. Tab to Home tiles).
         var handedOff = false
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let cursorExitArea { removeTrackingArea(cursorExitArea) }
+            let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInActiveApp],
+                                      owner: self, userInfo: nil)
+            addTrackingArea(area)
+            cursorExitArea = area
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            super.mouseExited(with: event)
+            // The page's cursor ground already surrounds the field, so
+            // leaving the text editor need not enter another cursor rect.
+            guard isNewTabField?() == true, NSCursor.current == .iBeam,
+                  !bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            NSCursor.arrow.set()
+        }
 
         override func textDidEndEditing(_ note: Notification) {
             if let editor = note.object as? NSTextView {

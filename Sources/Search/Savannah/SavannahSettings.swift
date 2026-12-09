@@ -39,6 +39,23 @@ enum SavannahSettings {
                       keys: [ArcMode.key],
                       words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"]),
          after: "tabs.layout"),
+        (SettingsItem(id: CleanLook.key, group: "window", icon: "rectangle.leadinghalf.inset.filled",
+                      title: "Clean look", detail: "A roomy sidebar on Liquid Glass, with chevrons and a dashed line",
+                      more: "The sidebar drawn plainly and roomily: the window's buttons set in from the corner with the sidebar's button beside them, back, forward and reload at the far end as chevrons, the site alone in the address bar with its buttons under the pointer, a dashed line between the pinned tiles and the tabs, and New Tab on top. With Liquid Glass on, the address bar, the tiles and the tab you're on are glass. Turning it off puts back what it changed.",
+                      keys: [CleanLook.key],
+                      words: ["clean", "simple", "minimal", "ardia", "dia", "arc", "glass", "liquid glass", "spacing", "roomy", "chevrons", "theme", "look", "style", "dashed"]),
+         after: "look.arc"),
+        (SettingsItem(id: MenuIcons.key, group: "window", icon: "contextualmenu.and.cursorarrow",
+                      title: "Icons in right-click menus", detail: "A symbol beside each item, in every menu a right-click brings up",
+                      more: "The tabs', the pins', the sidebar's and the page's menus each show a symbol beside every item, so the one you want is found at a glance. The menu bar's menus are left as the Mac draws them.",
+                      keys: [MenuIcons.key],
+                      words: ["menu", "context menu", "right click", "icons", "symbols", "clean", "simple"]),
+         after: CleanLook.key),
+        (SettingsItem(id: GreyLights.key, group: "window", icon: "circle.grid.3x3.circle",
+                      title: "Grey traffic lights", detail: "The window's close, minimise and zoom buttons grey until the pointer is on them",
+                      keys: [GreyLights.key],
+                      words: ["traffic lights", "window buttons", "close", "minimize", "minimise", "zoom", "grey", "gray", "colour", "color"]),
+         after: MenuIcons.key),
         (SettingsItem(id: FloatingAddress.id, group: "window", icon: "macwindow.and.cursorarrow",
                       title: "Clicking the address opens the floating field",
                       detail: "As in Zen: the address over the page, chosen, to type over",
@@ -57,6 +74,12 @@ enum SavannahSettings {
                       title: "Sidebar sizing (Experimental)", detail: "Set the sidebar's own sizes in points. Not finished yet",
                       keys: [SidebarMeasure.onKey],
                       words: ["size", "width", "height", "spacing", "density", "customize", "experimental", "beta"]),
+         after: "tabs.liquid.pins"),
+        (SettingsItem(id: SideGlass.key, group: "tablook", icon: "square.stack.3d.up",
+                      title: "Liquid Glass sidebar", detail: "The address bar, pinned squares and the tab you're on as panes of glass",
+                      more: "Everything in the sidebar that stood on grey stands on the Mac's own Liquid Glass: the address bar and each pinned square are clear glass, and the pinned square and the tab you're on are the fuller glass, with a breath of white. Only while the window is Liquid Glass, with titles in the column.",
+                      keys: [SideGlass.key],
+                      words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
     ]
 
@@ -170,8 +193,10 @@ enum SavannahSettings {
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
         case "look.arc": return true
+        case CleanLook.key: return prefs.sidebar && !prefs.sideIcons
         case FloatingAddress.id: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
+        case SideGlass.key: return SideGlass.available(prefs)
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
         // In Settings with spaces on too, not only in a space's Colour…: it is
@@ -186,7 +211,8 @@ enum SavannahSettings {
         if item.id.hasPrefix(SidebarMeasure.idPrefix) { return "Only with Sidebar sizing on and titles in the column" }
         if item.id.hasPrefix(GlassTune.idPrefix) { return "Only with Glass and Glass tuning on" }
         switch item.id {
-        case "sidebar.sizing": return "Only with titles in the column"
+        case "sidebar.sizing", CleanLook.key: return "Only with titles in the column"
+        case SideGlass.key: return "Only with Liquid Glass on and titles in the column"
         case FloatingAddress.id: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
         case "tabs.liquid": return "Liquid Glass needs macOS 26"
@@ -202,7 +228,11 @@ enum SavannahSettings {
     @MainActor static func values(_ prefs: Preferences) -> [String: Any] {
         [
             "look.arc.on": prefs.arcMode,
+            "look.clean.on": prefs.cleanLook,
+            "menus.icons.on": MenuIcons.on,
+            "window.lights.grey.on": GreyLights.wanted,
             "address.floats.on": prefs.addressFloats,
+            "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
             "window.glass.tuning.on": prefs.glassTuning,
             "window.glass.tune": Dictionary(uniqueKeysWithValues: GlassKnob.allCases.map { ($0.rawValue, prefs.glassTune[$0] as Any) } + [("tint", prefs.glassTune.tint as Any)]),
@@ -227,9 +257,23 @@ enum SavannahSettings {
         case ArcMode.key:
             guard let on = value as? Bool else { return false }
             prefs.setArcMode(on)
+        case CleanLook.key:
+            guard let on = value as? Bool else { return false }
+            prefs.setCleanLook(on)
+        case MenuIcons.key:
+            guard let on = value as? Bool else { return false }
+            MenuIcons.on = on
+            prefs.objectWillChange.send()
+        case GreyLights.key:
+            guard let on = value as? Bool else { return false }
+            GreyLights.wanted = on
+            prefs.objectWillChange.send()
         case FloatingAddress.key:
             guard let on = value as? Bool else { return false }
             prefs.addressFloats = on
+        case SideGlass.key:
+            guard let on = value as? Bool else { return false }
+            prefs.sideGlass = on
         case GlassTune.tintID:
             guard let hex = value as? String, GlassTune.colour(hex: hex) != nil else { return false }
             prefs.glassTune.tint = hex.uppercased()

@@ -60,6 +60,8 @@ final class FollowFileTests: XCTestCase {
             "bookmarksIconsOnly",
             // The address bar above the page or in the sidebar (#15).
             "addressPlace",
+            // The address field can float while the bar stays visible (#2200).
+            "floatingAddressOnCommand",
             // A double click beside the tabs acts as the title bar (idea 1447).
             "tabRowDoubleClickLikeTitleBar",
             // The window's buttons beside the tabs in full screen (idea 1679).
@@ -83,6 +85,8 @@ final class FollowFileTests: XCTestCase {
             // Bigger pinned squares with Roomier tabs (idea 1484).
             "roomySquares",
             "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
+            "sideGlass", // [savannah] Liquid Glass sidebar
+            "cleanLook", // [savannah] Clean look
         ])
     }
 

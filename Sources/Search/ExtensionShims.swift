@@ -455,6 +455,41 @@ enum ExtensionShims {
         }
     }
 
+    /// The request-header rules of each ruleset a manifest declares, by its
+    /// id, with the allow rules beside them that can outrank them: what the
+    /// shim hands over with the extension's own fetches the browser sends
+    /// (see headerRules there). A ruleset's file is read only when it has
+    /// the word in it, so a blocker's lists of tens of megabytes cost a
+    /// search, not a parse; a ruleset without any is left out.
+    nonisolated static func staticHeaderRules(_ manifest: [String: Any], in folder: URL) -> [String: [[String: Any]]] {
+        guard let dnr = manifest["declarative_net_request"] as? [String: Any],
+              let resources = dnr["rule_resources"] as? [[String: Any]] else { return [:] }
+        var sets: [String: [[String: Any]]] = [:]
+        for resource in resources {
+            guard let set = resource["id"] as? String, let name = resource["path"] as? String,
+                  let url = inside(name, of: folder),
+                  let data = try? Data(contentsOf: url), data.range(of: Data("requestHeaders".utf8)) != nil,
+                  let rules = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+            else { continue }
+            var kept: [[String: Any]] = []
+            var headers = false
+            for case let rule as [String: Any] in rules {
+                guard let action = rule["action"] as? [String: Any], let type = action["type"] as? String else { continue }
+                if type == "modifyHeaders", action["requestHeaders"] is [Any] {
+                    headers = true
+                    kept.append(rule)
+                } else if type == "allow" {
+                    kept.append(rule)
+                }
+            }
+            if headers { sets[set] = kept }
+        }
+        return sets
+    }
+
+    /// staticHeaderRules for each extension, read once per version.
+    private static var staticHeaders: [String: (version: String, sets: [String: [[String: Any]]])] = [:]
+
     nonisolated private static let scriptTagExpression = try! NSRegularExpression(pattern: #"<script\b([^>]*)>\s*</script>"#, options: [.caseInsensitive])
     nonisolated private static let moduleTypeExpression = try! NSRegularExpression(pattern: #"\btype\s*=\s*["']?module\b"#, options: [.caseInsensitive])
     nonisolated private static let srcExpression = try! NSRegularExpression(pattern: #"\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#, options: [.caseInsensitive])
@@ -1031,14 +1066,18 @@ enum ExtensionShims {
       // gathered behind a single one of WebKit's that follows Chrome's rule.
       const worker = typeof ServiceWorkerGlobalScope !== "undefined" && root instanceof ServiceWorkerGlobalScope;
       // The extension's declarativeNetRequest rules that change request
-      // headers, as it wrote them ("updateSessionRules:<id>" and
-      // "updateDynamicRules:<id>"). WebKit applies them to its own requests,
+      // headers, as it wrote them ("updateSessionRules:<id>",
+      // "updateDynamicRules:<id>", and "static:<ruleset>:<id>" for its
+      // manifest's rulesets). WebKit applies them to its own requests,
       // but not to the extension's fetches the browser sends
       // (ExtensionFetch), which then went without them: VOT's translation
       // request lost the headers its rule sets for its service, and was
       // refused. Those are handed over with each such fetch; the browser
       // applies what matches, only to an address the extension has.
       const headerRules = new Map();
+      // Its manifest's own rulesets' header rules ("static:<ruleset>:<id>"),
+      // being read: a fetch waits for them (see staticHeaderRules).
+      let staticHeadersRead = Promise.resolve();
       // Chrome tells an extension of its own requests too: a webRequest
       // listener in its worker hears the worker's fetch, tab -1. WebKit
       // tells of the requests tabs make, and one the browser sends for the
@@ -1526,6 +1565,7 @@ enum ExtensionShims {
             if (request.method !== "GET" && request.method !== "HEAD") {
               try { body = encode(new Uint8Array(await request.arrayBuffer())); } catch (e) { return original.apply(self, args); }
             }
+            await staticHeadersRead;
             const number = ++sequence, id = number + "-" + Math.random().toString(36).slice(2);
             const hello = { fetch: id, url: request.url, method: request.method, headers: [...request.headers], body,
                             redirect: request.redirect, userAgent: navigator.userAgent, credentials, popup: popupPage,
@@ -2945,10 +2985,13 @@ enum ExtensionShims {
         // The message itself doesn't wait on the answer: a worker busy
         // starting up can take seconds. An empty reply means gone; silence
         // for a quarter of a minute does too.
-        let asking = false;
-        const check = () => {
-          if (!hasWorker || asking || Date.now() - heard < 5000) return;
-          asking = true;
+        // One question at a time, shared by whoever needs the answer: the
+        // check that every message starts, and an empty reply to a page
+        // (below). It settles "alive", or "revived" once the browser has
+        // been asked to take the extension up afresh.
+        let probing = null;
+        const probe = () => {
+          if (probing) return probing;
           // Asked three times, a second apart, then once more after waking
           // it — only then taken for gone: a restart has consequences
           // (welcome pages, a popup loading again), and a question can go
@@ -2961,15 +3004,18 @@ enum ExtensionShims {
             () => native("background.wake", []).catch(() => {}).then(() => pause(1000)).then(ask)];
           const attempt = (i, last) => i >= tries.length || last === "pong" ? Promise.resolve(last) : tries[i]().then((r) => attempt(i + 1, r));
           const started = Date.now();
-          attempt(0).then((r) => {
+          probing = attempt(0).then((r) => {
             // Any real answer from the worker meanwhile says it runs, too:
             // the question alone can go unheard from a page that listens.
-            if (r === "pong" || heard >= started) heard = Math.max(heard, Date.now());
-            else {
-              if (__SEARCH_VERBOSE__) native("debug.error", ["worker check: " + String(r) + " from " + location.pathname]).catch(() => {});
-              native("background.revive", []).catch(() => {});
-            }
-          }).finally(() => { asking = false; });
+            if (r === "pong" || heard >= started) { heard = Math.max(heard, Date.now()); return "alive"; }
+            if (__SEARCH_VERBOSE__) native("debug.error", ["worker check: " + String(r) + " from " + location.pathname]).catch(() => {});
+            return native("background.revive", []).catch(() => {}).then(() => "revived");
+          }).finally(() => { probing = null; });
+          return probing;
+        };
+        const check = () => {
+          if (!hasWorker || probing || Date.now() - heard < 5000) return;
+          probe();
         };
         // Never from the background itself: a background page (WebKit makes
         // one when a manifest names scripts beside its worker, as Language
@@ -2977,13 +3023,52 @@ enum ExtensionShims {
         // reaches it — every check came back empty, and the extension was
         // restarted over and over.
         checkWorker = page && !background ? check : () => {};
+        // The check above brings a lost worker back, but the message that
+        // found it gone has already been answered with nothing: a popup
+        // that asks its worker for its state as it opens took that for a
+        // dead extension and said so (Proton Pass: "Your browser is having
+        // difficulties activating"). So an empty answer to one of the
+        // extension's own pages waits on the same question, with the same
+        // patience: a worker that answers it heard the message and chose to
+        // say nothing, or is only busy, and nothing is what the page gets,
+        // as before — never the message a second time. Only once the
+        // extension has been taken up afresh, and its new worker answers,
+        // is the message sent once more. A lost worker answers the question
+        // with nothing at once, so that takes seconds; a busy one can keep
+        // it waiting, so the page is answered within twenty seconds
+        // whatever happens, and a message not sent again by then never is.
+        let recovering = null;
+        const recover = () => {
+          if (recovering) return recovering;
+          const ping = Object.getPrototypeOf(runtime).sendMessage;
+          const ask = () => Promise.race([ping.call(runtime, { __searchPing: true }), new Promise((r) => setTimeout(() => r("late"), 4000))]).catch(() => undefined);
+          const pause = (ms) => new Promise((w) => setTimeout(w, ms));
+          let expired = false, timer = 0;
+          const deadline = new Promise((r) => { timer = setTimeout(() => { expired = true; r("late"); }, 20000); });
+          // A revive reloads the worker from scratch: wait for it to
+          // answer, up to the deadline.
+          const back = () => expired ? Promise.resolve(false)
+            : pause(500).then(ask).then((r) => { if (r !== "pong") return back(); heard = Math.max(heard, Date.now()); return true; });
+          const settled = probe().then((state) => state === "alive" ? "alive" : back().then((ok) => ok ? "back" : "gone"));
+          recovering = Promise.race([settled, deadline]).finally(() => { clearTimeout(timer); recovering = null; });
+          return recovering;
+        };
+        const answered = (args, first) => !(page && !background && hasWorker) ? first
+          : first.then((r) => r !== undefined ? r : recover().then((state) => {
+            if (__SEARCH_VERBOSE__ && state !== "alive") native("debug.error", ["empty reply, worker " + state + " from " + location.pathname]).catch(() => {});
+            return state === "back" ? send(...args).then((again) => { if (again !== undefined) heard = Date.now(); return again; }) : undefined;
+          }));
         put(runtime, "sendMessage", (...args) => {
           const callback = typeof args[args.length - 1] === "function" ? args.pop() : null;
           // Never heard back by the one that sends it, so said for it.
           if (!inContent) tell(typeof args[0] === "string" && args.length > 1 && typeof args[1] !== "function" ? args[1] : args[0], "passes");
           checkWorker();
-          const original = send(...args).then((r) => { if (r !== undefined) heard = Date.now(); return r; });
-          const relayed = typeof args[0] !== "string" && !(args[0] && Object.keys(args[0]).some((k) => k.startsWith("__search"))) ? relay(args[0]) : null;
+          const own = !(args[0] && typeof args[0] === "object" && Object.keys(args[0]).some((k) => k.startsWith("__search")));
+          const first = send(...args).then((r) => { if (r !== undefined) heard = Date.now(); return r; });
+          // Only a message for this extension's own worker: another
+          // extension's silence says nothing about this one's.
+          const original = own && (typeof args[0] !== "string" || args[0] === runtime.id) ? answered(args, first) : first;
+          const relayed = typeof args[0] !== "string" && own ? relay(args[0]) : null;
           return replied(firstReply(original, relayed), callback, "The message port closed before a response was received.");
         });
       }
@@ -4176,6 +4261,8 @@ enum ExtensionShims {
       // that counts groups isn't split.
       const expandRegex = (source, limit = 24) => {
         let i = 0, opened = 0, groupsInChoices = false;
+        // The groups the pieces have beyond the pattern's, by number.
+        const added = [];
         // An atom repeated a counted number of times, a{2,4}, written out
         // as a a a? a?: the same strings, without the braces WebKit refuses.
         const counted = (atom) => {
@@ -4191,6 +4278,8 @@ enum ExtensionShims {
           const all = [];
           const first = opened;
           let chose = false;
+          // Groups added in here, for a choice around them (below).
+          const addedFirst = added.length;
           while (i < source.length) {
             const c = source[i];
             if (c === "\\") {
@@ -4222,6 +4311,9 @@ enum ExtensionShims {
             if (c === "(") {
               i++;
               const captures = !source.startsWith("?:", i);
+              // The count before this group's own: a group added for it
+              // comes before any group inside it.
+              const before = opened;
               if (!captures) i += 2;
               else if (source[i] === "?") return null;
               else opened++;
@@ -4230,9 +4322,11 @@ enum ExtensionShims {
               i++;
               if (/^[*+?{]/.test(source[i] || "")) {
                 if (inner.length > 1 || source[i] === "{") return null;
-                // (?:…)? comes back as (…)?, a group more: \1–\9 after it
-                // would name another part, as with a group inside a choice.
-                if (!captures) groupsInChoices = true;
+                // (?:…)? comes back as (…)?, a group more: its number is
+                // kept, and a substitution's \1–\9 from there on are moved
+                // past it (numbered below). Clickbait Remover 2.0 writes its
+                // covers' optional part so, in each of its redirect rules.
+                if (!captures) added.push(before + 1);
                 options = options.map((o) => o + "(" + inner[0] + ")");
                 continue;
               }
@@ -4246,13 +4340,34 @@ enum ExtensionShims {
             options = options.map((o) => o + piece);
           }
           all.push(...options);
-          if (chose && opened > first) groupsInChoices = true;
+          // A group, or a group added, in one of the choices: the pieces
+          // don't all count the same, so a redirect that counts isn't split.
+          if (chose && (opened > first || added.length > addedFirst)) groupsInChoices = true;
           return all.length > limit ? null : all;
         };
         const out = alternatives();
         if (out === null || i !== source.length) return null;
         out.groupsInChoices = groupsInChoices;
+        out.added = added;
         return out;
+      };
+      // A rule over the pieces of its regex. A group one of them has beyond
+      // the pattern's leaves every \1–\9 after it naming one part further
+      // along, so each is moved past as many added groups as sit before it.
+      // A number that would pass \9 isn't written: the rule stays as it was.
+      const numbered = (rule, patterns) => {
+        const action = rule && rule.action, redirect = action && action.redirect;
+        const substitution = redirect && redirect.regexSubstitution, extra = patterns.added || [];
+        if (!extra.length || typeof substitution !== "string") return rule;
+        let past = false;
+        // A doubled backslash is one written out: a digit after it is text.
+        const shifted = substitution.replace(/\\(\\|[1-9])/g, (whole, digit) => {
+          if (digit === "\\") return whole;
+          const at = Number(digit) + extra.filter((group) => group <= Number(digit)).length;
+          if (at > 9) past = true;
+          return "\\" + at;
+        });
+        return past ? null : { ...rule, action: { ...action, redirect: { ...redirect, regexSubstitution: shifted } } };
       };
       // The rules made from one are kept out of sight: the extension sees its
       // own, and taking it away takes them too. Their ids come from the
@@ -4277,11 +4392,13 @@ enum ExtensionShims {
         const patterns = expandRegex(pattern);
         if (!patterns || !patterns.length) return [rule];
         if (patterns.groupsInChoices && typeof substitution === "string" && /\\[1-9]/.test(substitution)) return [rule];
+        const one = numbered(rule, patterns);
+        if (!one) return [rule];
         const ids = madeIds(rule.id);
         // An id past what the scheme holds, or one already an extension's
         // own: this rule isn't written out, and is left out as before.
         if (patterns.length > 1 && (ids.length < patterns.length - 1 || ids.slice(0, patterns.length - 1).some((id) => taken.has(id)))) return [rule];
-        return patterns.map((regexFilter, k) => ({ ...rule, id: k === 0 ? rule.id : ids[k - 1], condition: { ...c, regexFilter } }));
+        return patterns.map((regexFilter, k) => ({ ...one, id: k === 0 ? rule.id : ids[k - 1], condition: { ...c, regexFilter } }));
       };
       // A frame's own request (sub_frame) against initiatorDomains or
       // excludedInitiatorDomains: WebKit checks the frame being loaded —
@@ -4343,11 +4460,37 @@ enum ExtensionShims {
       // Rules built: WebKit compiled every one of them in the app, and what
       // it took is given back (Trim.swift).
       const built = () => { try { native("memory.rulesBuilt", []).catch(() => {}); } catch (x) {} };
+      // The header rules of the rulesets its manifest declares, the ones
+      // enabled now. The extension's own rules apply to its own requests in
+      // Chrome whether it declared them in its manifest or added them since:
+      // iCloud Hide My Email's rules.json sets Origin to www.icloud.com on
+      // its call to iCloud's validate, which without it was refused (421)
+      // and took every iCloud session cookie with its answer, so the
+      // icloud.com tab was signed out a second after signing in (#2022).
+      const readStaticHeaders = () => {
+        if (!dnr || !((manifest && manifest.declarative_net_request) || {}).rule_resources) return Promise.resolve();
+        // A fetch waits on this: never for more than two seconds.
+        const late = new Promise((resolve) => setTimeout(resolve, 2000));
+        return Promise.race([late, native("dnr.staticHeaderRules", []).then((sets) => {
+          if (!sets || !Object.keys(sets).length) return;
+          return Promise.resolve(typeof dnr.getEnabledRulesets === "function" ? dnr.getEnabledRulesets() : Object.keys(sets)).then((enabled) => {
+            for (const key of [...headerRules.keys()]) if (key.startsWith("static:")) headerRules.delete(key);
+            for (const set of enabled || []) {
+              for (const rule of sets[set] || []) {
+                if (headerRules.size >= 500) break;
+                headerRules.set("static:" + set + ":" + rule.id, rule);
+              }
+            }
+          });
+        }).catch(() => {})]);
+      };
+      staticHeadersRead = readStaticHeaders();
       if (dnr && typeof dnr.updateEnabledRulesets === "function") {
         const enable = dnr.updateEnabledRulesets.bind(dnr);
         put(dnr, "updateEnabledRulesets", (options, callback) => {
           const p = enable(options);
           p.then(built, () => {});
+          p.then(() => { staticHeadersRead = readStaticHeaders(); }, () => {});
           if (typeof callback !== "function") return p;
           p.then(() => callback(), (e) => withLastError(e, callback));
         });
@@ -4526,11 +4669,12 @@ enum ExtensionShims {
           const counts = typeof substitution === "string" && /\\[1-9]/.test(substitution);
           const split = typeof pattern === "string" && /\||\(\?:|\{\d/.test(pattern) ? expandRegex(pattern) : [pattern];
           const patterns = counts && (!split || split.groupsInChoices) ? [pattern] : split;
-          if (!patterns || !patterns.length || patterns.length > keptStride) {
+          const one = patterns && numbered(r, patterns);
+          if (!one || !patterns.length || patterns.length > keptStride) {
             try { native("debug.error", ["declarativeNetRequest: session rule " + r.id + " left out — its regex can't be split into ones WebKit takes"]).catch(() => {}); } catch (x) {}
             return [];
           }
-          return patterns.map((regexFilter, k) => ({ ...r, id: keptBase + r.id * keptStride + k,
+          return patterns.map((regexFilter, k) => ({ ...one, id: keptBase + r.id * keptStride + k,
             ...(regexFilter === undefined ? {} : { condition: { ...c, regexFilter } }) }));
         };
         const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === "object"
@@ -4987,6 +5131,41 @@ enum ExtensionShims {
             if (typeof callback !== "function") return p;
             p.then((r) => callback(r), (e) => withLastError(e, callback));
           });
+        }
+        // A group's window, by WebKit's number for it, which the browser
+        // can't know: read from a tab in the group. Claude in Chrome opens
+        // its next tab with tabs.create({ windowId }) from tabGroups.get,
+        // and the stand-in number the browser gave was "Window not found"
+        // (#2256). One query for every group asked about at once.
+        if (seesGroups && chrome.tabGroups && typeof chrome.tabs.query === "function") {
+          const placeGroups = async (groups) => {
+            const list = groups.filter((g) => g && typeof g === "object" && typeof g.id === "number");
+            if (!list.length) return;
+            // Only ever an addition: the group comes back as the browser
+            // gave it if the tabs can't be had.
+            let tabs;
+            try { tabs = await chrome.tabs.query({}); } catch (e) { return; }
+            if (!Array.isArray(tabs)) return;
+            const windowOf = new Map();
+            for (const t of tabs) {
+              if (isTab(t) && typeof t.groupId === "number" && t.groupId !== -1 && typeof t.windowId === "number"
+                  && !windowOf.has(t.groupId)) windowOf.set(t.groupId, t.windowId);
+            }
+            for (const g of list) if (windowOf.has(g.id)) try { g.windowId = windowOf.get(g.id); } catch (e) {}
+          };
+          for (const name of ["get", "query", "update"]) {
+            if (typeof chrome.tabGroups[name] !== "function") continue;
+            const original = chrome.tabGroups[name].bind(chrome.tabGroups);
+            put(chrome.tabGroups, name, (...args) => {
+              const callback = typeof args[args.length - 1] === "function" ? args.pop() : null;
+              const p = Promise.resolve(original(...args)).then(async (r) => {
+                await placeGroups(Array.isArray(r) ? r : [r]);
+                return r;
+              });
+              if (!callback) return p;
+              p.then((r) => callback(r), (e) => withLastError(e, callback));
+            });
+          }
         }
         for (const name of ["get", "getAll", "getCurrent", "getLastFocused", "create"]) mendResult(chrome.windows, name);
         // A new window in Chrome holds only the tabs it was made with. Here
@@ -6473,7 +6652,7 @@ enum ExtensionShims {
             guard !family.isEmpty, allowed(id, context: context).contains(family) else {
                 throw Unsupported(what: "The extension never asked for \u{201C}\(family)\u{201D}")
             }
-            return setting(api, first as? [String: Any] ?? [:], extension: id, owner: owner)
+            return try setting(api, first as? [String: Any] ?? [:], extension: id, owner: owner)
         }
 
         // What leaves this app is answered here, not in the injected script:
@@ -6609,7 +6788,7 @@ enum ExtensionShims {
             browser.history.forget()
             // As Clear History does: the pages icons were kept for go too.
             Favicons.shared.forgetAll()
-            Shared.forgetDownloadAddresses()
+            Shared.forgetDownloadAddresses(of: browser.profileID)
             return nil
 
         // MARK: downloads
@@ -6657,7 +6836,7 @@ enum ExtensionShims {
             }
             return nil
         case "downloads.showDefaultFolder":
-            NSWorkspace.shared.open(browser.prefs.downloads)
+            NSWorkspace.shared.open(browser.downloadsFolder)
             return nil
         case "downloads.erase":
             return []
@@ -6948,6 +7127,18 @@ enum ExtensionShims {
             return ["given": owner.sessionRulesGiven.contains(id),
                     "age": owner.loadedAt[id].map { Date().timeIntervalSince($0) } ?? 0,
                     "spilled": owner.sessionRulesSpilled.contains(id)]
+
+        // The request-header rules of its manifest's rulesets, by ruleset
+        // (see staticHeaderRules); the shim keeps those of the enabled ones.
+        case "dnr.staticHeaderRules":
+            let manifest = context.webExtension.manifest
+            let version = context.webExtension.version ?? ""
+            if let kept = staticHeaders[id], kept.version == version { return kept.sets }
+            let folder = Extensions.folder(for: id)
+            nonisolated(unsafe) let given = manifest
+            let sets = await Task.detached { staticHeaderRules(given, in: folder) }.value
+            staticHeaders[id] = (version, sets)
+            return sets
 
         // MARK: what went wrong inside
         case "debug.error":
@@ -7488,14 +7679,19 @@ enum ExtensionShims {
     /// chrome.privacy and chrome.proxy: what each extension set, kept across
     /// launches as Chrome keeps it. Search acts on one of them — an
     /// extension turning the browser's own offer to save passwords off,
-    /// which is how every password manager asks Chrome to step aside.
-    private static func setting(_ api: String, _ details: [String: Any], extension id: String, owner: Extensions) -> Any? {
+    /// which is how every password manager asks Chrome to step aside. The
+    /// proxy is checked when set (ExtensionProxy.swift) but not followed yet.
+    private static func setting(_ api: String, _ details: [String: Any], extension id: String, owner: Extensions) throws -> Any? {
         let parts = api.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         let name = parts[1]
         var mine = Extensions.settings(for: id)
         switch parts[0] {
         case "setting.set":
+            // A proxy Search can't follow is refused now, as Chrome refuses
+            // a malformed one, rather than taken and never used; until the
+            // routing lands that includes fixed_servers.
+            if name == "proxy.settings" { try ExtensionProxyRules.checkWhenSet(details["value"]) }
             mine[name] = details["value"]
         case "setting.clear":
             mine[name] = nil
@@ -7549,7 +7745,7 @@ enum ExtensionShims {
             // Tabs Backups kept copies of are history too, whatever the range.
             await MainActor.run { Backups.wipe() }
             for trace in browser.history.everything() where trace.last >= since { browser.history.forget(trace.key) }
-            Shared.forgetDownloadAddresses()
+            Shared.forgetDownloadAddresses(of: browser.profileID)
         }
     }
 

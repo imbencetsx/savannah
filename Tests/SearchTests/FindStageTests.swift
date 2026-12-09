@@ -25,14 +25,14 @@ final class FindStageTests: XCTestCase {
         stage.layoutSubtreeIfNeeded()
         let bar = try XCTUnwrap(stage.subviews.compactMap { $0 as? NSHostingView<FindBar> }.first)
         XCTAssertTrue(bar.superview === stage)
-        XCTAssertEqual(bar.frame.maxX, 1000, accuracy: 0.1)
+        XCTAssertEqual(bar.frame.midX, (1000 + (1000 - PaneStage.gutter) / 2 + PaneStage.gutter) / 2, accuracy: 0.1) // [savannah] centred (FindGlass)
         XCTAssertEqual(bar.frame.minY, 0)
         try await assertControlsHit(in: bar, stage: stage)
 
         pair.fraction = 0.35
         stage.show([left, right], split: pair, focused: left.id)
         stage.layoutSubtreeIfNeeded()
-        XCTAssertEqual(bar.frame.maxX, (1000 - PaneStage.gutter) * 0.35, accuracy: 0.1)
+        XCTAssertEqual(bar.frame.midX, (1000 - PaneStage.gutter) * 0.35 / 2, accuracy: 0.1) // [savannah] centred (FindGlass)
         try await assertControlsHit(in: bar, stage: stage)
 
         stage.frame.size.width = 520
@@ -41,7 +41,7 @@ final class FindStageTests: XCTestCase {
 
         stage.frame.size = CGSize(width: 420, height: 250)
         stage.layoutSubtreeIfNeeded()
-        XCTAssertEqual(bar.frame.maxX, 420, accuracy: 0.1)
+        XCTAssertEqual(bar.frame.midX, 210, accuracy: 0.1) // [savannah] centred (FindGlass)
         XCTAssertFalse(bar.isHidden)
         try await assertControlsHit(in: bar, stage: stage)
         stage.showFind(nil)
@@ -235,7 +235,10 @@ final class FindStageTests: XCTestCase {
 
     private func closePoint(in bar: NSHostingView<FindBar>, narrow: Bool = false) -> NSPoint {
         // The 24pt X sits inside 14pt outer and 8pt (6pt when narrow) inner trailing padding.
-        NSPoint(x: bar.bounds.maxX - 14 - (narrow ? 6 : 8) - 12, y: 32)
+        // [savannah] begin: the pill is centred (FindGlass), so from its own frame
+        let pill = Mirror(reflecting: bar).children.first { $0.label == "pillFrame" }?.value as? CGRect ?? .zero
+        return NSPoint(x: pill.maxX - (narrow ? 6 : 8) - 12, y: pill.midY)
+        // [savannah] end
     }
 
     private func assertControlsHit(in bar: NSHostingView<FindBar>, stage: PaneStage,

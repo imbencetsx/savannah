@@ -7,11 +7,91 @@ import WebKit
 // it is Search's.
 @MainActor
 enum SavannahBench {
+    /// A test run asked to be seen (SEARCH_PROBE_SHOWN=1): its window may
+    /// stay on the screen, to be looked at as it is drawn, Liquid Glass
+    /// included, which no picture taken off the screen can show. Only in
+    /// a test run, which has a world of its own.
+    /// The menu popmenu put up.
+    private static var popped: NSMenu?
+
+    static var shown: Bool {
+        Store.testing && ProcessInfo.processInfo.environment["SEARCH_PROBE_SHOWN"] == "1"
+    }
+
     static func handles(_ verb: String, _ request: [String: Any], _ browser: Browser,
                         _ answer: @escaping ([String: Any]) -> Void,
                         find: ([String: Any], Browser) -> Tab?,
                         missing: ([String: Any]) -> [String: Any]) -> Bool {
         switch verb {
+        case "popmenu":
+            // A right-click's menu at X Y of the window (from its top left),
+            // shown on the screen as a click shows it, for a run asked to be
+            // seen to picture (MenuIcons); "close": the one up, put away.
+            guard shown else { answer(["error": "popmenu is for a run asked to be seen"]); return true }
+            if request["close"] as? Bool == true {
+                popped?.cancelTracking()
+                popped = nil
+                answer([:])
+                return true
+            }
+            guard let window = browser.window, let frame = window.contentView?.superview,
+                  let x = request["x"] as? Double, let y = request["y"] as? Double
+            else { answer(["error": "popmenu needs an x and a y"]); return true }
+            let point = NSPoint(x: x, y: Double(window.frame.height) - y)
+            DragStrip.probingRightClick = true
+            let hit = frame.hitTest(frame.convert(point, from: nil))
+            DragStrip.probingRightClick = false
+            guard let hit, let event = NSEvent.mouseEvent(
+                with: .rightMouseDown, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1),
+                let menu = hit.menu(for: event)
+            else { answer(["error": "no menu there"]); return true }
+            popped = menu
+            DispatchQueue.main.async { NSMenu.popUpContextMenu(menu, with: event, for: hit) }
+            // Put away by itself in a while, should "close" not reach it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { menu.cancelTracking() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                answer(["heard": MenuIcons.heard, "items": menu.items.filter { !$0.isSeparatorItem }.map { [$0.title, $0.image != nil] }])
+            }
+
+        case "glasstint":
+            // The tab you're on: its favicon's colour, as the glass takes it
+            // (FaviconTint), and whether the column is on glass.
+            let tab = browser.active
+            let colour = tab?.icon.flatMap(FaviconTint.measure)
+            answer(["pinned": tab?.pin != nil, "listed": tab?.listed ?? false, "icon": tab?.icon != nil,
+                    "colour": colour.map { "\($0.redComponent) \($0.greenComponent) \($0.blueComponent)" } ?? "",
+                    "sideGlass": SideGlass.on(browser.prefs), "liquidPins": browser.prefs.liquidPins])
+
+        case "newtabmenu", "spacecolour":
+            // The Clean look's New Tab menu, or the space's colour picker,
+            // opened at X Y of the window (from its top left), for a run
+            // asked to be seen to picture; popmenu "close" puts the menu away.
+            guard shown else { answer(["error": "\(verb) is for a run asked to be seen"]); return true }
+            guard let window = browser.window, let x = request["x"] as? Double, let y = request["y"] as? Double
+            else { answer(["error": "\(verb) needs an x and a y"]); return true }
+            let point = window.convertPoint(toScreen: NSPoint(x: x, y: Double(window.frame.height) - y))
+            answer([:])
+            DispatchQueue.main.async {
+                if verb == "spacecolour" {
+                    SpaceLookPopover.anchor = point
+                    SpaceLookPopover.show(for: browser)
+                } else {
+                    let menu = CleanNewTabMenu.menu(for: browser)
+                    popped = menu
+                    menu.popUp(positioning: nil, at: NSPoint(x: point.x - menu.size.width, y: point.y), in: nil)
+                }
+            }
+
+        case "welcomepage":
+            // The welcome shown at page N, for a run asked to be seen to
+            // picture it; "close": put away.
+            guard Store.testing else { answer(["error": "welcomepage is for test runs"]); return true }
+            browser.welcoming = false
+            if request["close"] as? Bool == true { WelcomeClean.startPage = 0; answer([:]); return true }
+            WelcomeClean.startPage = request["page"] as? Int ?? 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { browser.welcoming = true; answer(["page": WelcomeClean.startPage]) }
+
         case "unload": 
             guard Store.testing else { answer(["error": "unload is for test runs"]); return true }
             guard let tab = find(request, browser) else { answer(missing(request)); return true }

@@ -419,6 +419,9 @@ struct TabSwitcherOverlay: View {
     /// switcher, and each has this over its page. None for a browser's,
     /// which has a switcher of its own.
     var host: Tab.ID?
+    /// The window under it is glass (Browser.glassy): the panels are too.
+    /// Never over a small window, which has none.
+    var glassy = false
     let pick: (Tab.ID) -> Void
 
     /// A moon's card beside a grid card, at its biggest: small, as the

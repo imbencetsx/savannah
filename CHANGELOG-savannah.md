@@ -9,6 +9,76 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The space colour picker's dots each have VoiceOver controls (their
+  hue round in steps, more or less colour), and Grain no longer changes a
+  plain colour into a gradient or misses VoiceOver's steps.
+- Close Duplicate Tabs closes grouped duplicates too, rather than putting
+  them away, and ⇧⌘T brings them back.
+- Choosing the Clean look with Arc mode also on lays the column out again;
+  ⌘T's field centred on the window keeps clear of the column by its own
+  width.
+- Search 1.0.26 merged in, with savannah's patches kept: Search's sleep
+  moon shows on a tab unloaded by hand too, Bold is a fourth strength in
+  the space colour picker, Split View's pinned pair and the icons column's
+  titles keep Sidebar sizing's sizes, the field over a split's pane is cut
+  to the page's rounded corners, and a swipe between spaces carries the
+  colour on savannah's glass as well.
+- A space's Colour… is a picker you can see: a field of the colours
+  themselves, one dot a colour (+ for a gradient of two or three), how
+  strongly it shows above it, the colours and ready-made gradients in a
+  row, grain on a wave, the gradient's way on a dial and, on glass, the
+  transparency. It opens where its menu was opened, on dark glass.
+- The ⌘T and ⌘L field and its list are dark glass, white type, whatever
+  the page behind: a white page no longer washes them out.
+- Clean look's New Tab chevron opens Search Tabs…, Open Tabs and Recently
+  Closed lists, New Tab, Window and Private Tab, Close Duplicate Tabs
+  and Close All Tabs, each with its icon. Pictures SwiftUI gives menu
+  items show on macOS 27 too.
+- The pinned square you're on, on Liquid Glass, has the same corners as
+  the others.
+- A private window, or a window showing a private tab, has a dashed line
+  round its edge, on its corners, so it is told apart at a glance.
+- savannah starts with its own look: the Clean look on Liquid Glass, with
+  Sidebar sizing's tuned sizes, the window's glass tuned darker and
+  clearer, the column's foot without bookmarks, extensions or profile, tabs
+  in high contrast with new ones on top, Spaces on, the loading line with
+  the column folded, fading scroll bars, animated downloads, and the Mac's
+  own picture in picture. The sidebar stays on the left. A choice already
+  made stands; every one can still be changed in Settings.
+- The traffic lights are the Mac's own again, in colour while the window
+  is in front. The grey ones are a switch now, off unless turned on
+  (Settings › Appearance › Grey traffic lights).
+- With the Liquid Glass sidebar, the favourite you're on is glass slightly
+  tinted with its own favicon's colour, and every favicon is at full
+  strength again, not dimmed while you're not on it.
+- Sidebar sizing has Navigation icon size: back, forward, reload and the
+  sidebar's button, whose width now follows Navigation button width too.
+- A right-click on the sidebar moves it to the window's other side (Move
+  Sidebar to the Right, or Left).
+- Settings › Appearance opens with the three looks side by side,
+  [savannah], Arc mode and Clean look, each a small picture of the window;
+  a click puts one on.
+- The welcome is cleaner: each page on one pane of Liquid Glass, a
+  one-line hello, and a Make it yours page with the three looks, light or
+  dark (each its own picture) and where the tabs go. The long list of
+  shortcuts is folded under one line.
+- Clean look (Settings › Appearance): one switch for a roomy, plain
+  sidebar. The window's buttons sit 25 in and 23.5 down with the sidebar's
+  button beside them, and back, forward and reload are chevrons at the far
+  end. The address bar is 34 tall and shows the site alone in semibold,
+  with its buttons only under the pointer. The pinned tiles are 40 tall
+  with 6 between them, then a dashed line, then New Tab on top with a menu
+  of the other ways to open one. The column is 240 wide, on Liquid Glass
+  where the window is. Turning it off puts back what it changed.
+- Right-click menus have a symbol beside each item: the tabs', the pins',
+  the sidebar's and the page's. On unless turned off (Settings ›
+  Appearance › Icons in right-click menus). On macOS 27, which hides menu
+  pictures unless asked, each item asks.
+- Find on Page (⌘F) sits centred at the top of the page, on the Mac's own
+  Liquid Glass (SwiftUI's glass, as the Mac's own controls are). Every match
+  is marked down the page's right edge, the one you're on larger and
+  orange, and each step brings that match to the middle of the screen and
+  flashes it.
 - With the sidebar closed (⌘S), the page stays a card: its gap all round
   and its rounded corners, as in Zen and Arc, rather than edge to edge
   with square corners.
@@ -30,6 +100,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Settings › Appearance › Tabs › Liquid Glass sidebar, on unless turned off:
+  the address bar, each pinned square and the tab you're on stand on the
+  Mac's own Liquid Glass (SwiftUI) instead of grey. The address bar and the
+  pinned squares are the same clear glass, a square you're not on with its
+  icon quieter; the square and the tab you're on are the regular glass, more
+  there with only a breath of white, gliding from tab to tab. Only while the window
+  is Liquid Glass, with titles in the column. `swift test --filter SideGlassTests`
 - A click on the address bar, or ⌘L, opens the floating field right where
   the bar is, as Zen's does: wider than the bar, on glass, the address
   chosen to type over and the suggestions under it, the bar's own words

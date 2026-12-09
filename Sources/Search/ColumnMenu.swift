@@ -40,6 +40,11 @@ enum ColumnMenu {
         // As View says it: a hidden column, out over the page because the
         // pointer brought it, is right-clicked only then, and ⌘S keeps it.
         add(browser.foldTitle) { [weak browser] in browser?.toggleFold() }
+        // [savannah] begin: the column to the window's other side
+        if let side = SidebarSide.title(browser.prefs) {
+            add(side) { [weak browser] in browser.map { SidebarSide.flip($0.prefs) } }
+        }
+        // [savannah] end
         add("Sidebar Settings…") { [weak browser] in
             browser?.settingsPage = .tabs
             browser?.tuning = true

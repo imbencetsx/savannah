@@ -101,7 +101,7 @@ struct FindBar: View {
         .padding(.leading, narrow ? 10 : 16)
         .padding(.trailing, narrow ? 6 : 8)
         .padding(.vertical, 8)
-        .background(Palette.ground, in: Capsule())
+        .modifier(FindGlassPill(browser: browser)) // [savannah] Liquid Glass (Search: .background(Palette.ground, in: Capsule()))
         .overlay(
             Capsule().strokeBorder(
                 browser.missed ? Color.red.opacity(0.35) : Palette.hairline,
@@ -113,9 +113,9 @@ struct FindBar: View {
         }
         .shadow(color: .black.opacity(0.10), radius: 18, y: 5)
         .padding(.top, 12)
-        .padding(.trailing, 14)
+        .padding(.horizontal, 7) // [savannah] centred, the same room either side (Search: .trailing, 14)
         .frame(maxWidth: availableWidth == nil ? nil : .infinity,
-               maxHeight: availableWidth == nil ? nil : .infinity, alignment: .topTrailing)
+               maxHeight: availableWidth == nil ? nil : .infinity, alignment: .top) // [savannah] centred (Search: .topTrailing)
         .coordinateSpace(name: "find")
         .animation(Motion.quick, value: browser.missed)
         .onAppear(perform: focus)

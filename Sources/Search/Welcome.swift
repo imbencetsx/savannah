@@ -64,7 +64,7 @@ struct WelcomePanel: View {
                     switch page {
                     case 0: welcome
                     case 1: bring
-                    case 2: hold
+                    case 2: WelcomeLooks(prefs: prefs) // [savannah] Search: hold
                     case 3: links
                     default: early
                     }
@@ -75,6 +75,7 @@ struct WelcomePanel: View {
                     insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity),
                     removal: .offset(x: forward ? -40 : 40).combined(with: .opacity)
                 ))
+                .modifier(WelcomeCard()) // [savannah] on one pane of glass
                 Spacer(minLength: 0)
                 foot
             }
@@ -102,7 +103,7 @@ struct WelcomePanel: View {
                 Text(BrowserBrand.name) // [savannah]
                     .font(.system(size: 34, weight: .medium))
                     .foregroundStyle(Palette.ink)
-                Text("A browser with nothing in the way. Four megabytes, the engine already in your Mac, and as little around the page as we could manage.")
+                Text(WelcomeClean.line) // [savannah] Search: "A browser with nothing in the way. …"
                     .font(.system(size: 14.5))
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
@@ -284,6 +285,7 @@ struct WelcomePanel: View {
             }
             .animation(Motion.settle, value: isDefault)
 
+            WelcomeMore { // [savannah] folded under one line
             VStack(alignment: .leading, spacing: 8) {
                 Text("A few things worth knowing")
                     .font(.system(size: 11, weight: .medium))
@@ -312,6 +314,7 @@ struct WelcomePanel: View {
                     Key("⌘,", "AI summaries and questions about a page — off until you turn it on in Settings › AI.")
                 }
             }
+            } // [savannah]
         }
     }
 

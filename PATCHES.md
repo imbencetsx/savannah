@@ -25,6 +25,27 @@ Merged so far under that rule:
   only sizes it (`SideBar.savannahHelmBelow` and the rest in
   SidebarSizing.swift).
 
+Overlaps kept on savannah's side at Search 1.0.26, to look at again:
+
+- **⌃Tab switcher's glass** (Search's #2092 `PanelGround`): savannah's
+  `SwitcherPane` stays, always Liquid Glass and roomier; Search's follows
+  Settings › Glass. Same look with savannah's default glass on.
+- **⌘L in the floating field** (Search's #2231 `address.floatingOnCommand`):
+  savannah's Zen-style floating address (`FloatingAddress`) still decides
+  where a click and ⌘L edit; Search's switch, when on, also sends ⌘L to
+  the floating field. `Browser.edit(inAddressLine:)` keeps Search's
+  signature.
+- **The field over a pane** (Search's #2120 rounded cover, #2254 inset):
+  carried over to `OasisOmnibox` (`corner`, `squareTop`); the inset is
+  nought while the field is anchored over the bar.
+- **`Browser.closeGoing`** is no longer private: Close Duplicate Tabs
+  closes through it, as Close Tabs Below does.
+- **The field's clearance** (#2254): `App.windowFieldInset` asks
+  `OasisOmnibox.clearsColumn`, the same rule for savannah's wider field.
+- **Settings' section, erased**: `AnyView(content)` in `SettingsPanel.tabbed`;
+  with savannah's narrow-tab rows, Swift 6.2 found `body`'s type defined in
+  terms of itself. Try without it at the next merge.
+
 ## Where savannah's code goes
 
 | What | Where |
@@ -80,7 +101,7 @@ much of Search savannah changes, file by file.
    | --- | --- | --- |
    | `Omnibox` | `OasisOmnibox` (OasisOmnibox.swift) | Search's fixes to `Omnibox` don't reach `OasisOmnibox`: read Omnibox.swift's diff and carry over what applies |
    | `Trouble` (Stage.swift) | `ConnectionErrorPage` | the same, for the error page |
-   | `RestingLights` (Stage.swift) | `GreyLights` | the same, for the window's buttons while the app is behind |
+   | `RestingLights` (Stage.swift) | `GreyLights` | the same, for the window's buttons while the app is behind; savannah's grey them at rest only with Grey traffic lights on (off by default) |
    | `SiteCard`'s popover | `SiteHub` in `SiteHubPanel` | `SiteCardPanel` hands over to `SiteHubPanel` from marked lines |
 
 6. **Marked lines in place.** For behaviour inside Search's own functions
@@ -105,10 +126,20 @@ much of Search savannah changes, file by file.
 | Sidebar sizing | SidebarSizing.swift, SavannahSettings, SavannahSettingsControls | Prefs (stored settings), Side (`gap`, `pinGap`, `inset`, the helm), TabBar (`Helm`'s width, the inset), AddressLine, Lights (`centre` 16 in rather than 26, set by Sidebar sizing; `shift`), Design's `Metrics` | Search's Roomier tabs and the narrow column are the base |
 | Arc mode | ArcMode.swift, SavannahSettings, SavannahSettingsControls | Prefs (`arcMode`), Design (`Greys.chrome`: the raised greys), Spaces (`Browser.wash`: the gradient where a space has none), App (the card's corners, its shadow through CardEdge's `lifted`, CardHead's corners), PaneStage (the stage's cards' shadow, `ArcMode.lift`), Toolbar (CardHead's `corner`), Side (the live row's edge, the pinned squares' even grid, kept squares in a wide column, the spare room at the row's end), SplitTabItem (readable dim ink, the focused half's edge, Sidebar sizing's icon, a narrow one-line split's mark alone in the middle of its share, its cross in the mark's place) and AtRestLine (the port gives way before the host); sizes through SidebarSizing's defaults | Search's column, cards, space gradients and Liquid Glass are the base; Set Up Like Arc (Arc's habits) is Search's and stays apart |
 | The card with the sidebar closed | FoldedCard.swift | App (`edgeToEdge` answers no while `FoldedCard.keeps`); Tests/fold_card.py (folded: a card, gap and corners) | Search goes edge to edge and square with the column folded away; savannah keeps the card, as Zen and Arc do. Square window corners with the column folded away is still Search's setting |
+| Find on Page on glass | FindGlass.swift | Find (the pill on SwiftUI's Liquid Glass, centred); App (the bar's overlay centred, the marks' overlay); PaneStage (the bar centred, the marks' strip); PageFind (`marks`/`at` on Result, the page script's `savannahFlash` and `savannahMarks`, the match scrolled to the middle); FindStageTests (centred expectations) | Search puts the bar in the top trailing corner on white and scrolls a match only far enough to show it; savannah centres the bar on the Mac's Liquid Glass, marks every match down the edge, and centres and flashes the current one |
+| Liquid Glass sidebar | SideGlass.swift (FaviconTint too) | Prefs (`sideGlass`, read and read again); App (the `sideGlass` environment, and `sideGlassTab` for the pane's favicon colour); AddressLine (the column's address bar on glass); Side (PinSquare: each square a tile of glass, the live one brightest); LiquidTab (LiquidPane: SwiftUI's glass for the tab you're on, the spring's clock from a view of its own); SavannahSettings and its controls (the switch); FollowFileTests, SavannahSettingsTests | Search lays greys under the address bar and pinned squares and a clear AppKit pane under the tab you're on; savannah, with the switch on, puts all three on SwiftUI's Liquid Glass: clear for the address bar and the pins, regular for what you're on, with a breath of white, or the favourite's own favicon colour, slightly |
+| Clean look, the sidebar's side | CleanLook.swift (SidebarSide too), SavannahSettings, SavannahSettingsControls | Prefs (`cleanLook`, read and read again, put back as Arc mode is); App (the `cleanLook` environment); Side (back, forward and reload at the lights' row's far end, KeepLine dashed and shown under the pinned squares too, Clean look's New Tab row, Door's larger lighter symbols); TabBar (Helm's chevrons and its symbols' size); ColumnMenu (Move Sidebar to the Right or Left); Side's FoldDoor and `foldDoor` (as wide as back, forward and reload, Navigation icon size); AddressLine (the site in semibold, its buttons under the pointer); sizes through SidebarSizing's defaults; FollowFileTests | Search's column, its New tab position, the fold door and the keep line are the base; savannah's switch sets them the way the newest glass browsers lay out their sidebar, and puts them back |
+| Icons in right-click menus | MenuIcons.swift, SavannahSettings, SavannahSettingsControls, SavannahBench (`popmenu`) | Links (started at launch) | none in Search; macOS 27 hides menu pictures unless an item asks, so each item dressed asks |
+| The looks, shown | LookShowcase.swift | Settings (`section`: the three looks at the top of Appearance, one tagged line) | none in Search |
+| The welcome, cleaner | WelcomeClean.swift, SavannahBench (`welcomepage`) | Welcome (the page on one pane of SwiftUI's glass; the first page's line; the third page, Make it yours, in place of Two ways to hold it and Coming from Arc?; the shortcuts folded under one line); App (the page it opens at, for the bench) | Search's welcome pages are the base; Set Up Like Arc stays in Settings › Spaces & Pins |
 | Glass tuning, Transparency's range, the folded column's glass | GlassTune.swift, SavannahSettings | Glass (marked blocks), Prefs, Fold | Search's Glass, Transparency and Grain are the base |
 | The switcher's glass look | — | TabSwitcher (one marked region) | Search's switcher, restyled |
 | Copied address toast (⇧⌘C) | — | Browser (`announcedAddress`), App (the toast) | Search's "Address copied" line, replaced |
-| savannah's defaults | Defaults.swift | Prefs (`register`, `newTabAfterLast`, links as tabs, pin after the last tab) | — |
+| savannah's defaults | Defaults.swift | Prefs (`register` as it starts, after a new install is told from an old one and before any read, outside test worlds; Sidebar sizing's sizes and Glass tuning's kept even when empty, so the defaults don't come back; `newTabAfterLast`, links as tabs, pin after the last tab) | Search's defaults stay in Search's code; savannah's look (the clean look on Liquid Glass, Sidebar sizing's sizes, Glass tuning, the column's foot bare, tabs in high contrast and new ones on top, Spaces) is registered over them, with the sidebar on Search's left |
+| A private window's dashed edge | PrivateBorder.swift | App (one overlay over the window's view) | none in Search: a private window or tab looks like any other |
+| The space's colour picker | SpaceColourPicker.swift, SavannahBench (`spacecolour`) | SpaceGradient (`SpaceLookPopover.show`: savannah's picker as the popover's view, dark, above a click low in the window, shown for a run asked to be seen) | Search's SpaceLookPicker stays, unused; its look editing (`chooseLook`, `editGradient`, `setSpaceStrength`) is the base |
+| The New Tab menu | CleanNewTabMenu.swift (Close Duplicate Tabs too), CleanLook, SavannahBench (`newtabmenu`) | none: Browser's `summon`, `recentlyClosed`, `reopen`, `clearTabs` and `closingTogether` are called as they are | Search's Clear is its Close All Tabs |
+| The live pinned square's corners | — | LiquidTab (`LiveLensMark.corner`, the pane's radius), Side (`LiveMatch`'s corner, the pinned square's own) | Search's pane is 9 round for rows and squares alike |
 | Settings switch to VoiceOver, Settings in a narrow tab | SettingsFit.swift | Settings (`Switch`: its toggle role, On or Off, Space flips it, named after its `SettingRow`; the tab measured at its pane's width, its sections in a menu over the pane when too narrow for the rail, Find keeping its words and the keys as the rail comes and goes, `SettingRow`'s control under its words in a very narrow tab), Plate (`Line`: its switch named, its control under its words too), ExtensionsUI (an extension's switch named) | Search's own control, made a toggle to assistive technology and the keyboard as SwiftUI's Toggle is |
 | Updates off | — | Updater (`enabled`, off by the Info.plist's `SearchAllowsUpstreamUpdates`), Settings and the menu leave Updates out | savannah has no update feed of its own |
 

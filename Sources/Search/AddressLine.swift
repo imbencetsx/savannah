@@ -12,9 +12,9 @@ import SwiftUI
 //
 // A click there is ⌘L's editing, in place: the same field, the address in
 // it to type over, and the same suggestions hanging under the line rather
-// than in the middle of the page (Browser.inlineEdit). ⌘L types here too
-// while the line is on screen (idea 1435). A click anywhere else puts it away, as
-// Escape does. Search's own pages show their own address, and a tab with
+// than in the middle of the page (Browser.inlineEdit). ⌘L can use this line
+// or the floating field (#2200). A click anywhere else puts editing away,
+// as Escape does. Search's own pages show their own address, and a tab with
 // nothing in it what to type.
 
 enum AddressWidth: String, CaseIterable, Identifiable {
@@ -89,6 +89,9 @@ struct AddressLine: View {
         let trailing: AnyView?
         let cardAtEnd: Bool
         @Environment(\.greys) private var greys
+        @Environment(\.sideGlass) private var sideGlass // [savannah]
+        @Environment(\.cleanLook) private var cleanLook // [savannah]
+        @State private var hovering = false // [savannah] Clean look's buttons
         @State private var frame: CGRect = .zero
         @State private var clicks: Any?
         // [savannah] No `line` anchor: SiteHub's popover hangs from the button.
@@ -113,7 +116,7 @@ struct AddressLine: View {
                 } else {
                     // [savannah] begin: the site, in ink, sized, with the address as help
                     Text(site.isEmpty ? "Search or enter address" : site)
-                        .font(.system(size: inSidebar ? browser.prefs.sidebarSize(.addressText) : 13, weight: .medium))
+                        .font(.system(size: inSidebar ? browser.prefs.sidebarSize(.addressText) : 13, weight: cleanLook && inSidebar ? .semibold : .medium))
                         // The column's own faint ink, as New tab's: see-through,
                         // so it keeps its contrast on glass, where the opaque
                         // grey all but vanished into what is behind.
@@ -124,6 +127,8 @@ struct AddressLine: View {
                         .help(address)
                     // [savannah] end
                     Spacer(minLength: 0)
+                    // [savannah] Clean look: the buttons only under the pointer
+                    Group { // [savannah]
                     if let trailing { trailing }
                     // [savannah] begin: copy the page's address; in a narrow
                     // column the host keeps the room, and ⇧⌘C still copies
@@ -147,6 +152,8 @@ struct AddressLine: View {
                         }
                         // [savannah] end
                     }
+                    } // [savannah]
+                    .modifier(CleanLook.Reveal(hidden: cleanLook && inSidebar && !hovering)) // [savannah]
                 }
             }
             .opacity(FloatingAddress.covers(browser) ? 0 : 1) // [savannah] under Zen's field, the field's words alone
@@ -155,9 +162,12 @@ struct AddressLine: View {
             .padding(.trailing, browser.editingInline || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
-            .background(greys.hover, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .sideGlassGround(sideGlass && inSidebar, role: .address, corner: 9) { // [savannah] SideGlass
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.hover) // [savannah] Search: .background(greys.hover, in: …)
+            } // [savannah]
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
+            .onHover { hovering = $0 } // [savannah] Clean look
             .onTapGesture { FloatingAddress.click(browser, blank: tab.isBlank) } // [savannah] Zen's floating address
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.

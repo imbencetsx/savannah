@@ -34,6 +34,14 @@ struct OasisOmnibox: View {
         min(maximumWidth, max(0, width - 64))
     }
 
+    /// Centred on a window that wide, this field and its list stand clear
+    /// of a column that wide at the window's side, with a margin: Search's
+    /// `Omnibox.clearsColumn`, for this field's own width (#2254).
+    nonisolated static func clearsColumn(window: CGFloat, column: CGFloat) -> Bool {
+        guard column > 0 else { return true }
+        return (window - fieldWidth(in: window)) / 2 >= column + 14
+    }
+
     nonisolated static func fieldBottom(in height: CGFloat) -> CGFloat {
         height / 2 - fieldLift(in: height) + fieldHeight / 2
     }
@@ -59,8 +67,10 @@ struct OasisOmnibox: View {
         if #available(macOS 26, *) { return true }
         return false
     }
-    /// The dark glass, white type on it: before macOS 26.
-    private var dark: Bool { glass && !liquid }
+    /// White type on dark glass, whatever the page behind: a white page
+    /// must not wash the field out. Liquid Glass from macOS 26, in its dark
+    /// variant and tinted (FieldGlass); the dark backdrop before it.
+    private var dark: Bool { glass }
     private var moves: Bool { !reduceMotion && !Motion.reduced }
     private var hasSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil }
 
@@ -81,14 +91,22 @@ struct OasisOmnibox: View {
     /// wider than it, the suggestions under it. Nil: centred, as ever.
     var anchor: CGRect?
 
+    /// The page's card corners, for the cover over a pane (see CardClip):
+    /// cut to them, as the page under it is, not square over them. Nought
+    /// for a cover over more than a card (the whole window's field).
+    var corner: CGFloat = 0
+    var squareTop = false
+
     nonisolated static let anchoredHeight: CGFloat = 44
     /// The least the words typed get beside a site chip and the send button.
     nonisolated static let wordsRoom: CGFloat = 120
     nonisolated static let anchoredWidth: CGFloat = 600
 
     init(browser: Browser, over: Bool, fitted: Bool = false, tab: Tab.ID? = nil, listOnly: CGFloat? = nil, high: Bool = false,
-         anchor: CGRect? = nil) {
+         anchor: CGRect? = nil, corner: CGFloat = 0, squareTop: Bool = false) {
         self.anchor = anchor
+        self.corner = corner
+        self.squareTop = squareTop
         self.high = high
         self.browser = browser
         self.typing = browser.typing
@@ -140,8 +158,12 @@ struct OasisOmnibox: View {
                     // The page is still there, just out of the way.
                     // Or out of sight, for whoever asked (Settings › Hide
                     // the page behind the field).
-                    Rectangle()
+                    Metrics.cardOutline(corner, squareTop: squareTop)
                         .fill(browser.prefs.fieldHidesPage ? Palette.ground : .black.opacity(0.14))
+                        // The whole pane still puts the field away: the
+                        // page's view, cut round only to the eye, would take
+                        // a click in its corners.
+                        .contentShape(Rectangle())
                         .ignoresSafeArea(.all, edges: fitted ? [] : .all)
                         .onTapGesture { browser.dismiss() }
                         .transition(.opacity)
@@ -287,7 +309,7 @@ struct OasisOmnibox: View {
         .padding(.horizontal, 14)
         .frame(height: Self.anchoredHeight)
         .background {
-            if dark {
+            if dark && !liquid {
                 ZStack {
                     SearchFieldBackdrop(cornerRadius: 12).allowsHitTesting(false).accessibilityHidden(true)
                     shape.fill(.black.opacity(0.45))
@@ -303,6 +325,7 @@ struct OasisOmnibox: View {
             }
         }
         .modifier(FieldGlass(on: liquid, shape: shape, interactive: true))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         .overlay {
             shape.strokeBorder(.red.opacity(refused ? 0.35 : 0)).allowsHitTesting(false)
         }
@@ -375,7 +398,7 @@ struct OasisOmnibox: View {
         .padding(.leading, tight ? 14 : 28)
         .padding(.trailing, tight ? 8 : 19)
         .background {
-            if dark {
+            if dark && !liquid {
                 capsule.fill(
                     LinearGradient(stops: [
                         .init(color: .black.opacity(0.96), location: 0),
@@ -392,6 +415,7 @@ struct OasisOmnibox: View {
             }
         }
         .modifier(FieldGlass(on: liquid, shape: capsule, interactive: true))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         .overlay {
             if glass {
                 capsule.strokeBorder(glow, lineWidth: 2).blur(radius: 7)
@@ -427,7 +451,7 @@ struct OasisOmnibox: View {
 
     private var glow: AngularGradient {
         AngularGradient(
-            colors: colorScheme == .dark ? [.white, .white] : [.red, .orange, .pink, .purple, .red],
+            colors: dark || colorScheme == .dark ? [.white, .white] : [.red, .orange, .pink, .purple, .red],
             center: .center
         )
     }
@@ -451,7 +475,7 @@ struct OasisOmnibox: View {
             }
         }
         .background {
-            if dark {
+            if dark && !liquid {
                 SearchFieldBackdrop(cornerRadius: 18).allowsHitTesting(false).accessibilityHidden(true)
             } else if !liquid {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
@@ -466,6 +490,7 @@ struct OasisOmnibox: View {
         }
         .shadow(color: .black.opacity(liquid ? 0 : 0.10), radius: 24, y: 8)
         .modifier(FieldGlass(on: liquid, shape: shape))
+        .environment(\.colorScheme, dark ? .dark : colorScheme)
         // The overlay proposes the height of the capsule. Give the list
         // the room under it, while drawing the backing only around its rows.
         .frame(height: maxHeight, alignment: .top)
@@ -636,16 +661,22 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
     }
 }
 
-/// A pane of the Mac's Liquid Glass behind the content, from macOS 26;
-/// nothing before it, where the dark glass is drawn instead.
+/// A pane of the Mac's Liquid Glass behind the content, from macOS 26, in
+/// its dark variant and tinted darker still, so a white page behind it
+/// reads as smoke, not as fog; nothing before it, where the dark glass is
+/// drawn instead.
 private struct FieldGlass<S: Shape>: ViewModifier {
     let on: Bool
     let shape: S
     var interactive = false
 
+    /// How much black the glass carries.
+    static var tint: Color { .black.opacity(0.6) }
+
     func body(content: Content) -> some View {
         if #available(macOS 26, *), on {
-            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            let glass = Glass.regular.tint(Self.tint)
+            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content
         }
