@@ -3,7 +3,8 @@ import SwiftUI
 // The welcome, savannah's way: Search's pages (Welcome.swift), cleaner. Each
 // stands on one pane of the Mac's Liquid Glass; the first says what this is
 // in a line; the third makes the window yours, each choice a picture of it
-// (LookShowcase); and the fourth's long list of shortcuts is folded under
+// (LookShowcase) and its colour, which the stage behind turns to
+// (WelcomeStage); and the fourth's long list of shortcuts is folded under
 // one line.
 //
 // Search's WelcomePanel hooks in from four tagged lines.
@@ -39,6 +40,9 @@ enum WelcomeClean {
 /// tabs go, for the look that leaves that open.
 struct WelcomeLooks: View {
     @ObservedObject var prefs: Preferences
+    /// The window the welcome is in: its first space takes the colour
+    /// picked here (WelcomeColour).
+    @ObservedObject var browser: Browser
 
     var body: some View {
         let look = WindowLook.current(prefs)
@@ -53,6 +57,10 @@ struct WelcomeLooks: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             LookChoices(prefs: prefs)
+            VStack(alignment: .leading, spacing: 8) {
+                label("Colour")
+                WelcomeColour(browser: browser)
+            }
             HStack(alignment: .top, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
                     label("Light or dark")

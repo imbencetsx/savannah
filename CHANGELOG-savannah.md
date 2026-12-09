@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- The welcome is a stage: a savanna's evening of slow-drifting lights
+  under a fine grain behind its pane of glass, the icon rising in with a
+  breathing glow, the name set down a letter at a time, and the page
+  you're on a longer dot. Make it yours has a colour for the first space,
+  and the lights turn to it. Still with Reduce Motion.
+  `swift test --filter WelcomeStageTests`
 - Tab groups lie among the tabs, under the dashed line and over the New
   Tab row, not up with the pins; Clear still keeps them. Each is set apart
   by a soft card, a rail down its tabs in its colour and a dot by its

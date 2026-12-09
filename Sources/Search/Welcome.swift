@@ -56,7 +56,7 @@ struct WelcomePanel: View {
 
     var body: some View {
         ZStack {
-            Palette.ground.ignoresSafeArea()
+            WelcomeBackdrop(browser: browser).ignoresSafeArea() // [savannah] Search: Palette.ground, plain
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -64,7 +64,7 @@ struct WelcomePanel: View {
                     switch page {
                     case 0: welcome
                     case 1: bring
-                    case 2: WelcomeLooks(prefs: prefs) // [savannah] Search: hold
+                    case 2: WelcomeLooks(prefs: prefs, browser: browser) // [savannah] Search: hold
                     case 3: links
                     default: early
                     }
@@ -94,15 +94,9 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Image(nsImage: NSApp.applicationIconImage) // [savannah]
-                // [savannah] begin
-                .resizable()
-                .frame(width: 72, height: 72)
-                // [savannah] end
+            WelcomeIcon() // [savannah] rising in, its glow breathing (WelcomeStage.swift)
             VStack(spacing: 10) {
-                Text(BrowserBrand.name) // [savannah]
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(Palette.ink)
+                WelcomeTitle(text: BrowserBrand.name) // [savannah] a letter at a time; Search: its name at 34, medium
                 Text(WelcomeClean.line) // [savannah] Search: "A browser with nothing in the way. …"
                     .font(.system(size: 14.5))
                     .foregroundStyle(Palette.muted)
@@ -331,13 +325,7 @@ struct WelcomePanel: View {
 
     private var foot: some View {
         HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(0..<pages, id: \.self) { i in
-                    Circle()
-                        .fill(i == page ? Palette.ink : Palette.faint.opacity(0.6))
-                        .frame(width: 6, height: 6)
-                }
-            }
+            WelcomeDots(pages: pages, page: page) // [savannah] Search: six-point dots, all round
             Spacer()
             if page > 0 {
                 Button("Back") { forward = false; page -= 1 }
