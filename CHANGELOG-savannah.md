@@ -11,9 +11,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - While a page loads, a refresh as much as a link, the address bar's
   foot, the straight edge between its curves, fills from the left as far
-  as the page has come, in the accent colour's shades flowing along it
-  with a white glint; once the page is in, the light runs to the end and
-  fades. Still with Reduce Motion. `swift test --filter "AddressGlowTests|LoadProgressTests"`
+  as the page has come, in the space's colour and a whitened tint of it
+  flowing along with a white glint (white in a dark window with no
+  colour, a soft dark line in a light one); once the page is in, the
+  light runs to the end and fades. Still with Reduce Motion. `swift test --filter "AddressGlowTests|LoadProgressTests"`
 
 ### Changed
 

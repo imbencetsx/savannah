@@ -3,27 +3,37 @@ import SwiftUI
 import XCTest
 @testable import Search
 
-/// The address bar's loading glow (AddressGlow): the accent colour's shades,
-/// with a white glint to be seen moving.
+/// The address bar's loading glow (AddressGlow): a space's colours with
+/// their whitened tints and a white glint; the window's own ink without.
 @MainActor
 final class AddressGlowTests: XCTestCase {
-    func testAPlainColourFlowsWithAGlintAndBackToItself() {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
+    func testAPlainColourFlowsWithItsTintAndAGlint() {
         let blue = Spaces.colours[1]
-        let tones = AddressGlow.tones([blue])
-        XCTAssertEqual(tones.count, 3, "the colour, the glint, the colour again")
+        let tones = AddressGlow.tones([blue], dark: true)
+        XCTAssertEqual(tones.count, 3, "the colour, its tint, the glint")
         XCTAssertEqual(tones.first, blue)
-        XCTAssertEqual(tones.last, blue)
+        XCTAssertEqual(tones[1], AddressGlow.whitened(blue))
     }
 
-    func testTheAccentComesInThreeShadesAroundItself() {
-        let shades = AddressGlow.accent(.systemRed)
-        XCTAssertEqual(shades.count, 3)
-        XCTAssertEqual(shades[1], Color(nsColor: NSColor.systemRed.usingColorSpace(.sRGB)!))
-        XCTAssertEqual(AddressGlow.tones(shades).count, 4, "the shades and the glint")
+    func testNoColourIsWhiteOnDarkAndDarkOnLight() {
+        XCTAssertEqual(AddressGlow.tones([], dark: true).last, .white.opacity(0.95))
+        XCTAssertEqual(AddressGlow.tones([], dark: false).last, .black.opacity(0.6))
     }
 
-    func testNoColoursTakesTheAccent() {
-        XCTAssertEqual(AddressGlow.tones([]).count, 4)
+    func testWhitenedIsAboutHalfwayToWhite() {
+        let tint = NSColor(AddressGlow.whitened(Color(red: 0, green: 0, blue: 0))).usingColorSpace(.sRGB)!
+        XCTAssertEqual(tint.redComponent, 0.5, accuracy: 0.1, "lighter, but still its colour")
+    }
+
+    func testTheSpaceOnScreenGivesItsColours() {
+        let browser = Browser(record: WindowRecord())
+        defer { browser.closeAll() }
+        _ = AddressGlow.colours(for: browser)
     }
 }
 

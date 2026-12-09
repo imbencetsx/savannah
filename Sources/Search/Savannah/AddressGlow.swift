@@ -3,7 +3,7 @@ import WebKit
 
 // [savannah] While the page loads, a refresh as much as a link, the
 // address bar's foot lights up from its left as far as the page has come,
-// in the accent colour's shades flowing along it; once the page is in, the light
+// in the space's colours flowing along it, white where it has none; once the page is in, the light
 // runs to the end and lets go. Drawn over the bar and never in the way of
 // a click; with Reduce Motion, the colours stand still.
 
@@ -11,12 +11,12 @@ struct AddressGlow: View {
     @ObservedObject var nav: Navigation
     /// The tab whose page it follows: its view is read as a load starts.
     let tab: Tab
-    /// The colours flowing along it: the accent's, as Search's loading line
-    /// wears it.
+    /// The space's colours, or none: the window's own ink then.
     let colours: [Color]
     /// The bar's corners: the light keeps to the straight between them.
     let corner: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @StateObject private var progress = LoadProgress()
     @State private var on = false
     /// How far the light reaches, 0 to 1, as drawn.
@@ -98,7 +98,7 @@ struct AddressGlow: View {
     /// The colours running along: the gradient twice, side by side, slid
     /// by `phase` of its width, so it flows without a seam.
     private func flow(width: CGFloat, phase: Double) -> some View {
-        let tones = Self.tones(colours)
+        let tones = Self.tones(colours, dark: scheme == .dark)
         let gradient = LinearGradient(colors: tones + [tones[0]], startPoint: .leading, endPoint: .trailing)
         return HStack(spacing: 0) {
             gradient.frame(width: width)
@@ -109,20 +109,35 @@ struct AddressGlow: View {
         .clipped()
     }
 
-    /// The colours to flow between, with a white glint among them so the
-    /// line is seen to move even in one plain colour.
-    static func tones(_ colours: [Color]) -> [Color] {
-        let given = colours.isEmpty ? accent() : colours
-        return given + [.white.opacity(0.9)] + (given.count == 1 ? given : [])
+    /// The colours to flow between. A space's colours each with a lighter,
+    /// whitened tint of itself and a white glint, so the line is seen to
+    /// move; none, the window's own ink: white on dark, a soft dark line on
+    /// light, where white wouldn't show.
+    static func tones(_ colours: [Color], dark: Bool) -> [Color] {
+        guard !colours.isEmpty else {
+            return dark ? [.white.opacity(0.45), .white.opacity(0.95)]
+                        : [.black.opacity(0.25), .black.opacity(0.6)]
+        }
+        return colours.flatMap { [$0, whitened($0)] } + [.white.opacity(0.9)]
     }
 
-    /// The accent colour, as Search's loading line takes it, in three
-    /// shades: deeper, itself, lighter.
-    static func accent(_ base: NSColor = .controlAccentColor) -> [Color] {
-        let colour = base.usingColorSpace(.sRGB) ?? .systemBlue
-        return [colour.blended(withFraction: 0.25, of: .black) ?? colour,
-                colour,
-                colour.blended(withFraction: 0.45, of: .white) ?? colour].map { Color(nsColor: $0) }
+    /// A colour halfway to white.
+    static func whitened(_ colour: Color) -> Color {
+        let base = NSColor(colour).usingColorSpace(.sRGB) ?? .white
+        return Color(nsColor: base.blended(withFraction: 0.5, of: .white) ?? base)
+    }
+
+    /// The colours of the space on screen, as its wash wears them; none
+    /// where it has no colour of its own.
+    @MainActor static func colours(for browser: Browser) -> [Color] {
+        switch browser.wash {
+        case .colour(let index)? where Spaces.colours.indices.contains(index) && index > 0:
+            return [Spaces.colours[index]]
+        case .gradient(let gradient)?:
+            return gradient.colours.map(SpaceColourPicker.colour)
+        default:
+            return []
+        }
     }
 }
 
