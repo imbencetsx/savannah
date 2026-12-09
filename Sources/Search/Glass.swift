@@ -120,6 +120,11 @@ struct GlassGround: View {
     var floatingCorner: CGFloat? // [savannah]
     /// The window's, for the colour to go with a swipe (WashMix.swift).
     var mix: WashMix? = nil
+    /// The space it lies under: its own Transparency and Grain (SpaceGlass). // [savannah]
+    var space: UUID? = nil // [savannah]
+    @ObservedObject private var spaceGlass = SpaceGlass.shared // [savannah]
+    private var clear: Double { spaceGlass.clear(space, prefs) } // [savannah]
+    private var grain: Double { spaceGlass.grain(space, prefs) } // [savannah]
     @Environment(\.washStrength) private var strength
     @Environment(\.washRoom) private var room
     @Environment(\.colorScheme) private var scheme
@@ -148,7 +153,7 @@ struct GlassGround: View {
     private var backingOpacity: Double {
         let floating = floatingCorner != nil
         let minimum = scheme == .dark ? (floating ? 0.30 : 0.50) : 0.08
-        return minimum + (Self.solidTint - minimum) * (1 - prefs.glassClear)
+        return minimum + (Self.solidTint - minimum) * (1 - clear) // [savannah] the space's own
     }
     // [savannah] end
 
@@ -171,7 +176,7 @@ struct GlassGround: View {
                     tint(look)
                 }
             }
-            .opacity(Self.tintOpacity(clear: prefs.glassClear, style: prefs.glassStyle))
+            .opacity(Self.tintOpacity(clear: clear, style: prefs.glassStyle)) // [savannah] the space's own
             // Glass tuning (experimental, GlassTune.swift): your colour,
             // then lighter or darker, over the tint and under the grain.
             let tune = prefs.activeGlassTune
@@ -184,10 +189,10 @@ struct GlassGround: View {
                 Color.black.opacity(-tune.brightness * GlassTune.mostDark)
             }
             // [savannah] end
-            if prefs.glassGrain > 0 {
+            if grain > 0 { // [savannah] the space's own
                 Image(nsImage: Grain.tile)
                     .resizable(resizingMode: .tile)
-                    .opacity(prefs.glassGrain * Self.mostGrain)
+                    .opacity(grain * Self.mostGrain) // [savannah] the space's own
             }
         }
         .allowsHitTesting(false)

@@ -111,12 +111,12 @@ struct GroupCard: View {
         let ink = GroupInk.colour(colour)
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         ZStack(alignment: .topLeading) {
+            // A pane of real Liquid Glass, its colour in the glass; before
+            // macOS 26, Search's wash for a coloured group (groupWash) and
+            // the faintest card for a plain one.
             Color.clear
-            // Search's own wash stays for a coloured group (groupWash); a
-            // plain one gets the faintest card of its own.
-            if ink == nil {
-                shape.fill(scheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
-            }
+                .realGlass(in: shape, tint: ink.map { $0.opacity(scheme == .dark ? 0.22 : 0.16) },
+                           otherwise: ink == nil ? (scheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04)) : .clear)
             if open {
                 Capsule()
                     .fill((ink ?? Palette.muted).opacity(ink == nil ? 0.45 : 0.9))
@@ -151,5 +151,14 @@ struct GroupPlus: View {
         .help("New Tab in Group")
         .accessibilityLabel("New Tab in Group")
         .transition(.opacity)
+    }
+}
+
+extension GroupCard {
+    /// Whether the card is real glass, and so takes the group's colour in
+    /// itself: Search's flat wash is then left undrawn (Side.groupWash).
+    static var glass: Bool {
+        if #available(macOS 26, *) { return true }
+        return false
     }
 }

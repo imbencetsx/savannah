@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // The welcome, savannah's way: Search's pages (Welcome.swift), cleaner. Each
@@ -12,16 +13,30 @@ import SwiftUI
 /// A welcome page on one pane of the Mac's Liquid Glass; on the wash before
 /// macOS 26.
 struct WelcomeCard: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        let padded = content
+        content
             .padding(.horizontal, 36)
             .padding(.vertical, 32)
-        if #available(macOS 26, *) {
-            padded.glassEffect(.regular, in: shape)
-        } else {
-            padded.background(Palette.wash, in: shape)
-        }
+            .background {
+                if scheme == .dark { shape.fill(.black.opacity(0.38)) }
+            }
+            .realGlass(in: shape, otherwise: Palette.wash)
+    }
+}
+
+/// Welcome text sits over moving colours rather than the browser's grey ground.
+enum WelcomeContrast {
+    static let detail = ink(light: 0.29, dark: 0.92)
+    static let quiet = ink(light: 0.34, dark: 0.87)
+
+    private static func ink(light: CGFloat, dark: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor(white: isDark ? dark : light, alpha: 1)
+        })
     }
 }
 
@@ -53,10 +68,11 @@ struct WelcomeLooks: View {
                     .foregroundStyle(Palette.ink)
                 Text("Pick how the window looks. All of it can be changed any time in Settings › Appearance.")
                     .font(.system(size: 13.5))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(WelcomeContrast.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
             LookChoices(prefs: prefs)
+                .environment(\.glassCards, true)
             VStack(alignment: .leading, spacing: 8) {
                 label("Colour")
                 WelcomeColour(browser: browser)
@@ -85,7 +101,7 @@ struct WelcomeLooks: View {
     private func label(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(Palette.faint)
+            .foregroundStyle(WelcomeContrast.quiet)
             .textCase(.uppercase)
             .tracking(0.6)
     }
@@ -124,7 +140,7 @@ struct WelcomeMore<Content: View>: View {
                     Text("Shortcuts worth knowing")
                         .font(.system(size: 12.5, weight: .medium))
                 }
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(WelcomeContrast.detail)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

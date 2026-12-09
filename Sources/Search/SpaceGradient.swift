@@ -550,6 +550,7 @@ struct ColourSwatches: View {
 struct SpaceLookPicker: View {
     @ObservedObject var browser: Browser
     let id: UUID
+    @ObservedObject private var spaceGlass = SpaceGlass.shared // [savannah] each space's own glass
     @State private var customOpen: Bool
     /// The colour the swatches below the wells set.
     @State private var well = 0
@@ -611,12 +612,14 @@ struct SpaceLookPicker: View {
 
             // With the window as glass (Settings › Appearance › Window ›
             // Glass): how much of the colour lies over it, and its grain.
-            // For every space alike, as the glass is the window's.
+            // [savannah] begin: each space's own (SpaceGlass); Search's were for
+            // every space alike, as the glass is the window's.
+            // [savannah] end
             if browser.prefs.glass {
                 section("Glass") {
                     VStack(alignment: .leading, spacing: 10) {
-                        GlassSlider(name: "Transparency", value: Binding(get: { browser.prefs.glassClear }, set: { browser.prefs.glassClear = $0 }))
-                        GlassSlider(name: "Grain", value: Binding(get: { browser.prefs.glassGrain }, set: { browser.prefs.glassGrain = $0 }))
+                        GlassSlider(name: "Transparency", value: SpaceGlass.shared.clearBinding(space.id, browser.prefs)) // [savannah] the space's own
+                        GlassSlider(name: "Grain", value: SpaceGlass.shared.grainBinding(space.id, browser.prefs)) // [savannah] the space's own
                     }
                 }
             }
@@ -662,7 +665,7 @@ struct SpaceLookPicker: View {
             shape.fill(browser.glassy || browser.asCards ? Palette.frame : Palette.ground)
             if !none {
                 if browser.glassy {
-                    PickerGlassTint(look: space.look, clear: browser.prefs.glassClear, style: browser.prefs.glassStyle) // [savannah]
+                    PickerGlassTint(look: space.look, clear: SpaceGlass.shared.clear(space.id, browser.prefs), style: browser.prefs.glassStyle) // [savannah]
                         .clipShape(shape)
                 } else {
                     SpaceWash(look: space.look)

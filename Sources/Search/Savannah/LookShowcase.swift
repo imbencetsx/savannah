@@ -84,6 +84,8 @@ private struct LookCard: View {
     let chosen: Bool
     let act: () -> Void
     @State private var hovering = false
+    /// On the welcome, each card is a pane of real glass.
+    @Environment(\.glassCards) private var glassCards
 
     var body: some View {
         Button(action: act) {
@@ -99,17 +101,19 @@ private struct LookCard: View {
                 HStack(spacing: 6) {
                     Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 12))
-                        .foregroundStyle(chosen ? Color.accentColor : Palette.muted)
+                        .foregroundStyle(chosen ? Color.accentColor : (glassCards ? WelcomeContrast.quiet : Palette.muted))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(look.title)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Palette.ink)
                         Text(look.detail)
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Palette.muted)
+                            .foregroundStyle(glassCards ? WelcomeContrast.detail : Palette.muted)
                     }
                 }
             }
+            .padding(glassCards ? 8 : 0)
+            .modifier(CardGlass(on: glassCards, chosen: chosen))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -294,6 +298,21 @@ struct WindowLookPicture: View {
     private struct Line: Shape {
         func path(in rect: CGRect) -> Path {
             Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
+        }
+    }
+}
+
+/// A look card's pane of glass on the welcome, the chosen one tinted.
+private struct CardGlass: ViewModifier {
+    let on: Bool
+    let chosen: Bool
+
+    func body(content: Content) -> some View {
+        if on {
+            content.realGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+                              tint: chosen ? Color.accentColor.opacity(0.18) : nil, interactive: true)
+        } else {
+            content
         }
     }
 }

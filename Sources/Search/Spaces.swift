@@ -1110,6 +1110,7 @@ extension Browser {
     /// here; its tabs are kept longer (Backups.Going).
     func deleteSpace(_ id: UUID, bySync: Bool = false) {
         guard canDeleteSpace(id) else { return }
+        SpaceGlass.shared.forget(id) // [savannah] its own Transparency and Grain
         // Asked before the list changes: whether its store is its own or
         // the profile's, which stays.
         let shared = !Spaces.ownsStore(id)

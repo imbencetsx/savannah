@@ -15,13 +15,13 @@ struct WelcomeBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The savanna at dusk: sun, ember, rose, dusk and grass.
+    /// The savanna at dusk: its sun in oranges, its grass in greens.
     static let evening: [Color] = [
-        Color(red: 0.98, green: 0.62, blue: 0.24),
-        Color(red: 0.93, green: 0.36, blue: 0.33),
-        Color(red: 0.86, green: 0.33, blue: 0.56),
-        Color(red: 0.42, green: 0.30, blue: 0.86),
-        Color(red: 0.18, green: 0.62, blue: 0.58),
+        Color(red: 0.98, green: 0.58, blue: 0.20),
+        Color(red: 0.24, green: 0.70, blue: 0.38),
+        Color(red: 0.95, green: 0.42, blue: 0.16),
+        Color(red: 0.55, green: 0.80, blue: 0.30),
+        Color(red: 0.10, green: 0.52, blue: 0.36),
     ]
 
     /// The lights' colours: the space's, each with a lighter tint of
@@ -67,6 +67,12 @@ struct WelcomeBackdrop: View {
             WelcomeGrain()
                 .opacity(dark ? 0.22 : 0.16)
                 .blendMode(.overlay)
+        }
+        .overlay(alignment: .bottom) {
+            if dark {
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 140)
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -170,7 +176,7 @@ struct WelcomeDots: View {
         HStack(spacing: 6) {
             ForEach(0..<pages, id: \.self) { index in
                 Capsule()
-                    .fill(index == page ? Palette.ink : Palette.faint.opacity(0.6))
+                    .fill(index == page ? Palette.ink : WelcomeContrast.quiet.opacity(0.72))
                     .frame(width: index == page ? 20 : 6, height: 6)
             }
         }

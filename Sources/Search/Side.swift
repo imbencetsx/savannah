@@ -561,9 +561,9 @@ struct SideBar: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // On glass the window's ground shows through (Glass.swift).
                 if browser.columnGlass {
-                    GlassGround(prefs: prefs, look: browser.wash, frosted: true, mix: browser.washMix)
+                    GlassGround(prefs: prefs, look: browser.wash, frosted: true, mix: browser.washMix, space: browser.space.id) // [savannah] space
                 } else if browser.foldedColumnGlass { // [savannah] a folded column floats on glass
-                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner, mix: browser.washMix) // [savannah]
+                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner, mix: browser.washMix, space: browser.space.id) // [savannah]
                 } else if browser.homeCanShow && !browser.folded {
                     HomeBlend(mix: browser.washMix, atRest: overHome) {
                         if browser.columnGround { onFrame ? Palette.frame : Palette.ground }
@@ -2077,7 +2077,7 @@ struct SideBar: View {
 
     @ViewBuilder
     private func groupWash(_ colour: Int?) -> some View {
-        if let colour, let opacity = Spaces.wash(colour, dark: colourScheme == .dark) {
+        if let colour, let opacity = Spaces.wash(colour, dark: colourScheme == .dark), icons || !GroupCard.glass { // [savannah] the glass card has it (GroupPolish.swift)
             RoundedRectangle(cornerRadius: icons ? 6 : 9, style: .continuous)
                 .fill(Spaces.colours[colour].opacity(opacity))
                 .allowsHitTesting(false)

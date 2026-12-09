@@ -35,6 +35,8 @@ struct SpaceColourPicker: View {
     static let chroma = 0.18
 
     @State private var dragging: Int?
+    /// Its Transparency and Grain are the space's own.
+    @ObservedObject private var spaceGlass = SpaceGlass.shared
 
     private var space: Space { browser.spaces.first { $0.id == id } ?? browser.space }
 
@@ -62,7 +64,7 @@ struct SpaceColourPicker: View {
                     WaveSlider(value: grain, symbol: "circle.dotted", name: "Grain", wavy: true,
                                step: browser.prefs.glass ? 0.1 : 1)
                     if browser.prefs.glass {
-                        WaveSlider(value: Binding(get: { browser.prefs.glassClear }, set: { browser.prefs.glassClear = $0 }),
+                        WaveSlider(value: SpaceGlass.shared.clearBinding(id, browser.prefs),
                                    symbol: "square.on.square.intersection.dashed", name: "Transparency", wavy: false)
                     }
                 }
@@ -275,11 +277,11 @@ struct SpaceColourPicker: View {
 
     // MARK: grain
 
-    /// The glass's grain with the window as glass; otherwise the
-    /// gradient's, which is on or off.
+    /// The space's own grain on the glass with the window as glass
+    /// (SpaceGlass); otherwise the gradient's, which is on or off.
     private var grain: Binding<Double> {
         if browser.prefs.glass {
-            return Binding(get: { browser.prefs.glassGrain }, set: { browser.prefs.glassGrain = $0 })
+            return SpaceGlass.shared.grainBinding(id, browser.prefs)
         }
         // On or off, past the middle or not (VoiceOver steps it whole:
         // `grainStep`).
