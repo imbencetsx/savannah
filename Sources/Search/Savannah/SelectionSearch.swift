@@ -209,7 +209,7 @@ struct SelectionSearchButton: View {
 }
 
 /// The floating new tab field's glass: the Mac's Liquid Glass in its dark
-/// variant, tinted darker still, from macOS 26; dark and blurred before it.
+/// variant, tinted a little darker, from macOS 26; dark and blurred before it.
 private struct SelectionGlass: ViewModifier {
     /// A squircle, not a pill.
     static let shape = Squircle.shape(13)
@@ -218,12 +218,12 @@ private struct SelectionGlass: ViewModifier {
         let shape = Self.shape
         if #available(macOS 26, *) {
             content
-                .glassEffect(SwiftUI.Glass.regular.tint(.black.opacity(0.6)).interactive(), in: shape)
+                .glassEffect(SwiftUI.Glass.regular.tint(DarkGlass.tint).interactive(), in: shape)
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
-                .background(Color.black.opacity(0.6), in: shape)
+                .background(DarkGlass.tint, in: shape)
                 .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         }

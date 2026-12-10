@@ -57,4 +57,10 @@ final class SelectionSearchTests: XCTestCase {
         SelectionSearch.wanted = false
         XCTAssertFalse(SelectionSearch.wanted)
     }
+
+    /// The dark glass lets the page through, but white still reads on it.
+    func testDarkGlassIsSmokeNotInk() {
+        XCTAssertLessThan(DarkGlass.shade, 0.6)
+        XCTAssertGreaterThan(DarkGlass.shade, 0.3)
+    }
 }

@@ -9,6 +9,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- savannah's dark glass is lighter: the floating address field and the
+  Search button over selected words carry one shade of black (`DarkGlass`,
+  0.42 where it was 0.6), so the page shows through them like smoke.
+  `swift test --filter SelectionSearchTests`
 - Squircles, not pills, all through the app: every capsule, Search's and
   savannah's, is a rounded rectangle with Apple's continuous corners, its
   corners a share of its height (small dots and bars stay round). The

@@ -314,7 +314,7 @@ struct OasisOmnibox: View {
             if dark && !liquid {
                 ZStack {
                     SearchFieldBackdrop(cornerRadius: 12).allowsHitTesting(false).accessibilityHidden(true)
-                    shape.fill(.black.opacity(0.45))
+                    shape.fill(.black.opacity(0.32))
                 }
                 .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
             } else if !liquid {
@@ -665,6 +665,14 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
     }
 }
 
+/// How much black savannah's dark glass carries: the floating field and
+/// the Search button over selected words, one shade so they match. Light
+/// enough that the page shows through, dark enough that white reads on it.
+enum DarkGlass {
+    static let shade: Double = 0.42
+    static var tint: Color { .black.opacity(shade) }
+}
+
 /// A pane of the Mac's Liquid Glass behind the content, from macOS 26, in
 /// its dark variant and tinted darker still, so a white page behind it
 /// reads as smoke, not as fog; nothing before it, where the dark glass is
@@ -675,7 +683,7 @@ private struct FieldGlass<S: Shape>: ViewModifier {
     var interactive = false
 
     /// How much black the glass carries.
-    static var tint: Color { .black.opacity(0.6) }
+    static var tint: Color { DarkGlass.tint }
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *), on {
