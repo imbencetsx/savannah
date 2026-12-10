@@ -9,6 +9,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- A popup asked for again replays its pop: ⇧⌘C pressed over and over
+  (or any line put up again) springs the one toast up once more, and ⌘F
+  with the bar open does the same, never a second one. `swift test
+  --filter GroupPolishTests`
 - Popups wear the floating field's own glass: in dark mode its smoke,
   in light mode white frost with a soft shadow (the new tab field too),
   the space's colour in either. They pop in at once, from a touch smaller

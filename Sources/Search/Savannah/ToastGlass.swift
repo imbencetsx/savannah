@@ -46,7 +46,12 @@ struct ToastGlass<S: InsettableShape>: ViewModifier {
 /// clears in a tenth of a second. With Reduce Motion, it is simply there.
 struct PopIn: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Ticks each time the popup is asked for again while it is up
+    /// (PopAgain): it pops once more where it stands, not a second one.
+    @Environment(\.popAgain) private var again
     @State private var shown = false
+    /// Snapped small for a replay, then sprung back to its size.
+    @State private var squeezed = false
 
     /// The size it springs from.
     static let from: CGFloat = 0.9
@@ -61,9 +66,58 @@ struct PopIn: ViewModifier {
         content
             .scaleEffect(shown || still ? 1 : Self.from)
             .animation(still ? nil : Self.spring, value: shown)
+            .scaleEffect(squeezed ? Self.from : 1)
             .opacity(shown || still ? 1 : 0)
             .animation(still ? nil : .easeOut(duration: Self.fade), value: shown)
             .onAppear { shown = true }
+            .onChange(of: again) { _, _ in replay() }
+    }
+
+    /// Pressed again: snaps a touch smaller at once, and springs back, as
+    /// it came in; however fast the keys come, it is one popup.
+    private func replay() {
+        guard !still, shown else { return }
+        var snap = Transaction()
+        snap.disablesAnimations = true
+        withTransaction(snap) { squeezed = true }
+        DispatchQueue.main.async {
+            withAnimation(Self.spring) { squeezed = false }
+        }
+    }
+}
+
+/// How many times each window's popups have been asked for: a toast's
+/// words put up again (⇧⌘C pressed over and over), so the one up replays
+/// its pop rather than a second coming. ⌘F counts its own (findFocus).
+@MainActor final class PopAgain: ObservableObject {
+    static let shared = PopAgain()
+    @Published private(set) var announced: [ObjectIdentifier: Int] = [:]
+
+    /// A line or toast put up in this window, again or the first time.
+    static func announce(in browser: Browser) {
+        shared.announced[ObjectIdentifier(browser), default: 0] += 1
+    }
+
+    func announced(in browser: Browser) -> Int {
+        announced[ObjectIdentifier(browser)] ?? 0
+    }
+}
+
+/// Hands a window's announcement count down to its toast and line, which
+/// replay their pop on it (PopIn).
+struct AnnouncedAgain: ViewModifier {
+    @ObservedObject private var again = PopAgain.shared
+    let browser: Browser
+
+    func body(content: Content) -> some View {
+        content.environment(\.popAgain, again.announced(in: browser))
+    }
+}
+
+extension View {
+    /// Replays the popup's pop each time this window puts up words again.
+    func announcedAgain(in browser: Browser) -> some View {
+        modifier(AnnouncedAgain(browser: browser))
     }
 }
 
@@ -154,4 +208,6 @@ extension EnvironmentValues {
     /// The colour a window's popups are tinted: its space's, or none for
     /// plain glass (PopupGlass).
     @Entry var popupTint: Color? = nil
+    /// Ticks when the popup is asked for again while up (PopIn replays).
+    @Entry var popAgain = 0
 }

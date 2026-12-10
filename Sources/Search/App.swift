@@ -1571,6 +1571,7 @@ struct ContentView: View {
         return ZStack {
             if let address = browser.announcedAddress, let text = browser.announcement {
                 CopiedAddressToast(address: address, text: text, tint: ToastTint.colour(for: browser))
+                    .announcedAgain(in: browser)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity)) // it pops in on its glass (PopIn)
             }
         }
@@ -1606,6 +1607,7 @@ struct ContentView: View {
                 .padding(.horizontal, 15)
                 .padding(.vertical, 9)
                 .toastGlass(ToastTint.colour(for: browser), in: ToastShape.shape) // [savannah] Search: Palette.ground, a hairline and a shadow
+                .announcedAgain(in: browser) // [savannah] the same words again: it pops once more (PopIn)
                 // Comes into focus where it stands, and goes out of it: no
                 // travel, so it doesn't rise from or sink into the edge. With
                 // Reduce Motion, a plain fade.

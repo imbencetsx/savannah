@@ -90,4 +90,17 @@ final class GroupPolishTests: XCTestCase {
     func testPopupsTakeTheWindowsTint() {
         XCTAssertNil(EnvironmentValues().popupTint)
     }
+
+    /// ⇧⌘C over and over: each time counts, so the toast up replays its pop.
+    func testAnnouncingAgainCountsForThatWindowOnly() {
+        let one = Browser(record: WindowRecord())
+        let two = Browser(record: WindowRecord())
+        defer { one.closeAll(); two.closeAll() }
+        let before = PopAgain.shared.announced(in: one)
+        one.announce("Copied")
+        one.announce("Copied")
+        XCTAssertEqual(PopAgain.shared.announced(in: one), before + 2)
+        XCTAssertEqual(PopAgain.shared.announced(in: two), 0)
+        XCTAssertEqual(EnvironmentValues().popAgain, 0)
+    }
 }

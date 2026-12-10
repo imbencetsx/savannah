@@ -3430,6 +3430,7 @@ final class Browser: NSObject, ObservableObject {
             announcedAddress = address // [savannah]
             announcedTab = tab
         }
+        PopAgain.announce(in: self) // [savannah] the toast up replays its pop, not a second one
         hush?.cancel()
         let work = DispatchWorkItem { [weak self] in
             withAnimation(Browser.lineMotion) {

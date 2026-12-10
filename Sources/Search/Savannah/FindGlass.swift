@@ -123,6 +123,8 @@ struct FindGlassPill: ViewModifier {
         // The copy toast's glass, tinted the space's colour, whatever the
         // window's own look (PopupGlass).
         content.toastGlass(ToastTint.colour(for: browser), in: Capsule())
+            // ⌘F again with the bar up: it pops once more (PopIn).
+            .environment(\.popAgain, browser.findFocus)
     }
 }
 
