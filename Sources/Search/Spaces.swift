@@ -198,8 +198,12 @@ enum Spaces {
         guard let data = try? JSONEncoder().encode(spaces) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         Backups.before(replacing: file, with: data.count)
-        if (try? data.write(to: file, options: .atomic)) != nil { Backups.wrote(file, data) }
-        MainActor.assumeIsolated { known = Dictionary(spaces.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        let saved = (try? data.write(to: file, options: .atomic)) != nil // [savannah]
+        if saved { Backups.wrote(file, data) } // [savannah]
+        MainActor.assumeIsolated { // [savannah] begin: every persisted removal also removes its glass settings
+            known = Dictionary(spaces.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            if saved { SpaceGlass.shared.forgetRemoved(keeping: Set(known.keys)) }
+        } // [savannah] end
         // Every window's list follows (see Browser.init).
         NotificationCenter.default.post(name: changed, object: spaces)
     }
@@ -433,10 +437,10 @@ struct Parked {
         let keptIDs = Set(kept.map(\.id))
         var members: [UUID: [Tab]] = [:]
         var loose: [Tab] = []
-        for tab in tabs where tab.pin == nil && stands(tab) {
+        for tab in tabs where tab.pin == nil { // [savannah] keep both members of a split for the heading
             if let id = tab.groupID, keptIDs.contains(id) {
                 members[id, default: []].append(tab)
-            } else {
+            } else if stands(tab) { // [savannah] only visible loose rows
                 loose.append(tab)
             }
         }
@@ -444,7 +448,12 @@ struct Parked {
         for group in kept {
             // A group lasts as long as its tabs (see removeEmptyGroup).
             guard let inside = members[group.id], !inside.isEmpty else { continue }
-            shown.append(DrawnGroup(group: group, tabs: group.collapsed ? inside.filter { $0.id == front } : inside))
+            let rows = inside.filter(stands) // [savannah] the heading and visible rows need different membership
+            guard !rows.isEmpty else { continue } // [savannah] keep the existing preview layout
+            // [savannah] begin: full membership for the heading
+            shown.append(DrawnGroup(group: group, tabs: group.collapsed ? rows.filter { $0.id == front } : rows,
+                                    members: inside))
+            // [savannah] end
         }
         return (shown, loose)
     }
@@ -453,6 +462,7 @@ struct Parked {
     struct DrawnGroup: Identifiable {
         let group: TabGroup
         let tabs: [Tab]
+        let members: [Tab] // [savannah] even when the preview draws only the active tab
         var id: UUID { group.id }
     }
 }
@@ -1286,9 +1296,7 @@ struct SpaceDot: View {
                     .fixedSize()
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .background(Palette.ground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+                    .popupGlass(in: Capsule()) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                     .offset(x: browser.prefs.sidebar ? 0 : SpaceDot.width + 4, y: browser.prefs.sidebar ? -30 : 0)
                     .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: browser.prefs.sidebar ? .bottomLeading : .leading)))

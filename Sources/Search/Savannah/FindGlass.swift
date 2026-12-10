@@ -114,17 +114,17 @@ enum FindGlass {
     }
 }
 
-/// The find bar on the Mac's own Liquid Glass (SwiftUI's `glassEffect`)
-/// when the window wears Liquid Glass; on Search's white otherwise.
+/// The find bar on the copy toast's Liquid Glass, tinted the space's
+/// colour, as every popup is (PopupGlass).
 struct FindGlassPill: ViewModifier {
     @ObservedObject var browser: Browser
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *), browser.glassy, browser.prefs.glassStyle.usesLiquidGlass {
-            content.glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            content.background(Palette.ground, in: Capsule())
-        }
+        // The copy toast's glass, tinted the space's colour, whatever the
+        // window's own look (PopupGlass).
+        content.toastGlass(ToastTint.colour(for: browser), in: Capsule())
+            // ⌘F again with the bar up: it pops once more (PopIn).
+            .environment(\.popAgain, browser.findFocus)
     }
 }
 

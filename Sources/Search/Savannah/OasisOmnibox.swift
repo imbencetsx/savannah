@@ -24,6 +24,8 @@ struct OasisOmnibox: View {
     let over: Bool
 
     nonisolated private static let fieldHeight: CGFloat = 76
+    /// The field's corners: a squircle's, not a pill's.
+    nonisolated static let fieldCorner: CGFloat = 24
     nonisolated static let maximumWidth: CGFloat = 640
 
     /// Over a peek, room kept either side for its buttons beside the panel
@@ -67,10 +69,11 @@ struct OasisOmnibox: View {
         if #available(macOS 26, *) { return true }
         return false
     }
-    /// White type on dark glass, whatever the page behind: a white page
-    /// must not wash the field out. Liquid Glass from macOS 26, in its dark
-    /// variant and tinted (FieldGlass); the dark backdrop before it.
-    private var dark: Bool { glass }
+    /// White type on dark glass in dark mode, whatever the page behind: a
+    /// white page must not wash the field out. Liquid Glass from macOS 26,
+    /// in its dark variant and tinted (FieldGlass); the dark backdrop
+    /// before it. In light mode, ink on white frost (DarkGlass.frost).
+    private var dark: Bool { glass && colorScheme == .dark }
     private var moves: Bool { !reduceMotion && !Motion.reduced }
     private var hasSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil }
 
@@ -312,7 +315,7 @@ struct OasisOmnibox: View {
             if dark && !liquid {
                 ZStack {
                     SearchFieldBackdrop(cornerRadius: 12).allowsHitTesting(false).accessibilityHidden(true)
-                    shape.fill(.black.opacity(0.45))
+                    shape.fill(.black.opacity(0.32))
                 }
                 .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
             } else if !liquid {
@@ -353,8 +356,9 @@ struct OasisOmnibox: View {
     nonisolated static func tight(_ width: CGFloat) -> Bool { width < tightField }
 
     private func field(tight: Bool) -> some View {
-        // Match the circular ends of the AppKit backdrop beneath the fill.
-        let capsule = Capsule(style: .circular)
+        // A squircle, as Apple draws its fields, matching the AppKit
+        // backdrop's corners beneath the fill.
+        let capsule = Squircle.shape(Self.fieldCorner)
         let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(spacing: 8) {
             if let site = browser.siteChip {
@@ -383,8 +387,8 @@ struct OasisOmnibox: View {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 18, weight: .medium))
                     .frame(width: 38, height: 38)
-                    .background((dark ? Color.white : .primary).opacity(0.08), in: Circle())
-                    .contentShape(Circle())
+                    .background((dark ? Color.white : .primary).opacity(0.08), in: Squircle.shape(12))
+                    .contentShape(Squircle.shape(12))
                     .opacity(hasWords ? 1 : 0.4)
             }
             .buttonStyle(.plain)
@@ -408,7 +412,7 @@ struct OasisOmnibox: View {
                     ], startPoint: .top, endPoint: .bottom)
                 )
                 .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
-                .background { SearchFieldBackdrop().allowsHitTesting(false).accessibilityHidden(true) }
+                .background { SearchFieldBackdrop(cornerRadius: Self.fieldCorner).allowsHitTesting(false).accessibilityHidden(true) }
             } else if !liquid {
                 capsule.fill(Color(nsColor: .windowBackgroundColor))
                     .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
@@ -461,7 +465,7 @@ struct OasisOmnibox: View {
     nonisolated static let backing: Double = 0.9
 
     private func centeredList(maxHeight: CGFloat, backed: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18)
+        let shape = Squircle.shape(18)
         let rows = suggestions(glass: dark).padding(6)
         return ViewThatFits(in: .vertical) {
             rows.fixedSize(horizontal: false, vertical: true)
@@ -654,29 +658,65 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
 
         override func layout() {
             super.layout()
-            layer?.cornerRadius = cornerRadius ?? bounds.height / 2
+            layer?.cornerRadius = cornerRadius ?? Squircle.radius(for: bounds.size)
+            layer?.cornerCurve = .continuous
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
 
-/// A pane of the Mac's Liquid Glass behind the content, from macOS 26, in
-/// its dark variant and tinted darker still, so a white page behind it
-/// reads as smoke, not as fog; nothing before it, where the dark glass is
-/// drawn instead.
+/// How much black savannah's dark glass carries: the floating field and
+/// the Search button over selected words, one shade so they match. Light
+/// enough that the page shows through, dark enough that white reads on it.
+enum DarkGlass {
+    static let shade: Double = 0.42
+    static var tint: Color { .black.opacity(shade) }
+
+    /// How far a space's colour is taken toward black before it tints the
+    /// glass: the colour is seen, but the glass stays smoke, and white
+    /// reads on it.
+    static let toward: CGFloat = 0.55
+
+    /// In light mode the glass is frost, not smoke: tinted white, so it
+    /// reads as light glass over a white page, with a soft shadow so it is
+    /// still seen there.
+    static let frost: Double = 0.45
+
+    /// The glass's tint with a space's colour in it, the field's own look
+    /// for every popup. Dark: the colour taken toward black, at the field's
+    /// shade, or the field's smoke. Light: the colour taken toward white,
+    /// at the frost's, or plain frost.
+    static func tint(with colour: Color?, dark: Bool = true) -> Color {
+        let base: NSColor = dark ? .black : .white
+        let strength = dark ? shade : frost
+        guard let colour, let rgb = NSColor(colour).usingColorSpace(.sRGB),
+              let mixed = rgb.blended(withFraction: toward, of: base)
+        else { return Color(nsColor: base.withAlphaComponent(strength)) }
+        return Color(nsColor: mixed.withAlphaComponent(strength))
+    }
+}
+
+/// A pane of the Mac's Liquid Glass behind the content, from macOS 26: in
+/// dark mode its dark variant tinted darker still, so a white page behind
+/// it reads as smoke, not as fog; in light mode white frost with a soft
+/// shadow. Nothing before it, where the dark glass is drawn instead.
 private struct FieldGlass<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     let on: Bool
     let shape: S
     var interactive = false
 
     /// How much black the glass carries.
-    static var tint: Color { .black.opacity(0.6) }
+    static var tint: Color { DarkGlass.tint }
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *), on {
-            let glass = Glass.regular.tint(Self.tint)
-            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
+            let dark = scheme == .dark
+            let glass = Glass.regular.tint(dark ? Self.tint : .white.opacity(DarkGlass.frost))
+            content
+                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+                .shadow(color: .black.opacity(dark ? 0 : 0.12), radius: 18, y: 6)
         } else {
             content
         }

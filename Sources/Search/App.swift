@@ -675,7 +675,7 @@ struct ContentView: View {
             if fullscreenTab != nil {
                 Color.black
             } else if browser.glassy {
-                GlassGround(prefs: browser.prefs, look: browser.wash, mix: browser.washMix)
+                GlassGround(prefs: browser.prefs, look: browser.wash, mix: browser.washMix, space: browser.washSpace.id) // [savannah] space
             } else if browser.homeCanShow {
                 // Going between a space on its blank tab and one that isn't,
                 // the one ground giving way to the other with the rows.
@@ -868,7 +868,7 @@ struct ContentView: View {
                 .overlay(alignment: .top) { // [savannah] FindGlass: centred (Search: .topTrailing)
                     if browser.finding {
                         FindBar(browser: browser)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(.opacity) // [savannah] it pops in on its glass (PopIn) (Search: .move(edge: .top) and .opacity)
                     }
                 }
                 .overlay { if browser.finding { FindMarks(browser: browser) } } // [savannah] FindGlass: where the matches lie
@@ -1156,10 +1156,10 @@ struct ContentView: View {
             }
         }
         .padding(.bottom, 30)
-        .animation(Motion.settle, value: browser.veiling)
-        .animation(Motion.settle, value: browser.asking)
-        .animation(Motion.settle, value: browser.offering)
-        .animation(Motion.settle, value: browser.cardOffering)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.veiling) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.asking) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.offering) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.cardOffering) // [savannah] quick, with a give (Search: Motion.settle)
     }
 
     /// A field centred on the window (Settings › The field in the middle of
@@ -1345,9 +1345,7 @@ struct ContentView: View {
                 if browser.makingSpace, sidebar, browser.prefs.iconColumn {
                     NewSpaceCard(browser: browser)
                         .frame(width: 260)
-                        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                        .shadow(color: .black.opacity(0.12), radius: 18, y: 6)
+                        .popupGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                         .padding(sideOnRight ? .trailing : .leading, sideWidth + 12)
                         .padding(.top, 60)
                         .transition(.opacity)
@@ -1394,6 +1392,7 @@ struct ContentView: View {
             .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
             .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
             .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
+            .environment(\.popupTint, ToastTint.colour(for: browser)) // [savannah] popups tinted the space's colour (PopupGlass)
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
@@ -1571,14 +1570,12 @@ struct ContentView: View {
         let showing = browser.announcedAddress != nil
         return ZStack {
             if let address = browser.announcedAddress, let text = browser.announcement {
-                CopiedAddressToast(address: address, text: text)
-                    .transition(Motion.reduced ? .opacity : .asymmetric(
-                        insertion: .scale(scale: 0.72, anchor: .topTrailing).combined(with: .opacity),
-                        removal: .opacity
-                    ))
+                CopiedAddressToast(address: address, text: text, tint: ToastTint.colour(for: browser))
+                    .announcedAgain(in: browser)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity)) // it pops in on its glass (PopIn)
             }
         }
-        .animation(showing && !Motion.reduced ? .easeOut(duration: 0.48) : Motion.quick, value: showing)
+        .animation(Motion.quick, value: showing)
         .padding(.top, band + 12)
         .padding(.trailing, (sideOnRight ? chrome.width : 0) + 14)
     }
@@ -1609,9 +1606,8 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 15)
                 .padding(.vertical, 9)
-                .background(Palette.ground, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 6)
+                .toastGlass(ToastTint.colour(for: browser), in: ToastShape.shape) // [savannah] Search: Palette.ground, a hairline and a shadow
+                .announcedAgain(in: browser) // [savannah] the same words again: it pops once more (PopIn)
                 // Comes into focus where it stands, and goes out of it: no
                 // travel, so it doesn't rise from or sink into the edge. With
                 // Reduce Motion, a plain fade.
@@ -1626,11 +1622,10 @@ struct ContentView: View {
     private func hint(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11.5))
-            .foregroundStyle(Palette.ground.opacity(0.92))
+            .foregroundStyle(Palette.ink) // [savannah] Search: Palette.ground.opacity(0.92)
             .padding(.horizontal, 15)
             .padding(.vertical, 9)
-            .background(Palette.ink.opacity(0.92), in: Capsule())
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
+            .toastGlass(ToastTint.colour(for: browser), in: ToastShape.shape) // [savannah] Search: Palette.ink.opacity(0.92) and a shadow
     }
 
     /// The same dimmed ground and spring for every panel that floats over a
@@ -2852,9 +2847,7 @@ private struct ImportProgress: View {
         }
         .padding(14)
         .frame(width: 250, alignment: .leading)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.08), radius: 16, y: 5)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .padding(20)
         .transition(.opacity)
         .accessibilityElement(children: .combine)

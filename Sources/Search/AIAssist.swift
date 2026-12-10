@@ -291,9 +291,7 @@ struct AssistantPanel: View {
                 .padding(.bottom, 10)
         }
         .frame(width: 380, alignment: .leading)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 24, y: 8)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .onAppear { if !assistant.summary, !drawn { typing = true } }
     }
 

@@ -7,8 +7,92 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ## Unreleased
 
+### Added
+
+- A popup asked for again replays its pop: ⇧⌘C pressed over and over
+  (or any line put up again) springs the one toast up once more, and ⌘F
+  with the bar open does the same, never a second one. `swift test
+  --filter GroupPolishTests`
+- Popups wear the floating field's own glass: in dark mode its smoke,
+  in light mode white frost with a soft shadow (the new tab field too),
+  the space's colour in either. They pop in at once, from a touch smaller
+  with a little spring, where they faded or slid up. `swift test --filter
+  GroupPolishTests`
+- Every popup is on the copy toast's glass: the site's questions (camera,
+  microphone, passwords, cards), ⌘F, the tab offers, the status line, the
+  captive portal and extension bars, the AI and agent cards, the link
+  chooser, the panels (bookmarks, passwords, archive) and the popovers are
+  Liquid Glass tinted the space's colour, not Search's white with a shadow.
+  ⌘F stays where it was. `swift test --filter GroupPolishTests`
+- savannah's dark glass is lighter: the floating address field and the
+  Search button over selected words carry one shade of black (`DarkGlass`,
+  0.42 where it was 0.6), so the page shows through them like smoke.
+  `swift test --filter SelectionSearchTests`
+- Squircles, not pills, all through the app: every capsule, Search's and
+  savannah's, is a rounded rectangle with Apple's continuous corners, its
+  corners a share of its height (small dots and bars stay round). The
+  floating address field is one, and the Search button over selected words
+  is bigger and one too. `swift test --filter SquircleTests`
+- Select words on a page and a small Search button comes up over them, on
+  the dark Liquid Glass of the floating new tab field, as Dia and Arc offer
+  it; a click searches them in a new tab. It goes with the selection, or on
+  a click, a key or a scroll, and leaves words in a field alone. Settings ›
+  Links › Search button on selected words. `swift test --filter SelectionSearchTests`
+- No more asks for Search's iPhone beta: not under the version in About, in
+  Help, on a blank tab, as the welcome's last page, or in What's New.
+  (Settings › About keeps its field, in case you want it.)
+- The welcome is Search's own plain monochrome one again by default: its
+  ground, mark, name, dots and greys. The stage (evening lights, rising
+  icon, glass panes) is still there, on with
+  `defaults write <bundle id> welcome.stage -bool true`.
+  `swift test --filter WelcomeStyleTests`
+- Each space keeps its own Transparency and Grain: moving them in one
+  space's Colour picker leaves the other spaces as they are. A space you
+  haven't set wears Settings' (the default for every space).
+  `swift test --filter SpaceGlassTests`
+- Real Liquid Glass in place of drawn glass: the welcome's pane, its
+  Continue and Back, and its look cards; the tab groups' cards; and the
+  popups, lighter tinted and answering the pointer.
+- The welcome's evening is in oranges and greens: the savanna's sun and
+  its grass.
+- The welcome is a stage: a savanna's evening of slow-drifting lights
+  under a fine grain behind its pane of glass, the icon rising in with a
+  breathing glow, the name set down a letter at a time, and the page
+  you're on a longer dot. Make it yours has a colour for the first space,
+  and the lights turn to it. Still with Reduce Motion.
+  `swift test --filter WelcomeStageTests`
+- Tab groups lie among the tabs, under the dashed line and over the New
+  Tab row, not up with the pins; Clear still keeps them. Each is set apart
+  by a soft card, a rail down its tabs in its colour and a dot by its
+  name; folded, it shows its tabs' icons and how many; under the pointer,
+  a + opens a new tab in it. Settings › Appearance › Tabs › Tab groups
+  among the tabs puts them back above the line.
+- A tab playing sound shows three little bars rising and falling where
+  the speaker was; the speaker comes back under the pointer, to mute it.
+- Every popup, ⇧⌘C's, the line at the bottom, the small window's and the
+  hiding mode's hint, is on Liquid Glass tinted the space's colour, with
+  rounded corners. `swift test --filter GroupPolishTests`
+- Small things done as Dia does them:
+  - ⇧⌘C and Copy as Markdown Link leave out what only tracks a click
+    (utm_source, fbclid and the like), and the line says "Copied a clean
+    link, without trackers" when they did. Settings › Browsing › Links ›
+    Copy links without trackers turns it off.
+  - Copy Address from a right-click menu says "Next time, ⇧⌘C", the first
+    three times.
+  - Tabs picked together: Copy as Markdown Links, one linked title a line.
+  - A tab's menu has Reload Every: 1, 5, 15 or 30 minutes, or an hour. A
+    page asleep, still loading or with something typed into it is left
+    alone. `swift test --filter "CopyingTests|ReloadEveryTests"`
+- While a page loads, a refresh as much as a link, the address bar's
+  foot, the straight edge between its curves, fills from the left as far
+  as the page has come, in the space's colour and a whitened tint of it
+  flowing along with a white glint (white and greys in a dark window
+  with no colour, a soft dark line in a light one); once the page is in, the
+  light runs to the end and fades. Still with Reduce Motion. `swift test --filter "AddressGlowTests|LoadProgressTests"`
+
 ### Changed
 
+- Dark welcome pages use brighter text and a deeper glass pane for the import, iCloud, and setup controls.
 - The space colour picker's dots each have VoiceOver controls (their
   hue round in steps, more or less colour), and Grain no longer changes a
   plain colour into a gradient or misses VoiceOver's steps.

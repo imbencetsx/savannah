@@ -21,9 +21,7 @@ struct CaptureQuestion: View {
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .padding(.vertical, 9)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 20)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
     }
 
     private var question: some View {
@@ -116,9 +114,7 @@ struct ScreenQuestion: View {
         }
         .frame(maxWidth: 400, alignment: .leading)
         .padding(18)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .padding(.horizontal, 16)
     }
 }
@@ -144,9 +140,7 @@ struct PasswordOffer: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 9)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 20)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
     }
 
     private var question: some View {

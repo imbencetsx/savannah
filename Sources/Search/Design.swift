@@ -849,7 +849,7 @@ extension View {
 private struct PopoverGround: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            content.background(Palette.ground)
+            content.modifier(PopoverGlass()) // [savannah] the popover's own Liquid Glass, tinted the space's colour (Search: .background(Palette.ground))
         } else {
             content.presentationBackground(Palette.ground)
         }

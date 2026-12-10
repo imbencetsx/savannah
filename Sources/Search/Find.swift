@@ -104,15 +104,14 @@ struct FindBar: View {
         .modifier(FindGlassPill(browser: browser)) // [savannah] Liquid Glass (Search: .background(Palette.ground, in: Capsule()))
         .overlay(
             Capsule().strokeBorder(
-                browser.missed ? Color.red.opacity(0.35) : Palette.hairline,
+                browser.missed ? Color.red.opacity(0.35) : .clear, // [savannah] the glass's own edge (Search: Palette.hairline)
                 lineWidth: 1
             )
         )
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named("find")) }) {
             onPillFrame?($0)
         }
-        .shadow(color: .black.opacity(0.10), radius: 18, y: 5)
-        .padding(.top, 12)
+        .padding(.top, 12) // [savannah] no shadow: the glass's own depth (Search: .shadow(.black 0.10, 18, y 5))
         .padding(.horizontal, 7) // [savannah] centred, the same room either side (Search: .trailing, 14)
         .frame(maxWidth: availableWidth == nil ? nil : .infinity,
                maxHeight: availableWidth == nil ? nil : .infinity, alignment: .top) // [savannah] centred (Search: .topTrailing)

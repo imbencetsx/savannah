@@ -40,7 +40,7 @@ struct WelcomePanel: View {
 
     /// Read once: the email page stays to the end once it is there, for
     /// its thanks.
-    @State private var offersEmail = OptIn.offered()
+    @State private var offersEmail = OptIn.offered() && IPhoneAsk.on // [savannah] no iPhone beta page
     /// For pictures: the page to open at, and the email page's state.
     var startPage = 0
     var optInStart: OptInForm.Phase = .idle
@@ -56,7 +56,7 @@ struct WelcomePanel: View {
 
     var body: some View {
         ZStack {
-            Palette.ground.ignoresSafeArea()
+            WelcomeBackdrop(browser: browser).ignoresSafeArea() // [savannah] Search: Palette.ground, plain (WelcomeStyle)
 
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -64,7 +64,7 @@ struct WelcomePanel: View {
                     switch page {
                     case 0: welcome
                     case 1: bring
-                    case 2: WelcomeLooks(prefs: prefs) // [savannah] Search: hold
+                    case 2: WelcomeLooks(prefs: prefs, browser: browser) // [savannah] Search: hold
                     case 3: links
                     default: early
                     }
@@ -82,6 +82,7 @@ struct WelcomePanel: View {
             .padding(40)
         }
         .animation(Motion.glide, value: page)
+        .environment(\.plainGlass, WelcomeStyle.plain) // [savannah] no glass on Search's plain welcome
         .transition(.opacity)
         .onAppear {
             guard !began else { return }
@@ -94,18 +95,18 @@ struct WelcomePanel: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Image(nsImage: NSApp.applicationIconImage) // [savannah]
-                // [savannah] begin
-                .resizable()
-                .frame(width: 72, height: 72)
-                // [savannah] end
+            if WelcomeStyle.plain { WelcomeMark() } else { WelcomeIcon() } // [savannah] the app's icon, still, or the stage's rising one when on (WelcomeStage.swift); Search: Plate(size: 72)
             VStack(spacing: 10) {
-                Text(BrowserBrand.name) // [savannah]
-                    .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(Palette.ink)
+                // [savannah] begin: the stage's letter by letter; Search: its name at 34, medium
+                if WelcomeStyle.plain {
+                    Text(BrowserBrand.name).font(.system(size: 34, weight: .medium)).foregroundStyle(Palette.ink)
+                } else {
+                    WelcomeTitle(text: BrowserBrand.name)
+                }
+                // [savannah] end
                 Text(WelcomeClean.line) // [savannah] Search: "A browser with nothing in the way. …"
                     .font(.system(size: 14.5))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .frame(maxWidth: 400)
@@ -125,10 +126,10 @@ struct WelcomePanel: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .realGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous), otherwise: Palette.wash) // [savannah] Search: on Palette.wash
             Text("Nothing starts until you leave this welcome. Both are in Settings › General.")
                 .font(.system(size: 11.5))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                 .padding(.horizontal, 4)
         }
         .frame(maxWidth: 440)
@@ -144,7 +145,7 @@ struct WelcomePanel: View {
                 if unreadable.isEmpty {
                     Text("No other browser found on this Mac — nothing to bring.")
                         .font(.system(size: 13))
-                        .foregroundStyle(Palette.faint)
+                        .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
@@ -157,20 +158,20 @@ struct WelcomePanel: View {
                     } else {
                         Text("From \(sources[0].name)")
                             .font(.system(size: 13))
-                            .foregroundStyle(Palette.muted)
+                            .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                     }
                     // What can come from it at all; spaces and open tabs
                     // are in the full sheet (File › Bring Things Over…).
                     Text("\((source ?? sources[0]).name) can bring: \((source ?? sources[0]).canBringLine.lowercased())")
                         .font(.system(size: 12))
-                        .foregroundStyle(Palette.faint)
+                        .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
                     if importsPasswords {
                         Choice("Passwords", "macOS will ask once for that browser's keychain key", on: $wantsPasswords)
                     } else {
                         Text((source ?? sources[0]).passwordsInPasswordsApp
                              ? "\((source ?? sources[0]).name) keeps passwords in the Passwords app: export them there, then bring in the file below."
                              : "Passwords from \((source ?? sources[0]).name) aren't supported yet.")
-                            .font(.system(size: 13)).foregroundStyle(Palette.muted)
+                            .font(.system(size: 13)).foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                     }
                     Choice("Bookmarks", "Folders and all, behind the bookmark button", on: $wantsBookmarks)
                     Choice("History", "The last few thousand places, for finishing addresses", on: $wantsHistory)
@@ -183,7 +184,7 @@ struct WelcomePanel: View {
                     if let brought {
                         Text(brought)
                             .font(.system(size: 13))
-                            .foregroundStyle(Palette.muted)
+                            .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                             .transition(.opacity)
                     }
                 }
@@ -193,7 +194,7 @@ struct WelcomePanel: View {
             if !unreadable.isEmpty {
                 Text(unreadable.map(\.message).joined(separator: "\n"))
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.faint)
+                    .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -279,7 +280,7 @@ struct WelcomePanel: View {
                     if asked, !isDefault {
                         Text("macOS asks in its own dialog")
                             .font(.system(size: 13))
-                            .foregroundStyle(Palette.faint)
+                            .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
                     }
                 }
             }
@@ -289,7 +290,7 @@ struct WelcomePanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("A few things worth knowing")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Palette.faint)
+                    .foregroundStyle(WelcomeContrast.quiet) // [savannah] contrast on glass
                     .textCase(.uppercase)
                     .tracking(0.6)
                     .padding(.top, 6)
@@ -331,25 +332,19 @@ struct WelcomePanel: View {
 
     private var foot: some View {
         HStack(spacing: 14) {
-            HStack(spacing: 6) {
-                ForEach(0..<pages, id: \.self) { i in
-                    Circle()
-                        .fill(i == page ? Palette.ink : Palette.faint.opacity(0.6))
-                        .frame(width: 6, height: 6)
-                }
-            }
+            WelcomeDots(pages: pages, page: page) // [savannah] Search: six-point dots, all round
             Spacer()
             if page > 0 {
                 Button("Back") { forward = false; page -= 1 }
                     .buttonStyle(.plain)
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
             }
             if page < pages - 1 {
                 Button("Skip") { finish() }
                     .buttonStyle(.plain)
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
             }
             Big(page < pages - 1 ? "Continue" : "Start browsing", filled: true) {
                 if page < pages - 1 { forward = true; page += 1 } else { finish() }
@@ -420,7 +415,7 @@ struct WelcomePanel: View {
                 .foregroundStyle(Palette.ink)
             Text(line)
                 .font(.system(size: 14))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -459,7 +454,9 @@ struct WelcomePanel: View {
                     .foregroundStyle(filled ? Palette.ground : Palette.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
-                    .background(filled ? Palette.ink : (hovering ? Palette.hover : Palette.wash), in: Capsule())
+                    .background(filled ? Palette.ink.opacity(0.82) : .clear, in: Capsule()) // [savannah] keep the button label legible when glass is inactive
+                    .realGlass(in: Capsule(), interactive: true, // [savannah] real glass; Search: a flat capsule
+                               otherwise: filled ? Palette.ink : (hovering ? Palette.hover : Palette.wash)) // [savannah]
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -485,7 +482,7 @@ struct WelcomePanel: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 13.5)).foregroundStyle(Palette.ink)
-                    Text(detail).font(.system(size: 11.5)).foregroundStyle(plain ? Palette.muted : Palette.faint)
+                    Text(detail).font(.system(size: 11.5)).foregroundStyle(plain ? WelcomeContrast.detail : WelcomeContrast.quiet) // [savannah] contrast on glass
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -603,7 +600,7 @@ struct WelcomePanel: View {
                     .padding(.vertical, 3)
                     .background(Palette.wash, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .frame(minWidth: 44)
-                Text(what).font(.system(size: 13)).foregroundStyle(Palette.muted)
+                Text(what).font(.system(size: 13)).foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
             }
         }
     }

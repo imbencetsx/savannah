@@ -23,6 +23,13 @@ enum SavannahBench {
                         find: ([String: Any], Browser) -> Tab?,
                         missing: ([String: Any]) -> [String: Any]) -> Bool {
         switch verb {
+        case "announce":
+            // The line at the bottom, saying "text", to see how it is drawn
+            // (ToastGlass). A test run's only.
+            guard Store.testing else { answer(["error": "announce only works on a --test run"]); return true }
+            browser.announce(request["text"] as? String ?? "Image copied")
+            answer([:])
+
         case "popmenu":
             // A right-click's menu at X Y of the window (from its top left),
             // shown on the screen as a click shows it, for a run asked to be

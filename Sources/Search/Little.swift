@@ -925,9 +925,7 @@ struct LittleSpacesMenu: View {
                     .scrollIndicators(.never)
                     .scrollDisabled(tall <= room.size.height - 50)
                     .frame(width: width, height: min(tall, max(room.size.height - 50, Self.row + Self.inset * 2)))
-                    .background(Palette.ground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+                    .popupGlass(in: RoundedRectangle(cornerRadius: 10, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                     // Just under the pill, its right edge on the chevron's.
                     .padding(.top, 34 + 4)
                     .padding(.trailing, 10)
@@ -996,9 +994,7 @@ private struct LittleToast: View {
                     .foregroundStyle(Palette.ink)
                     .padding(.horizontal, 15)
                     .padding(.vertical, 9)
-                    .background(Palette.ground, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.10), radius: 18, y: 6)
+                    .toastGlass(nil, in: ToastShape.shape) // [savannah] Search: Palette.ground, a hairline and a shadow
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

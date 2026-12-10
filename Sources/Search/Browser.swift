@@ -3367,10 +3367,11 @@ final class Browser: NSObject, ObservableObject {
     /// From a tab's right-click menu, that tab's, which stays where it is
     /// (#2061).
     func copyAddress(of tab: Tab? = nil, to board: NSPasteboard = .general) {
-        guard let url = (tab ?? tabInFront)?.address else { return }
+        guard let found = (tab ?? tabInFront)?.address else { return } // [savannah] found: cleaned below
+        let url = CleanCopy.link(found) // [savannah] without trackers (Copying.swift)
         board.clearContents()
         guard board.setString(url.absoluteString, forType: .string) else { return } // [savannah]
-        announce("Copied current URL!", address: url) // [savannah] the copied-address toast
+        announce(CleanCopy.said(original: found, copied: url, fromMenu: tab != nil), address: url) // [savannah] the copied-address toast
     }
 
     /// Edit › Paste and Match Style: the clipboard as plain text, in the
@@ -3399,7 +3400,7 @@ final class Browser: NSObject, ObservableObject {
     func copyMarkdownLink(of tab: Tab? = nil) {
         guard let tab = tab ?? tabInFront, let url = tab.address else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(Browser.markdownLink(Browser.ownTitle(of: tab), url), forType: .string)
+        NSPasteboard.general.setString(Browser.markdownLink(Browser.ownTitle(of: tab), CleanCopy.link(url)), forType: .string) // [savannah] CleanCopy.link
         announce("Link copied")
     }
 
@@ -3411,7 +3412,10 @@ final class Browser: NSObject, ObservableObject {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "[", with: "\\[")
             .replacingOccurrences(of: "]", with: "\\]")
-        return "[\(text)](\(url.absoluteString))"
+        // [savannah] Angle-delimit destinations whose parentheses can end or unbalance a Markdown link.
+        let address = url.absoluteString // [savannah]
+        let destination = address.contains("(") || address.contains(")") ? "<\(address)>" : address // [savannah]
+        return "[\(text)](\(destination))" // [savannah]
     }
 
     /// How the Saved line comes and goes: its spring, or with Reduce Motion
@@ -3429,6 +3433,7 @@ final class Browser: NSObject, ObservableObject {
             announcedAddress = address // [savannah]
             announcedTab = tab
         }
+        PopAgain.announce(in: self) // [savannah] the toast up replays its pop, not a second one
         hush?.cancel()
         let work = DispatchWorkItem { [weak self] in
             withAnimation(Browser.lineMotion) {

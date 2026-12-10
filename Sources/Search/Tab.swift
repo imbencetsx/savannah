@@ -37,6 +37,7 @@ enum Web {
         }
         controller.removeScriptMessageHandler(forName: HoveredLink.name, contentWorld: .defaultClient)
         SpoofTab.release(controller) // [savannah]
+        SelectionSearch.release(controller) // [savannah] the Search button over selected words
     }
 
     /// What every view says it is after "AppleWebKit … (KHTML, like Gecko)"
@@ -1510,6 +1511,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         controller.add(meetPiP, contentWorld: Web.world, name: MeetPiPRelay.name)
         PopupGestureRelay.install(on: controller)
         spoof.install(on: controller) // [savannah] Spoof Mode
+        SelectionSearch.install(on: controller) // [savannah] the Search button over selected words
         Shield.shared.protect(controller)
         built = web
         // Set before loadAndVerify gives this view a page: a tab restored or
@@ -1716,6 +1718,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // Every frame: Go to a selected address needs the selection as the
         // menu opens, not as its item is chosen (GoToSelection.swift).
         add(SelectionRelay.watch, .atDocumentStart, mainFrameOnly: false, in: Web.world)
+        add(SelectionSearch.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world) // [savannah] the Search button over selected words
         // Every frame, in Search's world: a paused video gives the media keys
         // back (see MediaKeys.swift).
         add(MediaKeys.watch, .atDocumentStart, mainFrameOnly: false, in: Web.world)
@@ -3220,6 +3223,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             controller.addUserScript(PopupGestureRelay.userScript)
             controller.add(PageDrafts.shared, contentWorld: Web.world, name: PageDrafts.name)
             controller.addUserScript(Armed.script(PageDrafts.script, .atDocumentStart, mainFrameOnly: false, in: Web.world))
+            SelectionSearch.install(on: controller) // [savannah] keep selection search in surviving tabs
+            controller.addUserScript(Armed.script(SelectionSearch.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)) // [savannah]
         }
         web.onMenuClosed = nil
         web.onPull = nil

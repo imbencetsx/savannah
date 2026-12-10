@@ -64,6 +64,26 @@ enum SavannahSettings {
                       words: ["zen", "arc", "address bar", "url bar", "url", "floating", "command bar", "cmd l", "click", "popup", "centre", "center", "liquid glass"],
                       parent: "address.shown"),
          after: "address.place"),
+        (SettingsItem(id: AddressGlow.key, group: "window", icon: "sparkle",
+                      title: "Glow when a page loads", detail: "Show a soft glow around the address bar while a page loads",
+                      keys: [AddressGlow.key], words: ["address bar", "glow", "loading"], parent: "address.shown"),
+         after: FloatingAddress.id),
+        (SettingsItem(id: WelcomeStyle.key, group: "window", icon: "sun.horizon",
+                      title: "Animated welcome", detail: "Show moving lights and glass on the welcome screens",
+                      keys: [WelcomeStyle.key], words: ["welcome", "stage", "animation", "onboarding"]),
+         after: GreyLights.key),
+        (SettingsItem(id: CleanCopy.key, group: "links", icon: "link.badge.plus",
+                      title: "Copy links without trackers", detail: "⇧⌘C and Copy as Markdown Link leave out what only tracks a click",
+                      more: "As Dia copies: the address you copy loses the parameters that only say where a click came from, like utm_source or fbclid, and the line that says it was copied says so too. Anything that might matter to the page stays, and an address with a signature is copied as it is.",
+                      keys: [CleanCopy.key],
+                      words: ["copy", "link", "url", "address", "clean", "trackers", "tracking", "utm", "fbclid", "dia", "markdown", "privacy"]),
+         after: "links.little.tabs"),
+        (SettingsItem(id: SelectionSearch.key, group: "links", icon: "text.magnifyingglass",
+                      title: "Search button on selected words", detail: "Select words on a page and a Search button comes up over them",
+                      more: "As in Dia and Arc: select some words with the mouse and a small Search button comes up over them, on dark glass. A click searches them with your search engine in a new tab. It goes again with the selection, or on a click, a key or a scroll. Words in a field you type in are left alone.",
+                      keys: [SelectionSearch.key],
+                      words: ["select", "selection", "highlight", "search", "look up", "lookup", "words", "text", "dia", "arc", "popup", "bubble"]),
+         after: CleanCopy.key),
         (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
                       title: "Glass tuning (Experimental)", detail: "Set the glass's own blur, saturation, brightness and colour. Not finished yet",
                       keys: [GlassTune.onKey],
@@ -81,6 +101,12 @@ enum SavannahSettings {
                       keys: [SideGlass.key],
                       words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
+        (SettingsItem(id: GroupsAmongTabs.key, group: "tablook", icon: "square.stack",
+                      title: "Tab groups among the tabs", detail: "Under the dashed line, each on a card of its own, not up with the pins",
+                      more: "A group lies under the line and over the New Tab row, as Dia and Chrome keep groups with the tabs, set apart by a soft card, a rail down its tabs in its colour and a dot by its name. Folded, it shows its tabs' icons and how many there are. Clear still keeps it. Off, groups stand above the line with the pins.",
+                      keys: [GroupsAmongTabs.key],
+                      words: ["groups", "tab groups", "folders", "dia", "chrome", "pins", "pinned", "line", "sidebar"]),
+         after: "sidebar.sizing"),
     ]
 
     /// Spoof Mode (SpoofSettingsPage draws these; listed for the find field,
@@ -194,7 +220,7 @@ enum SavannahSettings {
         switch item.id {
         case "look.arc": return true
         case CleanLook.key: return prefs.sidebar && !prefs.sideIcons
-        case FloatingAddress.id: return prefs.addressLine
+        case FloatingAddress.id, AddressGlow.key: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         case SideGlass.key: return SideGlass.available(prefs)
         // The glass rides the sidebar as icons only too.
@@ -213,7 +239,7 @@ enum SavannahSettings {
         switch item.id {
         case "sidebar.sizing", CleanLook.key: return "Only with titles in the column"
         case SideGlass.key: return "Only with Liquid Glass on and titles in the column"
-        case FloatingAddress.id: return "Only with the address bar on"
+        case FloatingAddress.id, AddressGlow.key: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
         case "tabs.liquid": return "Liquid Glass needs macOS 26"
         case "pages.dusk": return "Only while \(BrowserBrand.name) isn't set to Light"
@@ -232,6 +258,11 @@ enum SavannahSettings {
             "menus.icons.on": MenuIcons.on,
             "window.lights.grey.on": GreyLights.wanted,
             "address.floats.on": prefs.addressFloats,
+            AddressGlow.key: AddressGlow.wanted,
+            WelcomeStyle.key: WelcomeStyle.stage,
+            CleanCopy.key: CleanCopy.wanted,
+            SelectionSearch.key: SelectionSearch.wanted,
+            GroupsAmongTabs.key: GroupsAmongTabs.on,
             "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
             "window.glass.tuning.on": prefs.glassTuning,
@@ -267,6 +298,26 @@ enum SavannahSettings {
         case GreyLights.key:
             guard let on = value as? Bool else { return false }
             GreyLights.wanted = on
+            prefs.objectWillChange.send()
+        case AddressGlow.key:
+            guard let on = value as? Bool else { return false }
+            AddressGlow.wanted = on
+            prefs.objectWillChange.send()
+        case WelcomeStyle.key:
+            guard let on = value as? Bool else { return false }
+            WelcomeStyle.stage = on
+            prefs.objectWillChange.send()
+        case CleanCopy.key:
+            guard let on = value as? Bool else { return false }
+            CleanCopy.wanted = on
+            prefs.objectWillChange.send()
+        case SelectionSearch.key:
+            guard let on = value as? Bool else { return false }
+            SelectionSearch.wanted = on
+            prefs.objectWillChange.send()
+        case GroupsAmongTabs.key:
+            guard let on = value as? Bool else { return false }
+            GroupsAmongTabs.on = on
             prefs.objectWillChange.send()
         case FloatingAddress.key:
             guard let on = value as? Bool else { return false }

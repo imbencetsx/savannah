@@ -119,7 +119,18 @@ struct GlassGround: View {
     /// The folded sidebar's glass samples the page through its own rounded pane. // [savannah]
     var floatingCorner: CGFloat? // [savannah]
     /// The window's, for the colour to go with a swipe (WashMix.swift).
-    var mix: WashMix? = nil
+    @ObservedObject var mix = WashMix.still // [savannah] levels follow the same transition as the wash
+    /// The space it lies under: its own Transparency and Grain (SpaceGlass). // [savannah]
+    var space: UUID? = nil // [savannah]
+    @ObservedObject private var spaceGlass = SpaceGlass.shared // [savannah]
+    // [savannah] begin: use the displayed spaces' own levels during a swipe
+    private var clear: Double {
+        mix.now?.glassLevel { spaceGlass.clear($0, prefs) } ?? spaceGlass.clear(space, prefs)
+    }
+    private var grain: Double {
+        mix.now?.glassLevel { spaceGlass.grain($0, prefs) } ?? spaceGlass.grain(space, prefs)
+    }
+    // [savannah] end
     @Environment(\.washStrength) private var strength
     @Environment(\.washRoom) private var room
     @Environment(\.colorScheme) private var scheme
@@ -148,7 +159,7 @@ struct GlassGround: View {
     private var backingOpacity: Double {
         let floating = floatingCorner != nil
         let minimum = scheme == .dark ? (floating ? 0.30 : 0.50) : 0.08
-        return minimum + (Self.solidTint - minimum) * (1 - prefs.glassClear)
+        return minimum + (Self.solidTint - minimum) * (1 - clear) // [savannah] the space's own
     }
     // [savannah] end
 
@@ -164,14 +175,8 @@ struct GlassGround: View {
             if prefs.glassStyle.usesLiquidGlass {
                 Palette.frame.opacity(backingOpacity)
             }
-            Group {
-                if let mix {
-                    WashCrossfade(mix: mix, look: look) { tint($0).opacity($1) }
-                } else {
-                    tint(look)
-                }
-            }
-            .opacity(Self.tintOpacity(clear: prefs.glassClear, style: prefs.glassStyle))
+            WashCrossfade(mix: mix, look: look) { tint($0).opacity($1) } // [savannah] the same layer shape throughout the transition
+            .opacity(Self.tintOpacity(clear: clear, style: prefs.glassStyle)) // [savannah] the space's own
             // Glass tuning (experimental, GlassTune.swift): your colour,
             // then lighter or darker, over the tint and under the grain.
             let tune = prefs.activeGlassTune
@@ -184,10 +189,10 @@ struct GlassGround: View {
                 Color.black.opacity(-tune.brightness * GlassTune.mostDark)
             }
             // [savannah] end
-            if prefs.glassGrain > 0 {
+            if grain > 0 { // [savannah] the space's own
                 Image(nsImage: Grain.tile)
                     .resizable(resizingMode: .tile)
-                    .opacity(prefs.glassGrain * Self.mostGrain)
+                    .opacity(grain * Self.mostGrain) // [savannah] the space's own
             }
         }
         .allowsHitTesting(false)

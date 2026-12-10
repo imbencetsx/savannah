@@ -143,7 +143,7 @@ struct TabBar: View {
                                                 // to its last tab (GroupBand); a
                                                 // folded one is drawn as before.
                                                 let banded = !group.collapsed
-                                                GroupHeading(browser: browser, group: group,
+                                                GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), // [savannah]
                                                              horizontal: true, dragSpace: "strip")
                                                     .background {
                                                         if banded {
@@ -431,7 +431,7 @@ struct TabBar: View {
                         // The same band as the row on screen (GroupBand).
                         let members = drawn.tabs.filter { fit.contains($0.id) }
                         let banded = !drawn.group.collapsed
-                        GroupHeading(browser: browser, group: drawn.group, horizontal: true)
+                        GroupHeading(browser: browser, group: drawn.group, members: drawn.members, horizontal: true) // [savannah]
                             .background {
                                 if banded { GroupBand(group: drawn.group, piece: drawn.group.id, first: true, last: members.isEmpty) }
                             }
@@ -2158,6 +2158,8 @@ struct TabMenu: View {
         Divider()
         Button("Copy Addresses") { browser.copySelectedTabLinks() }
             .disabled(browser.selectedTabLinkCount == 0)
+        Button("Copy as Markdown Links") { browser.copyPickedAsMarkdown() } // [savannah] Copying.swift
+            .disabled(browser.selectedTabLinkCount == 0) // [savannah]
         Button("Share…") { browser.share(picked, atPointer: true) }
             .disabled(browser.selectedTabLinkCount == 0)
         // Unmute when every one is muted; otherwise the ones still playing
@@ -2393,6 +2395,7 @@ struct TabMenu: View {
                 .disabled(!tab.isWeb || tab.shy)
         }
         Button(tab.muted ? "Unmute Tab" : "Mute Tab") { tab.toggleMute() }
+        ReloadEveryMenu(tab: tab) // [savannah] ReloadEvery.swift
         CaptureMenuItems(tab: tab)
         // Its page let go of now, as it would be after half an hour unseen:
         // the row keeps its title and picture, and it loads again when gone

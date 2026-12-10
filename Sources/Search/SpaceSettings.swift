@@ -105,9 +105,7 @@ private struct SpaceRow: View {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Palette.ground, in: Capsule())
-            .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+            .popupGlass(in: Capsule()) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         }
     }
 }
