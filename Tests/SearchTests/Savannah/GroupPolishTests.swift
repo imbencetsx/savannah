@@ -54,4 +54,30 @@ final class GroupPolishTests: XCTestCase {
         defer { browser.closeAll() }
         XCTAssertEqual(ToastTint.colour(for: browser), AddressGlow.colours(for: browser).first)
     }
+
+    /// Every popup card Search drew on its white ground with a shadow is on
+    /// the copy toast's glass now. A merge that brings a new one fails here
+    /// until it is too. A page's favicon mark in a peek isn't a popup.
+    func testNoPopupIsLeftOnTheWhite() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let folder = root.appendingPathComponent("Sources/Search")
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }
+        XCTAssertFalse(names.isEmpty)
+        var left: [String] = []
+        for name in names where name != "Peek.swift" {
+            let lines = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+                .components(separatedBy: "\n")
+            for (at, line) in lines.enumerated() where line.contains(".background(Palette.ground, in: ") {
+                let next = lines[(at + 1)..<min(lines.count, at + 5)]
+                if next.contains(where: { $0.contains(".shadow(color: .black") }) { left.append("\(name):\(at + 1)") }
+            }
+        }
+        XCTAssertEqual(left, [])
+    }
+
+    func testPopupsTakeTheWindowsTint() {
+        XCTAssertNil(EnvironmentValues().popupTint)
+    }
 }

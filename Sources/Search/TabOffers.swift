@@ -138,9 +138,8 @@ private struct TabOffersList: View {
             }
         }
         .padding(6)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+        .popupGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .padding(8)
-        .shadow(color: .black.opacity(0.1), radius: 10, y: 4)
+        // [savannah] no shadow: the glass's own depth (Search: .shadow(.black 0.1, 10, y 4))
     }
 }

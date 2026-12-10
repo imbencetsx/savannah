@@ -223,9 +223,7 @@ private struct DownloadsEdge: View {
                 CubicKeyframe(1, duration: pulse.down)
             }
             .frame(width: DownloadFlight.edgeSize, height: DownloadFlight.edgeSize)
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+            .popupGlass(in: RoundedRectangle(cornerRadius: 7, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
             .animation(Motion.quick, value: gauge.done)
             .animation(Motion.quick, value: gauge.showing)
     }

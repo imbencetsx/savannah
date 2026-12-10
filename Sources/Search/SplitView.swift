@@ -549,9 +549,7 @@ private struct PaneQuestionCard: View {
             }
             .padding(18)
             .frame(width: min(380, max(0, width - 32)))
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
+            .popupGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
             .simultaneousGesture(TapGesture().onEnded { browser.focusPane(tab) })
             .padding(.top, 56)
         }

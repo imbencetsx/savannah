@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Every popup is on the copy toast's glass: the site's questions (camera,
+  microphone, passwords, cards), ⌘F, the tab offers, the status line, the
+  captive portal and extension bars, the AI and agent cards, the link
+  chooser, the panels (bookmarks, passwords, archive) and the popovers are
+  Liquid Glass tinted the space's colour, not Search's white with a shadow.
+  ⌘F stays where it was. `swift test --filter GroupPolishTests`
 - savannah's dark glass is lighter: the floating address field and the
   Search button over selected words carry one shade of black (`DarkGlass`,
   0.42 where it was 0.6), so the page shows through them like smoke.

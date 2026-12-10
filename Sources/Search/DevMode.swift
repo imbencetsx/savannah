@@ -159,9 +159,7 @@ struct DevBar: View {
                 .padding(.trailing, 3)
             }
             .frame(height: 26)
-            .background(Palette.ground, in: Capsule())
-            .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.08), radius: 12, y: 3)
+            .popupGlass(in: Capsule()) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
             .padding(10)
             .transition(.opacity)
         }

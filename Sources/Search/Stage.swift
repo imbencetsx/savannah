@@ -284,9 +284,7 @@ private struct HistoryList: View {
         }
         .padding(5)
         .frame(width: 240)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.16), radius: 18, y: 6)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .scaleEffect(pull.going ? 0.96 : 1)
         .opacity(pull.going ? 0 : 1)
         .offset(x: (pull.back ? 1 : -1) * (10 + reach * 0.2), y: slide)

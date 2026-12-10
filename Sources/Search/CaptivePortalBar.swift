@@ -37,9 +37,7 @@ struct CaptivePortalBar: View {
                 .padding(.leading, 16)
                 .padding(.trailing, 10)
                 .padding(.vertical, 9)
-                .background(Palette.ground, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-                .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+                .popupGlass(in: Capsule()) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

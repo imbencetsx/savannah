@@ -326,9 +326,7 @@ struct AgentQuestion: View {
         }
         .frame(maxWidth: 420, alignment: .leading)
         .padding(16)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .padding(.horizontal, 16)
     }
 

@@ -88,13 +88,9 @@ struct Plate<Content: View, Foot: View>: View {
             }
         }
         .frame(width: width, alignment: .leading)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .popupGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, and below a hairline and a shadow)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.16), radius: 34, y: 12)
+        // [savannah] no hairline or shadow: the glass's own edge and depth
     }
 }
 

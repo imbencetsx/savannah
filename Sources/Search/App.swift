@@ -1345,9 +1345,7 @@ struct ContentView: View {
                 if browser.makingSpace, sidebar, browser.prefs.iconColumn {
                     NewSpaceCard(browser: browser)
                         .frame(width: 260)
-                        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                        .shadow(color: .black.opacity(0.12), radius: 18, y: 6)
+                        .popupGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                         .padding(sideOnRight ? .trailing : .leading, sideWidth + 12)
                         .padding(.top, 60)
                         .transition(.opacity)
@@ -1394,6 +1392,7 @@ struct ContentView: View {
             .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
             .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
             .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
+            .environment(\.popupTint, ToastTint.colour(for: browser)) // [savannah] popups tinted the space's colour (PopupGlass)
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
@@ -2849,9 +2848,7 @@ private struct ImportProgress: View {
         }
         .padding(14)
         .frame(width: 250, alignment: .leading)
-        .background(Palette.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-        .shadow(color: .black.opacity(0.08), radius: 16, y: 5)
+        .popupGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
         .padding(20)
         .transition(.opacity)
         .accessibilityElement(children: .combine)

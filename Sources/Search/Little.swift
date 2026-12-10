@@ -925,9 +925,7 @@ struct LittleSpacesMenu: View {
                     .scrollIndicators(.never)
                     .scrollDisabled(tall <= room.size.height - 50)
                     .frame(width: width, height: min(tall, max(room.size.height - 50, Self.row + Self.inset * 2)))
-                    .background(Palette.ground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-                    .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+                    .popupGlass(in: RoundedRectangle(cornerRadius: 10, style: .continuous)) // [savannah] the copy toast's tinted Liquid Glass (Search: Palette.ground, a hairline and a shadow)
                     // Just under the pill, its right edge on the chevron's.
                     .padding(.top, 34 + 4)
                     .padding(.trailing, 10)

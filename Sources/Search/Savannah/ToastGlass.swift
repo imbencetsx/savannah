@@ -47,7 +47,38 @@ enum ToastTint {
     }
 }
 
+/// Every other popup, Search's cards that floated on its white ground with
+/// a hairline and a shadow (the site's questions, ⌘F, the offers, the
+/// status line, the panels), on the copy toast's glass: the same Liquid
+/// Glass, tinted the window's space colour (`popupTint`, set where the
+/// window is drawn), plain glass where there is none.
+struct PopupGlass<S: InsettableShape>: ViewModifier {
+    @Environment(\.popupTint) private var tint
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content.toastGlass(tint, in: shape)
+    }
+}
+
+/// A popover's ground from macOS 26: the popover's own Liquid Glass, not
+/// Search's white over it, with the space's colour in it as the copy
+/// toast has.
+struct PopoverGlass: ViewModifier {
+    @Environment(\.popupTint) private var tint
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.background(tint?.opacity(ToastGlass<RoundedRectangle>.strength(dark: scheme == .dark)) ?? .clear)
+    }
+}
+
 extension View {
+    /// On the copy toast's tinted Liquid Glass (PopupGlass).
+    func popupGlass<S: InsettableShape>(in shape: S) -> some View {
+        modifier(PopupGlass(shape: shape))
+    }
+
     /// On tinted Liquid Glass, as every savannah line is (ToastGlass).
     func toastGlass<S: InsettableShape>(_ tint: Color?, in shape: S) -> some View {
         modifier(ToastGlass(tint: tint, shape: shape))
@@ -87,4 +118,7 @@ extension EnvironmentValues {
     /// Whether glass is left as the flat ground it would stand on (the
     /// welcome, in its plain monochrome look: WelcomeStyle).
     @Entry var plainGlass = false
+    /// The colour a window's popups are tinted: its space's, or none for
+    /// plain glass (PopupGlass).
+    @Entry var popupTint: Color? = nil
 }
