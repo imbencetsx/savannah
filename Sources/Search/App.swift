@@ -868,7 +868,7 @@ struct ContentView: View {
                 .overlay(alignment: .top) { // [savannah] FindGlass: centred (Search: .topTrailing)
                     if browser.finding {
                         FindBar(browser: browser)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .transition(.opacity) // [savannah] it pops in on its glass (PopIn) (Search: .move(edge: .top) and .opacity)
                     }
                 }
                 .overlay { if browser.finding { FindMarks(browser: browser) } } // [savannah] FindGlass: where the matches lie
@@ -1156,10 +1156,10 @@ struct ContentView: View {
             }
         }
         .padding(.bottom, 30)
-        .animation(Motion.settle, value: browser.veiling)
-        .animation(Motion.settle, value: browser.asking)
-        .animation(Motion.settle, value: browser.offering)
-        .animation(Motion.settle, value: browser.cardOffering)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.veiling) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.asking) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.offering) // [savannah] quick, with a give (Search: Motion.settle)
+        .animation(Motion.reduced ? nil : PopIn.spring, value: browser.cardOffering) // [savannah] quick, with a give (Search: Motion.settle)
     }
 
     /// A field centred on the window (Settings › The field in the middle of
@@ -1571,13 +1571,10 @@ struct ContentView: View {
         return ZStack {
             if let address = browser.announcedAddress, let text = browser.announcement {
                 CopiedAddressToast(address: address, text: text, tint: ToastTint.colour(for: browser))
-                    .transition(Motion.reduced ? .opacity : .asymmetric(
-                        insertion: .scale(scale: 0.72, anchor: .topTrailing).combined(with: .opacity),
-                        removal: .opacity
-                    ))
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity)) // it pops in on its glass (PopIn)
             }
         }
-        .animation(showing && !Motion.reduced ? .easeOut(duration: 0.48) : Motion.quick, value: showing)
+        .animation(Motion.quick, value: showing)
         .padding(.top, band + 12)
         .padding(.trailing, (sideOnRight ? chrome.width : 0) + 14)
     }

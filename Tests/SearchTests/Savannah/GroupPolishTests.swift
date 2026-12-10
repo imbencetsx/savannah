@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import XCTest
 @testable import Search
@@ -48,8 +49,17 @@ final class GroupPolishTests: XCTestCase {
     }
 
     func testThePopupsTakeTheSpacesColourLightly() {
-        XCTAssertLessThan(ToastGlass<RoundedRectangle>.strength(dark: false), 0.5)
-        XCTAssertLessThan(ToastGlass<RoundedRectangle>.strength(dark: true), 0.5)
+        // Plain smoke with no colour; the colour, darkened, with one.
+        XCTAssertEqual(DarkGlass.tint(with: nil), Color(nsColor: NSColor.black.withAlphaComponent(DarkGlass.shade)))
+        let green = NSColor(DarkGlass.tint(with: Color(red: 0.2, green: 0.8, blue: 0.3))).usingColorSpace(.sRGB)!
+        XCTAssertGreaterThan(green.greenComponent, green.redComponent)
+        XCTAssertLessThan(green.greenComponent, 0.8)
+        XCTAssertEqual(green.alphaComponent, DarkGlass.shade, accuracy: 0.01)
+        // Light mode: white frost, the colour taken toward white.
+        XCTAssertEqual(DarkGlass.tint(with: nil, dark: false), Color(nsColor: NSColor.white.withAlphaComponent(DarkGlass.frost)))
+        let pale = NSColor(DarkGlass.tint(with: Color(red: 0.2, green: 0.8, blue: 0.3), dark: false)).usingColorSpace(.sRGB)!
+        XCTAssertGreaterThan(pale.redComponent, 0.5)
+        XCTAssertGreaterThan(pale.greenComponent, pale.redComponent)
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
         XCTAssertEqual(ToastTint.colour(for: browser), AddressGlow.colours(for: browser).first)

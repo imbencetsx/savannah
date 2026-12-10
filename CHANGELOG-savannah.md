@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Popups wear the floating field's own glass: in dark mode its smoke,
+  in light mode white frost with a soft shadow (the new tab field too),
+  the space's colour in either. They pop in at once, from a touch smaller
+  with a little spring, where they faded or slid up. `swift test --filter
+  GroupPolishTests`
 - Every popup is on the copy toast's glass: the site's questions (camera,
   microphone, passwords, cards), ⌘F, the tab offers, the status line, the
   captive portal and extension bars, the AI and agent cards, the link

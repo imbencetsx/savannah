@@ -69,10 +69,11 @@ struct OasisOmnibox: View {
         if #available(macOS 26, *) { return true }
         return false
     }
-    /// White type on dark glass, whatever the page behind: a white page
-    /// must not wash the field out. Liquid Glass from macOS 26, in its dark
-    /// variant and tinted (FieldGlass); the dark backdrop before it.
-    private var dark: Bool { glass }
+    /// White type on dark glass in dark mode, whatever the page behind: a
+    /// white page must not wash the field out. Liquid Glass from macOS 26,
+    /// in its dark variant and tinted (FieldGlass); the dark backdrop
+    /// before it. In light mode, ink on white frost (DarkGlass.frost).
+    private var dark: Bool { glass && colorScheme == .dark }
     private var moves: Bool { !reduceMotion && !Motion.reduced }
     private var hasSuggestions: Bool { !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil }
 
@@ -671,13 +672,37 @@ private struct SearchFieldBackdrop: NSViewRepresentable {
 enum DarkGlass {
     static let shade: Double = 0.42
     static var tint: Color { .black.opacity(shade) }
+
+    /// How far a space's colour is taken toward black before it tints the
+    /// glass: the colour is seen, but the glass stays smoke, and white
+    /// reads on it.
+    static let toward: CGFloat = 0.55
+
+    /// In light mode the glass is frost, not smoke: tinted white, so it
+    /// reads as light glass over a white page, with a soft shadow so it is
+    /// still seen there.
+    static let frost: Double = 0.45
+
+    /// The glass's tint with a space's colour in it, the field's own look
+    /// for every popup. Dark: the colour taken toward black, at the field's
+    /// shade, or the field's smoke. Light: the colour taken toward white,
+    /// at the frost's, or plain frost.
+    static func tint(with colour: Color?, dark: Bool = true) -> Color {
+        let base: NSColor = dark ? .black : .white
+        let strength = dark ? shade : frost
+        guard let colour, let rgb = NSColor(colour).usingColorSpace(.sRGB),
+              let mixed = rgb.blended(withFraction: toward, of: base)
+        else { return Color(nsColor: base.withAlphaComponent(strength)) }
+        return Color(nsColor: mixed.withAlphaComponent(strength))
+    }
 }
 
-/// A pane of the Mac's Liquid Glass behind the content, from macOS 26, in
-/// its dark variant and tinted darker still, so a white page behind it
-/// reads as smoke, not as fog; nothing before it, where the dark glass is
-/// drawn instead.
+/// A pane of the Mac's Liquid Glass behind the content, from macOS 26: in
+/// dark mode its dark variant tinted darker still, so a white page behind
+/// it reads as smoke, not as fog; in light mode white frost with a soft
+/// shadow. Nothing before it, where the dark glass is drawn instead.
 private struct FieldGlass<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     let on: Bool
     let shape: S
     var interactive = false
@@ -687,8 +712,11 @@ private struct FieldGlass<S: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *), on {
-            let glass = Glass.regular.tint(Self.tint)
-            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
+            let dark = scheme == .dark
+            let glass = Glass.regular.tint(dark ? Self.tint : .white.opacity(DarkGlass.frost))
+            content
+                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+                .shadow(color: .black.opacity(dark ? 0 : 0.12), radius: 18, y: 6)
         } else {
             content
         }

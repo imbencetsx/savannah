@@ -2,10 +2,11 @@ import SwiftUI
 
 // [savannah] Every line that pops up to say something, ⇧⌘C's toast, the
 // line at the bottom, the small window's and the hiding mode's hint, on the
-// Mac's own Liquid Glass, tinted the space's colour, as the address bar's
-// glow is: plain glass in a space with none. Before macOS 26, a thin
-// material with the same tint. Hooked in App.swift, Sharing.swift and
-// Little.swift where Search drew them on its white ground.
+// Mac's own Liquid Glass: dark smoke in dark mode, as the floating field's
+// is (DarkGlass), white frost in light mode, with the space's colour in it.
+// Before macOS 26, a thin material with the same tint. Hooked in
+// App.swift, Sharing.swift and Little.swift where Search drew them on its
+// white ground.
 
 struct ToastGlass<S: InsettableShape>: ViewModifier {
     @Environment(\.colorScheme) private var scheme
@@ -13,24 +14,56 @@ struct ToastGlass<S: InsettableShape>: ViewModifier {
     let tint: Color?
     let shape: S
 
-    /// How much of the colour the glass takes: a breath, so it is the
-    /// glass that is seen, bending what is behind it, and only then the
-    /// space's colour in it.
-    static func strength(dark: Bool) -> Double { dark ? 0.2 : 0.14 }
-
     func body(content: Content) -> some View {
-        let tinted = tint?.opacity(Self.strength(dark: scheme == .dark))
+        // The floating field's look: dark, its smoke (DarkGlass); light,
+        // white frost with a soft shadow. The space's colour in either.
+        let dark = scheme == .dark
+        let glass = DarkGlass.tint(with: tint, dark: dark)
+        lit(content, glass: glass, dark: dark).modifier(PopIn())
+    }
+
+    @ViewBuilder
+    private func lit(_ content: Content, glass: Color, dark: Bool) -> some View {
         if #available(macOS 26, *) {
-            // The glass alone: its own edge and depth, no shadow painted on.
+            // The floating field's glass exactly (FieldGlass): its tint,
+            // nothing laid over it, the window's light or dark.
             content
-                .glassEffect((tinted.map { SwiftUI.Glass.regular.tint($0) } ?? SwiftUI.Glass.regular).interactive(), in: shape)
+                .glassEffect(SwiftUI.Glass.regular.tint(glass).interactive(), in: shape)
+                .shadow(color: .black.opacity(dark ? 0 : 0.12), radius: 18, y: 6)
         } else {
             content
-                .background { shape.fill(tinted ?? .clear) }
-                .background(.regularMaterial, in: shape)
-                .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.14 : 0.5), lineWidth: 0.75))
-                .shadow(color: .black.opacity(0.12), radius: 16, y: 5)
+                .background { shape.fill(glass) }
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(dark ? 0.12 : 0.6), lineWidth: 0.5))
+                .shadow(color: .black.opacity(dark ? 0.2 : 0.12), radius: 16, y: 5)
         }
+    }
+}
+
+/// How a popup comes in: at once, and with a little weight to it, as a
+/// thing set down on the page, not faded up over it. It springs from a
+/// touch smaller to its size, past it a hair and back, while its glass
+/// clears in a tenth of a second. With Reduce Motion, it is simply there.
+struct PopIn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    /// The size it springs from.
+    static let from: CGFloat = 0.9
+    /// Quick, and a little under-damped, so it settles with a give.
+    static var spring: Animation { .spring(response: 0.24, dampingFraction: 0.64) }
+    /// How long its glass takes to clear.
+    static let fade: Double = 0.1
+
+    private var still: Bool { reduceMotion || Motion.reduced }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown || still ? 1 : Self.from)
+            .animation(still ? nil : Self.spring, value: shown)
+            .opacity(shown || still ? 1 : 0)
+            .animation(still ? nil : .easeOut(duration: Self.fade), value: shown)
+            .onAppear { shown = true }
     }
 }
 
@@ -69,7 +102,7 @@ struct PopoverGlass: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        content.background(tint?.opacity(ToastGlass<RoundedRectangle>.strength(dark: scheme == .dark)) ?? .clear)
+        content.background(DarkGlass.tint(with: tint, dark: scheme == .dark))
     }
 }
 
