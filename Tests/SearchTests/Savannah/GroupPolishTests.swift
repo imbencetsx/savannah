@@ -17,13 +17,14 @@ final class GroupPolishTests: XCTestCase {
         super.tearDown()
     }
 
-    func testGroupsLieAmongTheTabsUnlessTurnedOff() {
-        XCTAssertTrue(GroupsAmongTabs.on, "on unless turned off")
+    func testGroupsLieAboveTheTabsUnlessTurnedOn() {
+        Store.settings.removeObject(forKey: GroupsAmongTabs.key)
+        XCTAssertFalse(GroupsAmongTabs.on)
+        XCTAssertTrue(GroupsAmongTabs.aboveLine(usesGroups: true))
+        XCTAssertFalse(GroupsAmongTabs.amongTabs(usesGroups: true))
+        GroupsAmongTabs.on = true
         XCTAssertTrue(GroupsAmongTabs.amongTabs(usesGroups: true))
         XCTAssertFalse(GroupsAmongTabs.aboveLine(usesGroups: true))
-        GroupsAmongTabs.on = false
-        XCTAssertTrue(GroupsAmongTabs.aboveLine(usesGroups: true), "above the line, as Search has them")
-        XCTAssertFalse(GroupsAmongTabs.amongTabs(usesGroups: true))
     }
 
     func testNoGroupsAreAnywhereWithGroupsOff() {

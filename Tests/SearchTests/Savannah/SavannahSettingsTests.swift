@@ -5,6 +5,30 @@ import XCTest
 /// beside Search's, and Search's words under savannah's name.
 @MainActor
 final class SavannahSettingsTests: XCTestCase {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
+    func testIndexedBooleanControlsReadBackTheirValues() {
+        let prefs = Shared.prefs
+        let keys = [AddressGlow.key, WelcomeStyle.key, CleanCopy.key, SelectionSearch.key, GroupsAmongTabs.key]
+        for key in keys {
+            let before = Store.settings.object(forKey: key)
+            defer {
+                if let before { Store.settings.set(before, forKey: key) }
+                else { Store.settings.removeObject(forKey: key) }
+            }
+            XCTAssertEqual(SettingsIndex.item(key)?.keys, [key])
+            XCTAssertTrue(SavannahSettingsControl.draws(key))
+            for on in [true, false] {
+                XCTAssertTrue(SettingsIndex.apply(key, on, to: prefs), key)
+                XCTAssertEqual(SettingsIndex.values(prefs)[key] as? Bool, on, key)
+                if key == WelcomeStyle.key { XCTAssertEqual(WelcomeStyle.plain, !on) }
+            }
+        }
+    }
+
     func testTheAppIsCalledByItsName() {
         let name = BrowserBrand.name
         XCTAssertEqual(SavannahSettings.named("Make Search open email links"), "Make \(name) open email links")

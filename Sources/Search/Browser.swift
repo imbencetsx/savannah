@@ -3412,7 +3412,10 @@ final class Browser: NSObject, ObservableObject {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "[", with: "\\[")
             .replacingOccurrences(of: "]", with: "\\]")
-        return "[\(text)](\(url.absoluteString))"
+        // [savannah] Angle-delimit destinations whose parentheses can end or unbalance a Markdown link.
+        let address = url.absoluteString // [savannah]
+        let destination = address.contains("(") || address.contains(")") ? "<\(address)>" : address // [savannah]
+        return "[\(text)](\(destination))" // [savannah]
     }
 
     /// How the Saved line comes and goes: its spring, or with Reduce Motion

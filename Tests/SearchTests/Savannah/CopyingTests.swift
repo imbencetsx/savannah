@@ -52,9 +52,9 @@ final class CopyingTests: XCTestCase {
         defer { browser.closeAll() }
         let one = browser.benchOpen(tracked)
         one.name = "A story"
-        let two = browser.benchOpen(URL(string: "https://example.org/")!)
+        let two = browser.benchOpen(URL(string: "https://example.org/a)b?keep=(1)&utm_medium=examples#end")!)
         two.name = "Home [draft]"
         XCTAssertEqual(Browser.markdownList([one, two], cleaning: true),
-                       "- [A story](https://example.com/story?id=7)\n- [Home \\[draft\\]](https://example.org/)")
+                       "- [A story](https://example.com/story?id=7)\n- [Home \\[draft\\]](<https://example.org/a)b?keep=(1)#end>)")
     }
 }

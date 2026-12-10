@@ -675,7 +675,7 @@ struct ContentView: View {
             if fullscreenTab != nil {
                 Color.black
             } else if browser.glassy {
-                GlassGround(prefs: browser.prefs, look: browser.wash, mix: browser.washMix, space: browser.space.id) // [savannah] space
+                GlassGround(prefs: browser.prefs, look: browser.wash, mix: browser.washMix, space: browser.washSpace.id) // [savannah] space
             } else if browser.homeCanShow {
                 // Going between a space on its blank tab and one that isn't,
                 // the one ground giving way to the other with the rows.

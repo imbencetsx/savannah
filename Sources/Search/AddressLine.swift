@@ -82,6 +82,7 @@ struct AddressLine: View {
     private var bar: FloatingAddress.Bar { inSidebar ? .side : cardAtEnd ? .top : .toolbar } // [savannah]
 
     private struct Shown: View {
+        @AppStorage(AddressGlow.key, store: Store.settings) private var addressGlow = false // [savannah] optional loading glow
         @ObservedObject var browser: Browser
         @ObservedObject var tab: Tab
         let height: CGFloat
@@ -165,7 +166,11 @@ struct AddressLine: View {
             .sideGlassGround(sideGlass && inSidebar, role: .address, corner: 9) { // [savannah] SideGlass
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.hover) // [savannah] Search: .background(greys.hover, in: …)
             } // [savannah]
-            .overlay { AddressGlow(nav: tab.nav, tab: tab, colours: AddressGlow.colours(for: browser), corner: 9) } // [savannah] a glow while the page loads
+            .overlay { // [savannah] begin: optional loading glow
+                if addressGlow {
+                    AddressGlow(nav: tab.nav, tab: tab, colours: AddressGlow.colours(for: browser), corner: 9)
+                }
+            } // [savannah] end
             // [savannah] Search: .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
             .onHover { hovering = $0 } // [savannah] Clean look

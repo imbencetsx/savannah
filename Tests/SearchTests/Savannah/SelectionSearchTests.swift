@@ -49,13 +49,13 @@ final class SelectionSearchTests: XCTestCase {
         XCTAssertEqual(place.y, 400 - 46, accuracy: 0.01)
     }
 
-    func testOnUnlessTurnedOff() {
+    func testOffUnlessTurnedOn() {
         let before = Store.settings.object(forKey: SelectionSearch.key)
         defer { before.map { Store.settings.set($0, forKey: SelectionSearch.key) } ?? Store.settings.removeObject(forKey: SelectionSearch.key) }
         Store.settings.removeObject(forKey: SelectionSearch.key)
-        XCTAssertTrue(SelectionSearch.wanted)
-        SelectionSearch.wanted = false
         XCTAssertFalse(SelectionSearch.wanted)
+        SelectionSearch.wanted = true
+        XCTAssertTrue(SelectionSearch.wanted)
     }
 
     /// The dark glass lets the page through, but white still reads on it.

@@ -27,19 +27,23 @@ final class PageDraftTests: XCTestCase {
         let made = try await web.callAsyncJavaScript("""
             const child = `
               <form><textarea></textarea></form><script>
-              const box = document.querySelector('textarea');
+              const box = document.querySelector('textarea, input'); // [savannah] verify search fields too
               onmessage = e => {
                 if (e.data === 'edit') {
                   box.focus();
                   document.execCommand('insertText', false, 'draft');
-                } else { document.forms[0].reset(); }
+                } else if (e.data === 'delete') { // [savannah] begin: a prefilled search field erased by an edit
+                  box.focus();
+                  box.select();
+                  document.execCommand('delete');
+                } else { document.forms[0].reset(); } // [savannah] end
                 parent.postMessage(Boolean(box.value), '*');
               };
               </script>`;
             for (const sandbox of ['', 'allow-scripts']) {
               const frame = document.createElement('iframe');
               if (sandbox) frame.setAttribute('sandbox', sandbox);
-              frame.srcdoc = child;
+              frame.srcdoc = sandbox ? child.replace('<textarea></textarea>', '<input type="search" value="saved">') : child; // [savannah]
               await new Promise(ok => { frame.onload = ok; document.body.append(frame); });
             }
             window.ask = (i, command) => new Promise(ok => {
@@ -59,6 +63,28 @@ final class PageDraftTests: XCTestCase {
             await withCheckedContinuation { c in tab.unsaved { c.resume(returning: $0) } }
         }
 
+        // [savannah] begin: WebKit sanitises values whose authored default is empty or invalid
+        let effective = try await web.callAsyncJavaScript("""
+            const fields = new Set();
+            \(PageDraftFields.script)
+            return [
+              ['range', {min: '10', max: '90', step: '5'}, '65'],
+              ['color', {}, '#448866'],
+              ['number', {value: 'invalid'}, '34']
+            ].flatMap(([type, attributes, changed]) => {
+              const input = document.createElement('input');
+              input.type = type;
+              for (const [name, value] of Object.entries(attributes)) input.setAttribute(name, value);
+              const initial = input.value;
+              input.value = changed;
+              const didEdit = edited(input);
+              input.value = initial;
+              return [didEdit, edited(input)];
+            });
+            """, in: nil, contentWorld: .page)
+        XCTAssertEqual(effective as? [Bool], [true, false, true, false, true, false])
+        // [savannah] end
+
         let clean = await unsaved()
         XCTAssertFalse(clean)
         let same = try await edit(0, "edit")
@@ -73,6 +99,11 @@ final class PageDraftTests: XCTestCase {
         _ = try await edit(1, "reset")
         let cleared = await unsaved()
         XCTAssertFalse(cleared)
+        let deleted = try await edit(1, "delete") // [savannah] begin: an empty edited value is still a draft
+        XCTAssertEqual(deleted.last as? Bool, false)
+        let erased = await unsaved()
+        XCTAssertTrue(erased)
+        _ = try await edit(1, "reset") // [savannah] end
         _ = try await edit(1, "edit")
         let again = await unsaved()
         XCTAssertTrue(again)

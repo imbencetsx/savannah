@@ -25,21 +25,29 @@ final class ReloadEvery: ObservableObject {
         timers.removeValue(forKey: id)?.invalidate()
         minutes[id] = every
         guard let every else { return }
-        timers[id] = Timer.scheduledTimer(withTimeInterval: TimeInterval(every * 60), repeats: true) { [weak self, weak tab] _ in
+        timers[id] = Timer.scheduledTimer(withTimeInterval: TimeInterval(every * 60), repeats: true) { [weak self, weak tab] timer in
             MainActor.assumeIsolated {
-                guard let tab else { self?.forget(id); return }
-                Self.tick(tab)
+                guard let self else { return }
+                guard let tab else { self.forget(id); return }
+                self.tick(tab, scheduledBy: timer)
             }
         }
     }
 
     /// Its time come: the page again, unless that would lose something or
     /// wake it.
-    static func tick(_ tab: Tab) {
-        guard reloads(asleep: tab.built == nil, loading: tab.nav.loading) else { return }
-        tab.unsaved { typed in
+    private func tick(_ tab: Tab, scheduledBy timer: Timer) {
+        let page = tab.built
+        guard timers[tab.id] === timer, Self.reloads(asleep: page == nil, loading: tab.nav.loading) else { return }
+        let address = tab.address
+        tab.unsaved { [weak self, weak tab, weak page] typed in
             guard !typed else { return }
-            Task { @MainActor in tab.reload() }
+            Task { @MainActor in
+                // A stop or reschedule replaces this timer, even when the new interval is the same.
+                guard let self, let tab, let page, self.timers[tab.id] === timer,
+                      tab.built === page, tab.address == address, !tab.nav.loading else { return }
+                tab.reload()
+            }
         }
     }
 

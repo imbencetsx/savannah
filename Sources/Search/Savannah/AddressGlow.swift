@@ -8,6 +8,12 @@ import WebKit
 // a click; with Reduce Motion, the colours stand still.
 
 struct AddressGlow: View {
+    nonisolated static let key = "address.glow"
+    static var wanted: Bool {
+        get { Store.settings.bool(forKey: key) }
+        set { Store.settings.set(newValue, forKey: key) }
+    }
+
     @ObservedObject var nav: Navigation
     /// The tab whose page it follows: its view is read as a load starts.
     let tab: Tab

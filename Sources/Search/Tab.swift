@@ -3223,6 +3223,8 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             controller.addUserScript(PopupGestureRelay.userScript)
             controller.add(PageDrafts.shared, contentWorld: Web.world, name: PageDrafts.name)
             controller.addUserScript(Armed.script(PageDrafts.script, .atDocumentStart, mainFrameOnly: false, in: Web.world))
+            SelectionSearch.install(on: controller) // [savannah] keep selection search in surviving tabs
+            controller.addUserScript(Armed.script(SelectionSearch.script, .atDocumentEnd, mainFrameOnly: true, in: Web.world)) // [savannah]
         }
         web.onMenuClosed = nil
         web.onPull = nil

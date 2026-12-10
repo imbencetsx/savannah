@@ -15,11 +15,20 @@ struct Mixing: Equatable {
     let from: SpaceLook?
     let toward: SpaceLook?
     let amount: CGFloat
+    let fromSpace: UUID // [savannah] each end's own glass levels
+    let towardSpace: UUID // [savannah]
     /// Whether each space shows the Home background behind the chrome
     /// (Browser.homeBehindChrome) — on a blank tab, with Settings › Themes
     /// asking for it — in place of a ground and a colour.
     var fromHome = false
     var towardHome = false
+
+    // [savannah] begin: interpolate each space's glass along with its wash
+    func glassLevel(_ level: (UUID) -> Double) -> Double {
+        let share = Double(amount)
+        return (1 - share) * level(fromSpace) + share * level(towardSpace)
+    }
+    // [savannah] end
 
     /// How much of the Home background lies behind the chrome, 0 to 1.
     var homeShare: Double {
@@ -31,6 +40,7 @@ struct Mixing: Equatable {
 /// the washes watch it, so a frame of the swipe draws them and nothing else.
 @MainActor
 final class WashMix: ObservableObject {
+    static let still = WashMix() // [savannah] for glass with no space transition
     @Published private(set) var now: Mixing?
 
     func set(_ next: Mixing?) {
@@ -49,7 +59,11 @@ extension Browser {
         // the rows are put back.
         if let heading = spaceHeading, !spaces.contains(where: { $0.id == heading }) {
             if let step = [-1, 1].first(where: { beyondPage($0)?.space.id == heading }), let there = pageAt(step < 0 ? -1 : spaces.count) {
-                return washMix.set(Mixing(from: there.look, toward: there.look, amount: 0, fromHome: there.home, towardHome: there.home))
+                // [savannah] begin: keep the other profile's glass with its wash
+                return washMix.set(Mixing(from: there.look, toward: there.look, amount: 0,
+                                         fromSpace: there.id, towardSpace: there.id,
+                                         fromHome: there.home, towardHome: there.home))
+                // [savannah] end
             }
         }
         let page = SpaceSwipe.page(self)
@@ -74,15 +88,26 @@ extension Browser {
         case let (from?, toward?):
             let amount = min(1, max(0, at - CGFloat(lower)))
             // Standing on a space, that space alone: not the next at nothing.
-            washMix.set(amount < 0.0005 ? Mixing(from: from.look, toward: from.look, amount: 0, fromHome: from.home, towardHome: from.home)
-                : Mixing(from: from.look, toward: toward.look, amount: amount, fromHome: from.home, towardHome: toward.home))
+            // [savannah] begin: carry the identity of both spaces
+            washMix.set(amount < 0.0005
+                ? Mixing(from: from.look, toward: from.look, amount: 0,
+                         fromSpace: from.id, towardSpace: from.id,
+                         fromHome: from.home, towardHome: from.home)
+                : Mixing(from: from.look, toward: toward.look, amount: amount,
+                         fromSpace: from.id, towardSpace: toward.id,
+                         fromHome: from.home, towardHome: toward.home))
+            // [savannah] end
         // Drawn past the first space or the last, where nothing lies (the
         // rows pulled on past the one they bring, or toward the card for a
         // new space): the space at that end, whole. With no mix there, the
         // wash went back to the space being left, under the new one's rows,
         // for as long as the fingers held them there.
         case let (end?, nil), let (nil, end?):
-            washMix.set(Mixing(from: end.look, toward: end.look, amount: 0, fromHome: end.home, towardHome: end.home))
+            // [savannah] begin: the last space also supplies the glass
+            washMix.set(Mixing(from: end.look, toward: end.look, amount: 0,
+                               fromSpace: end.id, towardSpace: end.id,
+                               fromHome: end.home, towardHome: end.home))
+            // [savannah] end
         case (nil, nil):
             washMix.set(nil)
         }
@@ -99,7 +124,7 @@ extension Browser {
 
     /// What the chrome wears on the page at `index`: the space's colour, or
     /// with the Home background behind it (on its blank tab) that alone.
-    private func pageAt(_ index: Int) -> (look: SpaceLook?, home: Bool)? {
+    private func pageAt(_ index: Int) -> (id: UUID, look: SpaceLook?, home: Bool)? { // [savannah] the space supplying these levels
         guard let space = spaceAt(index) else { return nil }
         let home: Bool
         if space.id == spaceID {
@@ -108,7 +133,7 @@ extension Browser {
             let row = spaces.indices.contains(index) ? parked[space.id] : beyondPage(index < 0 ? -1 : 1)?.row
             home = homeBehind(row)
         }
-        return (home ? nil : space.look, home)
+        return (space.id, home ? nil : space.look, home) // [savannah]
     }
 
     /// Whether a space not on screen, its row as it stands, would show the

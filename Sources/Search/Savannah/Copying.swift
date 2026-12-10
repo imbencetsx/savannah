@@ -57,9 +57,10 @@ extension Browser {
     /// The picked tabs' links, as a Markdown list, in the clipboard.
     func copyPickedAsMarkdown() {
         let picked = pickedTabs.filter { $0.isWeb && $0.address != nil }
-        guard !picked.isEmpty else { return }
+        let markdown = Self.markdownList(picked)
+        guard !markdown.isEmpty else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(Self.markdownList(picked), forType: .string)
+        guard NSPasteboard.general.setString(markdown, forType: .string) else { return }
         announce(picked.count == 1 ? "1 Markdown link copied" : "\(picked.count) Markdown links copied")
     }
 }

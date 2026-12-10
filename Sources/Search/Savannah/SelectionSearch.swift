@@ -18,16 +18,24 @@ import WebKit
 final class SelectionSearch: NSObject, WKScriptMessageHandler {
     static let shared = SelectionSearch()
     static let name = "savannahSelectionSearch"
-    static let key = "page.selectionSearch"
+    nonisolated static let key = "page.selectionSearch"
     /// The most words it offers to search: a selection longer than this is
     /// being copied, not looked up.
     static let longest = 300
 
-    /// Whether the button comes up. On unless turned off.
+    /// Whether the button comes up. Off by default.
     static var wanted: Bool {
-        get { Store.settings.object(forKey: key) as? Bool ?? true }
-        set { Store.settings.set(newValue, forKey: key) }
+        get { Store.settings.bool(forKey: key) }
+        set {
+            Store.settings.set(newValue, forKey: key)
+            if !newValue {
+                for button in shared.buttons.allObjects { button.removeFromSuperview() }
+                shared.buttons.removeAllObjects()
+            }
+        }
     }
+
+    private let buttons = NSHashTable<ButtonHost>.weakObjects()
 
     static let script = """
     (function () {
@@ -150,11 +158,13 @@ final class SelectionSearch: NSObject, WKScriptMessageHandler {
         let host = button(on: page) ?? {
             let made = ButtonHost(rootView: SelectionSearchButton(text: "", search: {}))
             page.addSubview(made)
+            buttons.add(made)
             return made
         }()
         host.rootView = SelectionSearchButton(text: selected.text) { [weak page, weak host] in
-            page?.onSearch?(selected.text)
-            host?.removeFromSuperview()
+            guard Self.wanted, let page, let host, host.superview === page else { return }
+            host.removeFromSuperview()
+            page.onSearch?(selected.text)
         }
         let size = host.fittingSize
         let origin = Self.place(selected, in: page.bounds.size, button: size)

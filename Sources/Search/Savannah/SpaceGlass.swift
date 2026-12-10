@@ -23,7 +23,7 @@ final class SpaceGlass: ObservableObject {
     @Published private(set) var levels: [UUID: Levels]
     private let store: UserDefaults
 
-    init(store: UserDefaults = .standard) {
+    init(store: UserDefaults = Store.settings) {
         self.store = store
         levels = Self.read(store)
     }
@@ -48,9 +48,10 @@ final class SpaceGlass: ObservableObject {
         save()
     }
 
-    /// A space gone: its settings with it.
-    func forget(_ space: UUID) {
-        guard levels.removeValue(forKey: space) != nil else { return }
+    /// The saved space list is authoritative, even when no window owns the deletion.
+    func forgetRemoved(keeping spaces: Set<UUID>) {
+        guard levels.keys.contains(where: { !spaces.contains($0) }) else { return }
+        levels = levels.filter { spaces.contains($0.key) }
         save()
     }
 

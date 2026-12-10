@@ -10,10 +10,9 @@ import SwiftUI
 
 enum GroupsAmongTabs {
     static let key = "groups.amongTabs"
-    /// Whether groups lie among the tabs. On unless turned off; off, they
-    /// stand above the line with the pins, as Search has them.
+    /// Whether groups lie among the tabs. By default they stand above the line with the pins.
     static var on: Bool {
-        get { Store.settings.object(forKey: key) as? Bool ?? true }
+        get { Store.settings.bool(forKey: key) }
         set { Store.settings.set(newValue, forKey: key) }
     }
 

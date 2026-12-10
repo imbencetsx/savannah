@@ -33,8 +33,13 @@ final class WelcomeStageTests: XCTestCase {
 
 /// The welcome is Search's plain monochrome one unless the stage is on.
 final class WelcomeStyleTests: XCTestCase {
+    override class func setUp() {
+        TestWorld.enter()
+        super.setUp()
+    }
+
     func testPlainByDefaultAndOnlyTheKeyTurnsTheStageOn() {
-        let defaults = UserDefaults.standard
+        let defaults = Store.settings
         let before = defaults.object(forKey: WelcomeStyle.key)
         defer { before.map { defaults.set($0, forKey: WelcomeStyle.key) } ?? defaults.removeObject(forKey: WelcomeStyle.key) }
         defaults.removeObject(forKey: WelcomeStyle.key)

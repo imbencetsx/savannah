@@ -9,12 +9,14 @@ import SwiftUI
 // on drawn out long. With Reduce Motion it all stands still. Hooked into
 // Search's WelcomePanel (Welcome.swift) from tagged lines.
 
-/// How the welcome looks. Search's own, plain and monochrome, is the
-/// default; the stage below (evening lights, the rising icon, glass panes)
-/// is on with `defaults write <bundle id> welcome.stage -bool true`.
+/// How the welcome looks. Search's plain welcome is the default.
 enum WelcomeStyle {
     static let key = "welcome.stage"
-    static var plain: Bool { !((UserDefaults.standard.object(forKey: key) as? Bool) ?? false) }
+    static var stage: Bool {
+        get { Store.settings.bool(forKey: key) }
+        set { Store.settings.set(newValue, forKey: key) }
+    }
+    static var plain: Bool { !stage }
 }
 
 /// The lights behind the welcome, drifting.
@@ -221,9 +223,21 @@ struct WelcomeColour: View {
     @ObservedObject var browser: Browser
 
     var body: some View {
-        let current: Int? = if case .colour(let index)? = browser.wash { index } else { 0 }
-        ColourSwatches(selected: current) { index in
-            withAnimation(.easeInOut(duration: 0.8)) { browser.setSpaceColour(browser.spaceID, to: index) }
+        let space = browser.space
+        let current: Int? = switch space.look {
+        case .colour(let index)?: index
+        case .gradient?: nil
+        case nil: 0
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            ColourSwatches(selected: current) { index in
+                withAnimation(.easeInOut(duration: 0.8)) { browser.setSpaceColour(space.id, to: index) }
+            }
+            if !browser.showsSpaces {
+                Text("This colour will show when Spaces is on.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(WelcomeContrast.detail)
+            }
         }
     }
 }

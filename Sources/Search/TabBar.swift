@@ -143,7 +143,7 @@ struct TabBar: View {
                                                 // to its last tab (GroupBand); a
                                                 // folded one is drawn as before.
                                                 let banded = !group.collapsed
-                                                GroupHeading(browser: browser, group: group,
+                                                GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), // [savannah]
                                                              horizontal: true, dragSpace: "strip")
                                                     .background {
                                                         if banded {
@@ -431,7 +431,7 @@ struct TabBar: View {
                         // The same band as the row on screen (GroupBand).
                         let members = drawn.tabs.filter { fit.contains($0.id) }
                         let banded = !drawn.group.collapsed
-                        GroupHeading(browser: browser, group: drawn.group, horizontal: true)
+                        GroupHeading(browser: browser, group: drawn.group, members: drawn.members, horizontal: true) // [savannah]
                             .background {
                                 if banded { GroupBand(group: drawn.group, piece: drawn.group.id, first: true, last: members.isEmpty) }
                             }

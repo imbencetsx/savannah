@@ -88,6 +88,7 @@ struct GroupHeading: View {
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
     let group: TabGroup
+    let members: [Tab] // [savannah] of the row being drawn
     var horizontal = false
     var dragSpace: String? = nil
     /// In the column of icons (SideIcons.swift): the name's first letter in
@@ -207,7 +208,6 @@ struct GroupHeading: View {
             if !horizontal { Spacer(minLength: 0) }
             // [savannah] begin: folded, its tabs' icons and how many (GroupPolish.swift)
             if !horizontal, !editing, group.collapsed {
-                let members = browser.tabs(in: group.id)
                 GroupFaces(tabs: members)
                 GroupCount(count: members.count)
             }

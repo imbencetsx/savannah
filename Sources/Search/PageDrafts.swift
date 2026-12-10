@@ -38,10 +38,7 @@ final class PageDrafts: NSObject, WKScriptMessageHandler {
       if (globalThis.__officeDrafts) return;
       const fields = new Set();
       let registered = false;
-      function eligible(el) {
-        return el instanceof HTMLTextAreaElement || el.isContentEditable ||
-          (el instanceof HTMLInputElement && ['text','email','url','tel','number'].includes(el.type));
-      }
+      \(PageDraftFields.script) // [savannah] Search: eligible text fields only
       function register() {
         if (registered || !fields.size) return;
         registered = true;
@@ -58,8 +55,7 @@ final class PageDrafts: NSObject, WKScriptMessageHandler {
       globalThis.__officeDrafts = () => {
         for (const el of fields) {
           if (!el.isConnected || !eligible(el)) continue;
-          if (el.isContentEditable ? el.textContent.trim() :
-              el.value.trim() && el.value !== el.defaultValue) return true;
+          if (edited(el)) return true; // [savannah] clearing a prefilled field is an edit too
         }
         fields.clear();
         registered = false;

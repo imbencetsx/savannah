@@ -561,9 +561,9 @@ struct SideBar: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // On glass the window's ground shows through (Glass.swift).
                 if browser.columnGlass {
-                    GlassGround(prefs: prefs, look: browser.wash, frosted: true, mix: browser.washMix, space: browser.space.id) // [savannah] space
+                    GlassGround(prefs: prefs, look: browser.wash, frosted: true, mix: browser.washMix, space: browser.washSpace.id) // [savannah] space
                 } else if browser.foldedColumnGlass { // [savannah] a folded column floats on glass
-                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner, mix: browser.washMix, space: browser.space.id) // [savannah]
+                    GlassGround(prefs: prefs, look: browser.wash, floatingCorner: corner, mix: browser.washMix, space: browser.washSpace.id) // [savannah]
                 } else if browser.homeCanShow && !browser.folded {
                     HomeBlend(mix: browser.washMix, atRest: overHome) {
                         if browser.columnGround { onFrame ? Palette.frame : Palette.ground }
@@ -1041,8 +1041,12 @@ struct SideBar: View {
         let pinLines = folders.isEmpty ? listed.map { PinRowLine.pin($0, depth: 0) }
             : Browser.pinRowLines(listed, folders: folders, showing: row.active)
         let (groups, rest) = row.drawn(groupsOn: prefs.usesTabGroups, splitView: prefs.splitView)
-        let keeps = showsLine(kept: pins.count + listed.count + groups.count, listed: listed.count, loose: rest.filter { !$0.isBlank }.count)
-        let (lines, tints) = previewLines(row, pins: pinLines, groups: groups, rest: rest, keeps: keeps)
+        // [savannah] begin: count groups on the same side of the line as columnPlan
+        let amongTabs = GroupsAmongTabs.amongTabs(usesGroups: prefs.usesTabGroups)
+        let keeps = showsLine(kept: pins.count + listed.count + (amongTabs ? 0 : groups.count),
+                              listed: listed.count, loose: rest.filter { !$0.isBlank }.count + (amongTabs ? groups.count : 0))
+        let (lines, tints) = previewLines(row, pins: pinLines, groups: groups, rest: rest, keeps: keeps, amongTabs: amongTabs)
+        // [savannah] end
         let cells = pinCells(pins.count)
         return VStack(alignment: .leading, spacing: 0) {
             if !pins.isEmpty {
@@ -1069,7 +1073,7 @@ struct SideBar: View {
             }
             if showsMarks {
                 SideBookmarks(browser: browser, prefs: prefs, bookmarks: marks, compact: icons, names: titled, room: contentWidth, // [savannah]
-                              lined: !keeps || !pinLines.isEmpty || !groups.isEmpty)
+                              lined: !keeps || !pinLines.isEmpty || (!amongTabs && !groups.isEmpty)) // [savannah] preview the same divider
                     .allowsHitTesting(false)
             }
             // Scrolled as the column will be once the space lands, its tab
@@ -1116,7 +1120,7 @@ struct SideBar: View {
     /// among them and the room after it, added up as rowsHeight adds up the
     /// column's own.
     private struct PreviewLine: Identifiable {
-        enum Kind { case pin(PinRowLine), heading(TabGroup), tab(Tab, group: TabGroup? = nil), keep, newTab, newTabOnTop }
+        enum Kind { case pin(PinRowLine), heading(Parked.DrawnGroup), tab(Tab, group: TabGroup? = nil), keep, newTab, newTabOnTop } // [savannah] the group's entire membership
         let id: AnyHashable
         let kind: Kind
         let y: CGFloat
@@ -1133,7 +1137,7 @@ struct SideBar: View {
     }
 
     private func previewLines(_ row: Parked, pins: [PinRowLine], groups: [Parked.DrawnGroup], rest: [Tab],
-                              keeps: Bool) -> ([PreviewLine], [PreviewTint]) {
+                              keeps: Bool, amongTabs: Bool) -> ([PreviewLine], [PreviewTint]) { // [savannah] order from Settings
         let front = row.splits.first { pair in row.active.map(pair.tabs.contains) ?? false }?.left ?? row.active
         let heading = icons ? GroupHeading.compactHeight : GroupHeading.height
         // A split is a line for each page, or one line with its pages side
@@ -1159,19 +1163,25 @@ struct SideBar: View {
             case .pin(let tab, _): add(line.id, .pin(line), rowHeight, front: tab.id == front)
             }
         }
-        for drawn in groups {
-            let top = y
-            // A folded group showing none of its tabs still has its empty
-            // stack under its heading, and the gap after it.
-            add("heading-\(drawn.group.id)", .heading(drawn.group), heading, after: drawn.tabs.isEmpty ? 2 * SideBar.gap : SideBar.gap)
-            for tab in drawn.tabs {
-                add(tab.id, .tab(tab, group: drawn.group), lines(tab) * rowHeight, front: tab.id == front)
-            }
-            if let colour = drawn.group.colour, let last = out.last {
-                tints.append(PreviewTint(id: drawn.group.id, colour: colour, top: top, bottom: last.y + last.height))
+        // [savannah] begin: match columnPlan's group and divider order
+        func addGroups() {
+            for drawn in groups {
+                let top = y
+                // A folded group showing none of its tabs still has its empty
+                // stack under its heading, and the gap after it.
+                add("heading-\(drawn.group.id)", .heading(drawn), heading, after: drawn.tabs.isEmpty ? 2 * SideBar.gap : SideBar.gap)
+                for tab in drawn.tabs {
+                    add(tab.id, .tab(tab, group: drawn.group), lines(tab) * rowHeight, front: tab.id == front)
+                }
+                if let colour = drawn.group.colour, let last = out.last {
+                    tints.append(PreviewTint(id: drawn.group.id, colour: colour, top: top, bottom: last.y + last.height))
+                }
             }
         }
+        if !amongTabs { addGroups() }
         if keeps { add("keep", .keep, KeepLine.height) }
+        if amongTabs { addGroups() }
+        // [savannah] end
         if newTabOnTop { add("new-tab", .newTabOnTop, rowHeight) }
         for tab in rest { add(tab.id, .tab(tab), lines(tab) * rowHeight, front: tab.id == front) }
         // The row that makes another, with its gap above it (newTab).
@@ -1201,8 +1211,8 @@ struct SideBar: View {
                         pill: pill, close: {}, interactive: false)
                     .padding(.leading, CGFloat(depth) * PinFolderHeading.indent)
             }
-        case .heading(let group):
-            GroupHeading(browser: browser, group: group, compact: icons)
+        case .heading(let drawn): // [savannah] use the preview's group, including hidden tabs
+            GroupHeading(browser: browser, group: drawn.group, members: drawn.members, compact: icons) // [savannah]
         case .tab(let tab, let group):
             // Set in under its heading and dimmed when it holds no page, as
             // the column's own rows are (groupRows, SideRow.putAway), so
@@ -1998,12 +2008,12 @@ struct SideBar: View {
     private func groupBlock(_ group: TabGroup, members: [Tab], ghost: Tab?) -> some View {
         VStack(spacing: SideBar.gap) {
             // Its drop frame worked out from the plan (dropFrames), not read.
-            GroupHeading(browser: browser, group: group, compact: icons)
+            GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), compact: icons) // [savannah]
             groupRows(group, members: members, ghost: ghost)
         }
         .background { if !icons { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift
         .background(alignment: .top) {
-            groupWash(group.colour)
+            groupWash(group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above
                 .frame(height: members.isEmpty && ghost == nil
                        ? (icons ? GroupHeading.compactHeight : GroupHeading.height) : nil)
         }
@@ -2076,8 +2086,8 @@ struct SideBar: View {
     }
 
     @ViewBuilder
-    private func groupWash(_ colour: Int?) -> some View {
-        if let colour, let opacity = Spaces.wash(colour, dark: colourScheme == .dark), icons || !GroupCard.glass { // [savannah] the glass card has it (GroupPolish.swift)
+    private func groupWash(_ colour: Int?, coveredByCard: Bool = false) -> some View { // [savannah] previews have no glass card
+        if let colour, let opacity = Spaces.wash(colour, dark: colourScheme == .dark), !coveredByCard { // [savannah] hide only behind a replacement card
             RoundedRectangle(cornerRadius: icons ? 6 : 9, style: .continuous)
                 .fill(Spaces.colours[colour].opacity(opacity))
                 .allowsHitTesting(false)
