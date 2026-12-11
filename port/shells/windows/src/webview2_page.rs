@@ -172,6 +172,14 @@ impl WebView2Page {
                     if let Some(sender) = sender {
                         let (back, forward) = (flag(|b| sender.CanGoBack(b))?, flag(|b| sender.CanGoForward(b))?);
                         h.event(id, PageEvent::History { back, forward });
+                        // WebView2 can say it a beat before its list has the
+                        // new entry: asked again once it has settled.
+                        let h = h.clone();
+                        later(0.2, Box::new(move || {
+                            if let (Ok(back), Ok(forward)) = (flag(|b| sender.CanGoBack(b)), flag(|b| sender.CanGoForward(b))) {
+                                h.event(id, PageEvent::History { back, forward });
+                            }
+                        }));
                     }
                     Ok(())
                 })),

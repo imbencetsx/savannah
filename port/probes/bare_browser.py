@@ -22,6 +22,17 @@ def state(): return sv.sp("state")
 def tab(st, id): return next(x for x in st["tabs"] if x["id"] == id)
 
 
+def until(id, want, within=3):
+    """The tab once `want` holds of it, or as it is at the end: an engine
+    may say a page can go back a beat after the load ends."""
+    end = time.time() + within
+    while time.time() < end:
+        x = tab(state(), id)
+        if want(x): return x
+        time.sleep(0.1)
+    return tab(state(), id)
+
+
 def settle(id, within=15):
     until = time.time() + within
     while time.time() < until:
@@ -45,10 +56,10 @@ try:
 
     settle(a)
     sv.ev(a, f"location.href = '{sv.BASE}/a2'"); time.sleep(0.5)
-    x = settle(a)
+    settle(a); x = until(a, lambda x: x["canBack"])
     t.ok("a page gone on from can go back", x["url"].endswith("/a2") and x["canBack"] and not x["canForward"], x)
     sv.ev(a, "history.back()"); time.sleep(0.5)
-    x = settle(a)
+    settle(a); x = until(a, lambda x: x["canForward"])
     t.ok("back, it can go forward again", x["url"].endswith("/a") and x["canForward"], x)
 
     sv.sp("close", id=a)
