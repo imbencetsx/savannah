@@ -3,8 +3,9 @@
 //! the page. The shell only draws, wires the engine into `core` and speaks
 //! to the desktop; everything both shells need lives in a crate.
 //!
-//! Milestone 1: one window, your tab in it and the bench's tabs behind it,
-//! `core`'s model of them, and the bench on a test run (`SEARCH_PROBE`).
+//! Milestone 2: the bare browser. Windows with the column of tabs, the
+//! field and back, forward and reload; last time's tabs brought back; light
+//! and dark as the desktop says; the bench on a test run (`SEARCH_PROBE`).
 //! `savannah-linux [URL] [--exit-after-load]` prints the first load and,
 //! with the switch, quits once the page has loaded: the smoke test CI runs
 //! under Xvfb.

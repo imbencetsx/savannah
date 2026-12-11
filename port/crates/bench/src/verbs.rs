@@ -31,12 +31,23 @@ pub trait Browser: 'static {
     fn open(&mut self, url: &str, private: bool, room: bool) -> String;
     fn go(&mut self, id: &str, url: &str);
     fn close(&mut self, id: &str);
+    /// The tab's page made, if it waited to be (Bench.house).
+    fn house(&mut self, id: &str);
     /// The script's value as JSON, in the page's world or the browser's own.
     fn evaluate(&self, id: &str, js: &str, own_world: bool, done: Box<dyn FnOnce(Result<Value, String>)>);
     /// `then`, on this thread, `seconds` from now; never before returning.
     fn later(&self, seconds: f64, then: Box<dyn FnOnce()>);
     /// The app ends as it does for you.
     fn quit(&self);
+    /// The windows, oldest first, as `windows` lists them.
+    fn windows(&self) -> Vec<Map<String, Value>>;
+    /// `new`, `close` or `front` on window `n` (from 1), as the bench asks.
+    fn window_action(&mut self, action: &str, n: Option<usize>) -> Result<(), String>;
+    /// The front window's tabs and what it shows, as `split state` says it.
+    fn state(&self) -> Map<String, Value>;
+    /// What a `split` action does to the front window; its answer's extra
+    /// keys, or the Mac's error for it.
+    fn split(&mut self, action: &str, request: &crate::Request) -> Result<Map<String, Value>, String>;
 }
 
 /// The answer to one job, now or later.
@@ -109,6 +120,7 @@ pub fn dispatch<B: Browser>(browser: &Rc<RefCell<B>>, job: Job) {
         }
         "text" => {
             let Some(id) = find() else { return reply.give(missing()) };
+            browser.borrow_mut().house(&id);
             let again = browser.clone();
             let tab = id.clone();
             browser.borrow().evaluate(
@@ -133,6 +145,7 @@ pub fn dispatch<B: Browser>(browser: &Rc<RefCell<B>>, job: Job) {
         "eval" => {
             let Some(id) = find() else { return reply.give(missing()) };
             let Some(js) = text("js") else { return reply.give(protocol::error("eval needs js")) };
+            browser.borrow_mut().house(&id);
             // The browser's own world is where its page scripts live.
             let own = text("world").as_deref() == Some("search");
             browser.borrow().evaluate(
@@ -152,6 +165,41 @@ pub fn dispatch<B: Browser>(browser: &Rc<RefCell<B>>, job: Job) {
             reply.give(json!({ "quitting": true }));
             let again = browser.clone();
             browser.borrow().later(0.3, Box::new(move || again.borrow().quit()));
+        }
+        "windows" => {
+            if !testing {
+                return reply.give(protocol::error("windows only works on a --test run"));
+            }
+            let n = request.get("n").and_then(Value::as_u64).map(|n| n as usize);
+            if let Some(action) = text("action")
+                && let Err(error) = browser.borrow_mut().window_action(&action, n)
+            {
+                return reply.give(protocol::error(error));
+            }
+            // A beat for the windows to settle, as the Mac gives them.
+            let again = browser.clone();
+            browser.borrow().later(
+                0.6,
+                Box::new(move || {
+                    let windows: Vec<Value> = again.borrow().windows().into_iter().map(Value::Object).collect();
+                    reply.give(json!({ "windows": windows }));
+                }),
+            );
+        }
+        "split" => {
+            if !testing {
+                return reply.give(protocol::error("split only works on a --test run"));
+            }
+            let action = text("action").unwrap_or_else(|| "state".into());
+            let done = browser.borrow_mut().split(&action, &request);
+            match done {
+                Ok(extra) => {
+                    let mut out = browser.borrow().state();
+                    out.extend(extra);
+                    reply.give(Value::Object(out));
+                }
+                Err(error) => reply.give(protocol::error(error)),
+            }
         }
         _ => reply.give(protocol::error("unknown")),
     }
@@ -244,6 +292,7 @@ mod tests {
         fn close(&mut self, id: &str) {
             self.tabs.retain(|t| t.id != id);
         }
+        fn house(&mut self, _: &str) {}
         fn evaluate(&self, _: &str, js: &str, _: bool, done: Box<dyn FnOnce(Result<Value, String>)>) {
             done(if js.contains("innerText") { Ok("x".repeat(120_001).into()) } else { Ok(json!({ "js": js })) })
         }
@@ -252,6 +301,24 @@ mod tests {
         }
         fn quit(&self) {
             *self.quit.borrow_mut() = true;
+        }
+        fn windows(&self) -> Vec<Map<String, Value>> {
+            vec![json!({"n": 1}).as_object().cloned().unwrap()]
+        }
+        fn window_action(&mut self, action: &str, n: Option<usize>) -> Result<(), String> {
+            match (action, n) {
+                ("close", Some(1)) => Ok(()),
+                (_, n) => Err(format!("no window {}", n.unwrap_or(0))),
+            }
+        }
+        fn state(&self) -> Map<String, Value> {
+            json!({"tabs": self.tab_ids().len()}).as_object().cloned().unwrap()
+        }
+        fn split(&mut self, action: &str, _: &crate::Request) -> Result<Map<String, Value>, String> {
+            match action {
+                "state" => Ok(Map::new()),
+                _ => Err("split open needs a URL".into()),
+            }
         }
     }
 
@@ -336,6 +403,20 @@ mod tests {
         assert_eq!(text["url"], "https://yours/");
         assert_eq!(now(&b, json!({"do": "eval", "id": "1234", "js": "2"})), json!({"value": {"js": "2"}}));
         assert_eq!(now(&b, json!({"do": "eval", "id": "1234"})), json!({"error": "eval needs js"}));
+    }
+
+    #[test]
+    fn windows_and_split_answer_after_their_action() {
+        let b = browser();
+        let late = ask(&b, json!({"do": "windows", "action": "close", "n": 1}));
+        assert!(late.try_recv().is_err());
+        pump(&b);
+        assert_eq!(late.try_recv().unwrap(), json!({"windows": [{"n": 1}]}));
+        assert_eq!(now(&b, json!({"do": "windows", "action": "close", "n": 7})), json!({"error": "no window 7"}));
+        assert_eq!(now(&b, json!({"do": "split"})), json!({"tabs": 1}));
+        assert_eq!(now(&b, json!({"do": "split", "action": "open"})), json!({"error": "split open needs a URL"}));
+        b.borrow_mut().testing = false;
+        assert_eq!(now(&b, json!({"do": "split"})), json!({"error": "split only works on a --test run"}));
     }
 
     #[test]

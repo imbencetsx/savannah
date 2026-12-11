@@ -7,13 +7,13 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::process::ExitCode;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, mpsc};
 
 use savannah_bench::{Job, Server, World as Place};
 use serde_json::{Value, json};
-use savannah_core::{Browser, Shell, Tab};
+use savannah_core::{Browser, Command, Key, Shell, View, WindowId, commands::command_for};
 use savannah_engine::{
     Answer, Ask, DataStore, Engine, LoadError, LoadStage, Modifiers, Navigate, Navigation, PageEvent, PageHost, PageId,
     Policy, Script, World,
@@ -21,7 +21,12 @@ use savannah_engine::{
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
+use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, DEFAULT_GUI_FONT, GetStockObject, HBRUSH};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+use windows::Win32::UI::Controls::EM_SETSEL;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
@@ -43,6 +48,16 @@ impl WebView2 {
     fn new(window: HWND, data: &Path) -> windows::core::Result<Self> {
         let data = data.to_string_lossy().into_owned();
         let options = CoreWebView2EnvironmentOptions::default();
+        // Crash dumps stay on this machine instead of going to Microsoft,
+        // and Chromium's own traffic that no page asked for is off: its
+        // background fetches, component updates, domain reliability
+        // reports and hyperlink-auditing pings (README, Privacy).
+        unsafe {
+            options.set_is_custom_crash_reporting_enabled(true);
+            options.set_additional_browser_arguments(
+                "--disable-background-networking --disable-component-update --disable-domain-reliability --no-pings".into(),
+            );
+        }
         let options: ICoreWebView2EnvironmentOptions = options.into();
         let (tx, rx) = mpsc::channel();
         CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
@@ -144,6 +159,47 @@ impl WebView2Page {
         let view = unsafe { controller.CoreWebView2()? };
         let mut token = Default::default();
         unsafe {
+            // SmartScreen sends the addresses you visit to Microsoft.
+            if let Ok(settings) = view.Settings().and_then(|s| s.cast::<ICoreWebView2Settings8>()) {
+                let _ = settings.SetIsReputationCheckingRequired(false);
+                // Forms and passwords are the port's own (passwords crate).
+                let _ = settings.SetIsGeneralAutofillEnabled(false);
+                let _ = settings.SetIsPasswordAutosaveEnabled(false);
+            }
+            let h = host.clone();
+            view.add_HistoryChanged(
+                &HistoryChangedEventHandler::create(Box::new(move |sender, _| {
+                    if let Some(sender) = sender {
+                        let (back, forward) = (flag(|b| sender.CanGoBack(b))?, flag(|b| sender.CanGoForward(b))?);
+                        h.event(id, PageEvent::History { back, forward });
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+            // The browser's keys, while the page has the keyboard: WebView2
+            // asks before the page sees them.
+            controller.add_AcceleratorKeyPressed(
+                &AcceleratorKeyPressedEventHandler::create(Box::new(move |sender, args| {
+                    let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                    let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                    args.KeyEventKind(&mut kind)?;
+                    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
+                        return Ok(());
+                    }
+                    let mut vk = 0u32;
+                    args.VirtualKey(&mut vk)?;
+                    let mut parent = HWND::default();
+                    sender.ParentWindow(&mut parent)?;
+                    if let (Some(command), Some(w)) = (pressed(vk), window_of(parent)) {
+                        args.SetHandled(true)?;
+                        // After WebView2's own event, never inside it.
+                        later(0.0, Box::new(move || act(|b| b.command(w, command))));
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )?;
             let h = host.clone();
             view.add_DocumentTitleChanged(
                 &DocumentTitleChangedEventHandler::create(Box::new(move |sender, _| {
@@ -340,30 +396,51 @@ fn evaluate_in(view: &ICoreWebView2, js: &str, context: Option<Value>, done: Ans
     });
 }
 
-/// The window's handle, for the bench's thread to knock on.
-static WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// The hidden window that runs the bench's messages and timers, and where
+/// a page waits before it is placed in a window of its own.
+static ROOM: AtomicIsize = AtomicIsize::new(0);
 /// Requests from the bench, waiting for the window's thread.
 static JOBS: Mutex<VecDeque<Job>> = Mutex::new(VecDeque::new());
 /// A knock: the bench has a job waiting.
 const WM_BENCH: u32 = WM_APP + 1;
 
+const BACK: i32 = 101;
+const FORWARD: i32 = 102;
+const RELOAD: i32 = 103;
+const NEW_TAB: i32 = 104;
+const COLUMN: i32 = 110;
+const FIELD: i32 = 111;
+/// The column's width and the toolbar's height, in pixels.
+const SIDE: i32 = 220;
+const BAR: i32 = 36;
+
 type Dispatch = Box<dyn Fn(Job)>;
 type Soon = Box<dyn FnOnce()>;
 
+/// One window's controls: the column of tabs, the field and its buttons,
+/// and the page in front, the only one of the window's pages it shows.
+struct Chrome {
+    window: HWND,
+    column: HWND,
+    field: HWND,
+    back: HWND,
+    forward: HWND,
+    reload: HWND,
+    new_tab: HWND,
+    rows: RefCell<Vec<savannah_core::Row>>,
+    shown: RefCell<Option<ICoreWebView2Controller>>,
+}
+
 thread_local! {
-    // The window procedure has no other way to reach the page it sizes.
-    static CONTROLLER: RefCell<Option<ICoreWebView2Controller>> = const { RefCell::new(None) };
     static BENCH: RefCell<Option<Dispatch>> = const { RefCell::new(None) };
-    /// Whether the browser is in the middle of something: WebView2 runs
-    /// the message loop while it makes a page, and what comes in then
-    /// waits for it to finish.
-    static BUSY: RefCell<Option<Rc<dyn Fn() -> bool>>> = const { RefCell::new(None) };
+    static BROWSER: RefCell<Weak<RefCell<Browser<WebView2>>>> = const { RefCell::new(Weak::new()) };
+    static CHROME: RefCell<HashMap<WindowId, Rc<Chrome>>> = RefCell::new(HashMap::new());
     static LATER: RefCell<HashMap<usize, Soon>> = RefCell::new(HashMap::new());
     static NEXT: Cell<usize> = const { Cell::new(1) };
 }
 
-fn window_handle() -> HWND {
-    HWND(WINDOW.load(Ordering::SeqCst) as *mut _)
+fn room() -> HWND {
+    HWND(ROOM.load(Ordering::SeqCst) as *mut _)
 }
 
 /// `then`, `seconds` from now, on the window's thread.
@@ -371,57 +448,271 @@ fn later(seconds: f64, then: Soon) {
     let id = NEXT.with(|n| n.replace(n.get() + 1));
     LATER.with(|l| l.borrow_mut().insert(id, then));
     let ms = (seconds.max(0.0) * 1000.0).round() as u32;
-    unsafe { SetTimer(Some(window_handle()), id, ms, None) };
+    unsafe { SetTimer(Some(room()), id, ms, None) };
 }
 
-/// `then` now, or once the browser is free.
+fn busy() -> bool {
+    BROWSER.with(|b| b.borrow().upgrade().is_some_and(|b| b.try_borrow_mut().is_err()))
+}
+
+/// `then` now, or once the browser is free: WebView2 runs the message loop
+/// while it makes a page, and what comes in then waits for it to finish.
 fn when_free(then: Soon) {
-    if BUSY.with(|b| b.borrow().as_ref().is_some_and(|busy| busy())) {
-        later(0.01, then);
-    } else {
-        then();
+    if busy() { later(0.01, then) } else { then() }
+}
+
+/// Something you did, handed to the browser.
+fn act(f: impl FnOnce(&mut Browser<WebView2>)) {
+    let Some(b) = BROWSER.with(|b| b.borrow().upgrade()) else { return };
+    if let Ok(mut b) = b.try_borrow_mut() {
+        f(&mut b);
     }
 }
 
-/// The window: your tab's page fills it; the bench's pages are made in it
-/// and kept hidden, alive and loading.
-struct Window {
-    window: HWND,
+fn chrome(w: WindowId) -> Option<Rc<Chrome>> {
+    CHROME.with(|c| c.borrow().get(&w).cloned())
+}
+
+fn window_of(hwnd: HWND) -> Option<WindowId> {
+    let top = unsafe { GetAncestor(hwnd, GA_ROOT) };
+    CHROME.with(|c| c.borrow().iter().find(|(_, x)| x.window == top || x.window == hwnd).map(|(w, _)| *w))
+}
+
+/// GTK's name for a virtual key, the names commands.rs uses.
+fn key_name(vk: u32) -> Option<&'static str> {
+    const LETTERS: [&str; 26] =
+        ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"];
+    const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    let vk16 = VIRTUAL_KEY(vk as u16);
+    Some(match vk {
+        0x41..=0x5A => LETTERS[(vk - 0x41) as usize],
+        0x30..=0x39 => DIGITS[(vk - 0x30) as usize],
+        _ if vk16 == VK_LEFT => "Left",
+        _ if vk16 == VK_RIGHT => "Right",
+        _ if vk16 == VK_F4 => "F4",
+        _ if vk16 == VK_F5 => "F5",
+        _ if vk16 == VK_F6 => "F6",
+        _ if vk16 == VK_PRIOR => "Page_Up",
+        _ if vk16 == VK_NEXT => "Page_Down",
+        _ if vk16 == VK_TAB => "Tab",
+        _ if vk16 == VK_OEM_4 => "bracketleft",
+        _ if vk16 == VK_OEM_6 => "bracketright",
+        _ => return None,
+    })
+}
+
+/// The command the key going down now means, with the modifiers held.
+fn pressed(vk: u32) -> Option<Command> {
+    let held = |k: VIRTUAL_KEY| unsafe { GetKeyState(k.0 as i32) } < 0;
+    command_for(Key { ctrl: held(VK_CONTROL), shift: held(VK_SHIFT), alt: held(VK_MENU), name: key_name(vk)? })
+}
+
+/// Light or dark as Windows says for apps; the title bar follows it. The
+/// pages follow it by themselves (WebView2's PreferredColorScheme, Auto).
+fn follow_theme(window: HWND) {
+    let mut light = 1u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let _ = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut light).cast()),
+            Some(&mut size),
+        )
+    };
+    let dark = BOOL::from(light == 0);
+    let _ = unsafe {
+        DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), std::mem::size_of::<BOOL>() as u32)
+    };
+}
+
+fn page_bounds(window: HWND) -> RECT {
+    let mut r = RECT::default();
+    let _ = unsafe { GetClientRect(window, &mut r) };
+    RECT { left: SIDE, top: BAR, right: r.right.max(SIDE), bottom: r.bottom.max(BAR) }
+}
+
+fn layout(c: &Chrome) {
+    let mut r = RECT::default();
+    let _ = unsafe { GetClientRect(c.window, &mut r) };
+    let place = |h: HWND, x: i32, y: i32, wide: i32, high: i32| unsafe {
+        let _ = MoveWindow(h, x, y, wide, high, true);
+    };
+    place(c.column, 0, 0, SIDE, r.bottom);
+    let mut x = SIDE + 4;
+    for b in [c.back, c.forward, c.reload] {
+        place(b, x, 4, 32, BAR - 8);
+        x += 34;
+    }
+    place(c.new_tab, r.right - 36, 4, 32, BAR - 8);
+    place(c.field, x + 4, 6, (r.right - 44 - x).max(40), BAR - 12);
+    if let Some(shown) = c.shown.borrow().as_ref() {
+        let _ = unsafe { shown.SetBounds(page_bounds(c.window)) };
+    }
+}
+
+fn wide(text: &str) -> HSTRING {
+    HSTRING::from(text)
+}
+
+fn make(w: WindowId) -> windows::core::Result<Rc<Chrome>> {
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let window = CreateWindowExW(
+            WINDOW_EX_STYLE::default(),
+            w!("savannah"),
+            &wide(NAME),
+            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            1100,
+            760,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        let font = GetStockObject(DEFAULT_GUI_FONT);
+        let child = |class: PCWSTR, text: &str, style: u32, id: i32| -> windows::core::Result<HWND> {
+            let h = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                class,
+                &wide(text),
+                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(style),
+                0,
+                0,
+                0,
+                0,
+                Some(window),
+                Some(HMENU(id as isize as *mut _)),
+                Some(instance.into()),
+                None,
+            )?;
+            SendMessageW(h, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
+            Ok(h)
+        };
+        let button = BS_PUSHBUTTON as u32;
+        let c = Chrome {
+            window,
+            column: child(w!("LISTBOX"), "", (LBS_NOTIFY as u32) | WS_VSCROLL.0 | WS_BORDER.0 | (LBS_NOINTEGRALHEIGHT as u32), COLUMN)?,
+            field: child(w!("EDIT"), "", (ES_AUTOHSCROLL as u32) | WS_BORDER.0 | WS_TABSTOP.0, FIELD)?,
+            back: child(w!("BUTTON"), "\u{2190}", button, BACK)?,
+            forward: child(w!("BUTTON"), "\u{2192}", button, FORWARD)?,
+            reload: child(w!("BUTTON"), "\u{21BB}", button, RELOAD)?,
+            new_tab: child(w!("BUTTON"), "+", button, NEW_TAB)?,
+            rows: RefCell::default(),
+            shown: RefCell::default(),
+        };
+        follow_theme(window);
+        layout(&c);
+        let c = Rc::new(c);
+        CHROME.with(|all| all.borrow_mut().insert(w, c.clone()));
+        Ok(c)
+    }
+}
+
+fn ensure(w: WindowId) -> Option<Rc<Chrome>> {
+    chrome(w).or_else(|| make(w).inspect_err(|e| eprintln!("window: {e}")).ok())
+}
+
+/// The windows. On a test run none is put on a screen, as a hidden probe's
+/// aren't on the Mac: their pages still load and lay out.
+struct Screen {
+    testing: bool,
     exit_after_load: bool,
     loaded: Cell<bool>,
 }
 
-impl Shell<WebView2Page> for Window {
-    fn placed(&self, page: &WebView2Page, shown: bool) {
-        unsafe {
-            let mut bounds = RECT::default();
-            let _ = GetClientRect(self.window, &mut bounds);
-            let _ = page.controller.SetBounds(bounds);
-            let _ = page.controller.SetIsVisible(shown);
-        }
-        if shown {
-            CONTROLLER.with(|c| *c.borrow_mut() = Some(page.controller.clone()));
+impl Shell<WebView2Page> for Screen {
+    fn placed(&self, window: WindowId, page: &WebView2Page) {
+        if let Some(c) = ensure(window) {
+            unsafe {
+                let _ = page.controller.SetParentWindow(c.window);
+                let _ = page.controller.SetIsVisible(false);
+            }
         }
     }
 
     fn removed(&self, page: &WebView2Page) {
+        CHROME.with(|all| {
+            for c in all.borrow().values() {
+                let mut shown = c.shown.borrow_mut();
+                if shown.as_ref() == Some(&page.controller) {
+                    *shown = None;
+                }
+            }
+        });
         let _ = unsafe { page.controller.Close() };
     }
 
-    fn changed(&self, tab: &Tab<WebView2Page>, active: bool) {
-        if !active {
-            return;
-        }
-        let title = if tab.title.is_empty() { NAME } else { &tab.title };
-        let _ = unsafe { SetWindowTextW(self.window, &HSTRING::from(title)) };
-        if !tab.loading && tab.address.is_some() && !self.loaded.replace(true) {
-            // The page's title as it is now: its own event may be a turn behind.
-            println!("loaded\t{}\t{}", tab.address.as_deref().unwrap_or_default(), tab.page.title().unwrap_or_default());
-            if let Some(failure) = &tab.failure {
-                eprintln!("failed\t{failure}");
+    fn redraw(&self, w: WindowId, view: &View<WebView2Page>) {
+        let Some(c) = ensure(w) else { return };
+        let next = view.page.map(|p| p.controller.clone());
+        if *c.shown.borrow() != next {
+            unsafe {
+                if let Some(old) = c.shown.borrow().as_ref() {
+                    let _ = old.SetIsVisible(false);
+                }
+                if let Some(new) = &next {
+                    let _ = new.SetBounds(page_bounds(c.window));
+                    let _ = new.SetIsVisible(true);
+                }
             }
+            *c.shown.borrow_mut() = next;
+        }
+        if *c.rows.borrow() != view.rows {
+            unsafe {
+                SendMessageW(c.column, LB_RESETCONTENT, None, None);
+                for (i, r) in view.rows.iter().enumerate() {
+                    let words = if !r.title.is_empty() {
+                        r.title.clone()
+                    } else if !r.url.is_empty() {
+                        r.url.clone()
+                    } else {
+                        "New Tab".into()
+                    };
+                    let words = if r.private { format!("\u{1F512} {words}") } else { words };
+                    let text = wide(&words);
+                    SendMessageW(c.column, LB_ADDSTRING, None, Some(LPARAM(text.as_ptr() as isize)));
+                    if r.active {
+                        SendMessageW(c.column, LB_SETCURSEL, Some(WPARAM(i)), None);
+                    }
+                }
+            }
+            *c.rows.borrow_mut() = view.rows.clone();
+        }
+        unsafe {
+            // What you are typing stays until you go or leave the field.
+            if GetFocus() != c.field || view.address.is_empty() {
+                let _ = SetWindowTextW(c.field, &wide(&view.address));
+            }
+            let _ = EnableWindow(c.back, view.can_back);
+            let _ = EnableWindow(c.forward, view.can_forward);
+            let _ = SetWindowTextW(c.window, &wide(if view.title.is_empty() { NAME } else { &view.title }));
+            if !view.open {
+                let _ = ShowWindow(c.window, SW_HIDE);
+            } else if !self.testing && !IsWindowVisible(c.window).as_bool() {
+                let _ = ShowWindow(c.window, SW_SHOW);
+            }
+        }
+        if !view.loading && !view.address.is_empty() && view.page.is_some() && !self.loaded.replace(true) {
+            // The page's title as it is now: its own event may be a turn behind.
+            let title = view.page.and_then(|p| p.title()).unwrap_or_default();
+            println!("loaded\t{}\t{title}", view.address);
             if self.exit_after_load {
                 self.quit();
+            }
+        }
+    }
+
+    fn focus_field(&self, w: WindowId) {
+        if let Some(c) = ensure(w) {
+            unsafe {
+                let _ = SetFocus(Some(c.field));
+                SendMessageW(c.field, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(-1)));
             }
         }
     }
@@ -431,23 +722,70 @@ impl Shell<WebView2Page> for Window {
     }
 
     fn quit(&self) {
-        let _ = unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+        unsafe { PostQuitMessage(0) };
     }
 }
 
+/// A window's messages: its controls, its size, its closing.
 unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    match message {
-        WM_SIZE => {
-            CONTROLLER.with(|c| {
-                if let Some(c) = c.borrow().as_ref() {
-                    let mut bounds = RECT::default();
-                    if unsafe { GetClientRect(window, &mut bounds) }.is_ok() {
-                        let _ = unsafe { c.SetBounds(bounds) };
-                    }
+    let id = window_of(window);
+    match (message, id) {
+        (WM_SIZE, Some(id)) => {
+            if let Some(c) = chrome(id) {
+                layout(&c);
+            }
+            LRESULT(0)
+        }
+        (WM_COMMAND, Some(id)) => {
+            let (control, note) = ((w.0 & 0xFFFF) as i32, ((w.0 >> 16) & 0xFFFF) as u32);
+            let command = match control {
+                BACK => Some(Command::Back),
+                FORWARD => Some(Command::Forward),
+                RELOAD => Some(Command::Reload),
+                NEW_TAB => Some(Command::NewTab),
+                _ => None,
+            };
+            if let Some(command) = command {
+                act(|b| b.command(id, command));
+            } else if control == COLUMN && note == LBN_SELCHANGE {
+                let picked = chrome(id).and_then(|c| {
+                    let i = unsafe { SendMessageW(c.column, LB_GETCURSEL, None, None) }.0;
+                    c.rows.borrow().get(usize::try_from(i).ok()?).map(|r| r.id.clone())
+                });
+                if let Some(tab) = picked {
+                    act(|b| b.select(&tab));
+                }
+            }
+            LRESULT(0)
+        }
+        (WM_ACTIVATE, Some(id)) => {
+            if (w.0 & 0xFFFF) as u32 != WA_INACTIVE {
+                act(|b| b.set_front(id));
+            }
+            LRESULT(0)
+        }
+        (WM_SETTINGCHANGE, _) => {
+            follow_theme(window);
+            unsafe { DefWindowProcW(window, message, w, l) }
+        }
+        // Closing a window keeps its tabs for when it comes back; closing
+        // the last one ends the app, as Windows apps do.
+        (WM_CLOSE, Some(id)) => {
+            act(|b| {
+                b.close_window(id);
+                if b.open_windows() == 0 {
+                    b.quit_app();
                 }
             });
             LRESULT(0)
         }
+        _ => unsafe { DefWindowProcW(window, message, w, l) },
+    }
+}
+
+/// The room's messages: the bench's knocks and the timers.
+unsafe extern "system" fn room_procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    match message {
         WM_TIMER => {
             let _ = unsafe { KillTimer(Some(window), w.0) };
             if let Some(then) = LATER.with(|l| l.borrow_mut().remove(&w.0)) {
@@ -468,18 +806,14 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             }
             LRESULT(0)
         }
-        WM_DESTROY => {
-            unsafe { PostQuitMessage(0) };
-            LRESULT(0)
-        }
         _ => unsafe { DefWindowProcW(window, message, w, l) },
     }
 }
 
-fn window() -> windows::core::Result<HWND> {
+fn classes() -> windows::core::Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
-        let class = WNDCLASSW {
+        let window = WNDCLASSW {
             lpfnWndProc: Some(procedure),
             hInstance: instance.into(),
             lpszClassName: w!("savannah"),
@@ -487,16 +821,18 @@ fn window() -> windows::core::Result<HWND> {
             hbrBackground: HBRUSH((COLOR_WINDOW.0 + 1) as isize as _),
             ..Default::default()
         };
-        RegisterClassW(&class);
+        RegisterClassW(&window);
+        let room = WNDCLASSW { lpfnWndProc: Some(room_procedure), hInstance: instance.into(), lpszClassName: w!("savannah-room"), ..Default::default() };
+        RegisterClassW(&room);
         CreateWindowExW(
             WINDOW_EX_STYLE::default(),
-            w!("savannah"),
-            &HSTRING::from(NAME),
-            WS_OVERLAPPEDWINDOW,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            1100,
-            760,
+            w!("savannah-room"),
+            w!(""),
+            WS_OVERLAPPED,
+            0,
+            0,
+            800,
+            600,
             None,
             None,
             Some(instance.into()),
@@ -516,8 +852,7 @@ fn open_bench(place: &Place, browser: &Rc<RefCell<Browser<WebView2>>>) -> Option
         if let Ok(mut q) = JOBS.lock() {
             q.push_back(job);
         }
-        let window = HWND(WINDOW.load(Ordering::SeqCst) as *mut _);
-        let _ = unsafe { PostMessageW(Some(window), WM_BENCH, WPARAM(0), LPARAM(0)) };
+        let _ = unsafe { PostMessageW(Some(room()), WM_BENCH, WPARAM(0), LPARAM(0)) };
     };
     match Server::start(&place.bench_address(), None, true, post) {
         Ok(server) => Some(server),
@@ -530,16 +865,15 @@ fn open_bench(place: &Place, browser: &Rc<RefCell<Browser<WebView2>>>) -> Option
 
 pub fn run() -> ExitCode {
     let place = Place::current();
-    // A test world starts on a blank page: a probe opens what it needs.
-    let mut url = if place.testing() { "about:blank" } else { "https://example.com/" }.to_string();
+    let mut url = None;
     let mut exit_after_load = false;
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--exit-after-load" => exit_after_load = true,
-            other => url = other.to_string(),
+            other => url = Some(other.to_string()),
         }
     }
-    match start(&place, &url, exit_after_load) {
+    match start(&place, url.as_deref(), exit_after_load) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
@@ -549,24 +883,53 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn start(place: &Place, url: &str, exit_after_load: bool) -> windows::core::Result<bool> {
+/// A key the browser takes before the control with the focus does: its
+/// commands, and Enter in the field.
+fn intercept(message: &MSG) -> bool {
+    if message.message != WM_KEYDOWN && message.message != WM_SYSKEYDOWN {
+        return false;
+    }
+    let Some(w) = window_of(message.hwnd) else { return false };
+    let vk = message.wParam.0 as u32;
+    if VIRTUAL_KEY(vk as u16) == VK_RETURN && chrome(w).is_some_and(|c| c.field == message.hwnd) {
+        let mut buffer = [0u16; 4096];
+        let n = unsafe { GetWindowTextW(message.hwnd, &mut buffer) };
+        let typed = String::from_utf16_lossy(&buffer[..n.max(0) as usize]);
+        let mut went = false;
+        act(|b| went = b.enter(w, &typed));
+        if !went {
+            let _ = unsafe { MessageBeep(MB_ICONWARNING) };
+        }
+        return true;
+    }
+    match pressed(vk) {
+        Some(command) => {
+            act(|b| b.command(w, command));
+            true
+        }
+        None => false,
+    }
+}
+
+fn start(place: &Place, url: Option<&str>, exit_after_load: bool) -> windows::core::Result<bool> {
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
-    let hwnd = window()?;
-    WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
-    let shell = Rc::new(Window { window: hwnd, exit_after_load, loaded: Cell::new(false) });
-    let engine = WebView2::new(hwnd, &place.file("WebView2"))?;
-    let browser = Browser::new(engine, shell.clone(), place.testing());
-    let b = browser.clone();
-    BUSY.with(|busy| *busy.borrow_mut() = Some(Rc::new(move || b.try_borrow_mut().is_err())));
-    browser.borrow_mut().open_tab(url, false, false, true);
+    let hidden = classes()?;
+    ROOM.store(hidden.0 as isize, Ordering::SeqCst);
+    let screen = Rc::new(Screen { testing: place.testing(), exit_after_load, loaded: Cell::new(false) });
+    let engine = WebView2::new(hidden, &place.file("WebView2"))?;
+    let browser = Browser::new(engine, screen.clone(), place.testing(), Some(place.dir.clone()));
+    BROWSER.with(|b| *b.borrow_mut() = Rc::downgrade(&browser));
+    browser.borrow_mut().start(url);
     let server = open_bench(place, &browser);
     unsafe {
-        let _ = ShowWindow(hwnd, SW_SHOW);
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).as_bool() {
+            if intercept(&message) {
+                continue;
+            }
             let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
         }
@@ -574,9 +937,8 @@ fn start(place: &Place, url: &str, exit_after_load: bool) -> windows::core::Resu
     // The bench closes with the app, taking its pipe with it.
     drop(server);
     BENCH.with(|b| b.borrow_mut().take());
-    BUSY.with(|b| b.borrow_mut().take());
     LATER.with(|l| l.borrow_mut().clear());
-    CONTROLLER.with(|c| *c.borrow_mut() = None);
+    CHROME.with(|c| c.borrow_mut().clear());
     drop(browser);
-    Ok(!exit_after_load || shell.loaded.get())
+    Ok(!exit_after_load || screen.loaded.get())
 }

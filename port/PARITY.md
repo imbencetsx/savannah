@@ -47,7 +47,7 @@ known).
 | Linux | 0 | 1 | 42 | 288 | 331 |
 | Windows | 0 | 1 | 10 | 320 | 331 |
 
-Probes (485): Linux 0 pass, 0 not applicable, 485 todo; Windows 0 pass, 0 not applicable, 485 todo.
+Probes (485): Linux 3 pass, 0 not applicable, 482 todo; Windows 0 pass, 0 not applicable, 485 todo.
 Unit tests (431): 1 ported, 5 not applicable, 425 todo.
 
 Swift source: `savannah/main` at 7fc4ca53.
@@ -899,7 +899,7 @@ The `Search/` files are Search's; `Search/Savannah/` and the rows with savannah 
 | `Tests/close_window.py` | ⇧⌘W closes the window (Browser.closeWindow, #640), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/close_window.py` from a worktree. | todo | todo |
 | `Tests/close_window_pins.py` | A second window opened and closed leaves the first window's pins, in a hidden probe. Build first (`./build.sh`), then `python3 Tests/close_window_pins.py`. | todo | todo |
 | `Tests/closed_process.py` | A tab closed or put to sleep takes its page process with it, even while something in Search still holds its page view (#1806), in a hidden probe. | todo | todo |
-| `Tests/closed_window_new_tab.py` | New Private Tab and New Tab with every window closed bring a window back (idea 1183), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/closed_window_new_tab.py`. | todo | todo |
+| `Tests/closed_window_new_tab.py` | New Private Tab and New Tab with every window closed bring a window back (idea 1183), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/closed_window_new_tab.py`. | passes | todo |
 | `Tests/closed_windows.py` | A window closed while another stays open is freed, in a hidden probe. Build first (`./build.sh`), then `python3 Tests/closed_windows.py`. | todo | todo |
 | `Tests/closing_tabs.py` | Settings › Tabs › Close tabs you leave alone, in a hidden probe. Build first (`./build.sh`), then `python3 Tests/closing_tabs.py`. | todo | todo |
 | `Tests/column_edge_held.py` | The column's edge held, in a hidden probe: the page slides with it. Build first (`./build.sh`), then `python3 Tests/column_edge_held.py`. | todo | todo |
@@ -1118,7 +1118,7 @@ The `Search/` files are Search's; `Search/Savannah/` and the rows with savannah 
 | `Tests/new_tab_keys_later.py` | ⌘T's new tab keeps the keys, however long after ⌘T the typing starts (#2150, #2149), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/new_tab_keys_later.py`. | todo | todo |
 | `Tests/new_tab_row_top.py` | The column's New tab row follows New tab position (#2080), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/new_tab_row_top.py`. | todo | todo |
 | `Tests/new_tabs_private.py` | Settings › Tabs › New tabs are private (#1889), in a hidden probe. Build first (`./build.sh debug`), then `python3 Tests/new_tabs_private.py`. | todo | todo |
-| `Tests/new_window_front.py` | A window just opened is the one in front (#1146), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/new_window_front.py`. | todo | todo |
+| `Tests/new_window_front.py` | A window just opened is the one in front (#1146), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/new_window_front.py`. | passes | todo |
 | `Tests/newtab_arc.py` | With Arc-style tab popup on, ⌘T's floating field lists the open tabs that match what is typed, then the pins, then the places a new tab would go, and picks the best of them as you type: an open… | todo | todo |
 | `Tests/newtab_choice.py` | Two extensions that each offer a new tab page, in a hidden probe. Build first (`./build.sh`), then `python3 Tests/newtab_choice.py`. | todo | todo |
 | `Tests/newtab_extension_focus.py` | ⌘T onto an extension's new tab page puts the keys in the address field (#1627), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/newtab_extension_focus.py`. | todo | todo |
@@ -1184,7 +1184,7 @@ The `Search/` files are Search's; `Search/Savannah/` and the rows with savannah 
 | `Tests/popups.py` | Popup security regressions in Search's own hidden, checkout-specific world. Build on macOS (`./build.sh`), then `python3 Tests/popups.py`. Native tap delivers trusted input. | todo | todo |
 | `Tests/private_extensions.py` | Per-extension private consent, checked in a hidden, isolated probe. Build first (`./build.sh`), then `python3 Tests/private_extensions.py`. | todo | todo |
 | `Tests/private_tab_window.py` | Settings › Tabs › Open private tabs in a separate window, in a hidden probe. Build first (`./build.sh debug`), then `python3 Tests/private_tab_window.py`. | todo | todo |
-| `Tests/private_window_lone_blank.py` | ⇧⌘N with every window closed opens on the private tab alone (idea 1415), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/private_window_lone_blank.py`. | todo | todo |
+| `Tests/private_window_lone_blank.py` | ⇧⌘N with every window closed opens on the private tab alone (idea 1415), in a hidden probe. Build first (`./build.sh`), then `python3 Tests/private_window_lone_blank.py`. | passes | todo |
 | `Tests/profile_growth.py` | A profile that has grown: launch, new tab, address suggestions and tab switching against an empty one (profile-growth). | todo | todo |
 | `Tests/profile_order.py` | Profiles can be put in any order, Personal no longer always first. Build first (`./build.sh`), then `python3 Tests/profile_order.py`. | todo | todo |
 | `Tests/profile_shortcuts.py` | Keys for profiles (#1437): Next Profile, Previous Profile and Profile 1–9 in Settings › Shortcuts, no key until you give one. Build first (`./build.sh`), then `python3 Tests/profile_shortcuts.py`. | todo | todo |

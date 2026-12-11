@@ -71,17 +71,20 @@ branches fetched, not checked out.
 ## Keyboard
 
 Ctrl where the Mac has ⌘, with the same letters; each platform's own keys
-too where it has them. Spaces move off Control, which the tabs take. This is
-milestone 0's table, from Search's README and savannah's; milestone 2 makes
-it whole from `Shortcuts.swift` and checks every key against what each
-desktop keeps for itself. Every one can be changed in Settings › Shortcuts,
-as on the Mac.
+too where it has them. Spaces move off Control, which the tabs take. Both
+shells read one table, `crates/core/src/commands.rs`; milestone 2 brings the
+bare browser's keys (address, new tab and window, private tab, close, back
+and forward, reload, the tabs by place and in turn, quit), and each other
+key comes with its feature. Every one can be changed in Settings ›
+Shortcuts, as on the Mac.
 
 | | Mac | Linux and Windows |
 |---|---|---|
 | Address | ⌘L | Ctrl+L, Alt+D, F6 |
 | Switch tab | ⌘K | Ctrl+K |
 | New tab (the floating field) | ⌘T | Ctrl+T |
+| New window | ⌘N | Ctrl+N |
+| Quit | ⌘Q | Ctrl+Q |
 | Close tab | ⌘W | Ctrl+W, Ctrl+F4 |
 | Reopen closed tab | ⇧⌘T | Ctrl+Shift+T |
 | Back, forward | ⌘[ ⌘] | Alt+Left, Alt+Right; Ctrl+[ Ctrl+] |
@@ -120,12 +123,12 @@ The port carries Search's privacy table over unchanged: no telemetry, no
 analytics, no crash reports. What leaves the computer is what Search's
 README lists (the pages asked for, their icons, the update check, and
 anything you switched on) plus the AI provider you chose, if you chose one.
-The engines have habits of their own; everything that can be turned off will
-be, and what can't is listed here. Milestone 0's list: the shells don't
-turn these off yet, and each is turned off and checked in M2:
+The engines have habits of their own; everything that can be turned off is,
+and what can't is listed here:
 
 - **WebView2:** SmartScreen (`IsReputationCheckingRequired`), autofill
-  and password saving (the port has its own), and Chromium's
+  and password saving (the port has its own), crash dumps going to
+  Microsoft (`IsCustomCrashReportingEnabled`), and Chromium's
   background networking, component updates, domain reliability and
   hyperlink auditing (browser arguments at environment creation). The
   Evergreen runtime updates itself through Microsoft Edge Update, and

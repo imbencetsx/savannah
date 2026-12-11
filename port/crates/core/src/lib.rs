@@ -62,5 +62,8 @@
 #![forbid(unsafe_code)]
 
 pub mod browser;
+pub mod commands;
+pub mod session;
 
-pub use browser::{Browser, Shell, Tab};
+pub use browser::{Browser, Row, Shell, Tab, View, WindowId};
+pub use commands::{Command, Key};

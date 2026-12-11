@@ -3,8 +3,9 @@
 //! into `core` and speaks to Windows; everything both shells need lives in
 //! a crate.
 //!
-//! Milestone 1: one window, your tab in it and the bench's tabs hidden
-//! beside it, `core`'s model of them, and the bench on a test run
+//! Milestone 2: the bare browser. Windows with the column of tabs, the
+//! field and back, forward and reload; last time's tabs brought back; the
+//! title bar light or dark as Windows says; the bench on a test run
 //! (`SEARCH_PROBE`), over a named pipe. `savannah-windows [URL]
 //! [--exit-after-load]` prints the first load and, with the switch, quits
 //! once the page has loaded.

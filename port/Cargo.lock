@@ -564,6 +564,7 @@ dependencies = [
 name = "savannah-core"
 version = "0.1.0"
 dependencies = [
+ "savannah-address",
  "savannah-bench",
  "savannah-engine",
  "serde_json",

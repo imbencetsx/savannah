@@ -35,7 +35,7 @@ jobs:
       - name: The bench answers the probes
         run: |
           SAVANNAH_SWIFT_REF=origin/main tools/probe.sh prepare
-          dbus-run-session -- xvfb-run -a tools/probe.sh run --app "$PWD/target/debug/savannah-linux" bench_basics.py
+          dbus-run-session -- xvfb-run -a tools/probe.sh run --app "$PWD/target/debug/savannah-linux" bench_basics.py bare_browser.py new_window_front.py closed_window_new_tab.py private_window_lone_blank.py
 
   windows:
     runs-on: windows-latest
@@ -53,7 +53,7 @@ jobs:
       - name: The bench answers the probes
         run: |
           SAVANNAH_SWIFT_REF=origin/main tools/probe.sh prepare
-          tools/probe.sh run --app "$(cygpath -w "$PWD/target/debug/savannah-windows.exe")" bench_basics.py
+          tools/probe.sh run --app "$(cygpath -w "$PWD/target/debug/savannah-windows.exe")" bench_basics.py bare_browser.py new_window_front.py closed_window_new_tab.py private_window_lone_blank.py
 
   macos:
     runs-on: macos-latest
