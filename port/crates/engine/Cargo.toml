@@ -1,0 +1,10 @@
+[package]
+name = "savannah-engine"
+description = "The seam between the browser and its web engine, WebKitGTK or WebView2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

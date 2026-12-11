@@ -1,0 +1,23 @@
+//! savannah on Linux: GTK 4 and libadwaita draw the window, WebKitGTK 6
+//! (the same engine as Search, so pages behave as they do on the Mac) draws
+//! the page. The shell only draws, wires the engine into `core` and speaks
+//! to the desktop; everything both shells need lives in a crate.
+//!
+//! Milestone 0: one window, one page, the `Navigate` part of the engine
+//! seam. `savannah-linux [URL] [--exit-after-load]` prints each load and,
+//! with the switch, quits once the page has loaded: the smoke test CI runs
+//! under Xvfb.
+
+#[cfg(target_os = "linux")]
+mod webkit_page;
+
+#[cfg(target_os = "linux")]
+fn main() -> std::process::ExitCode {
+    webkit_page::run()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main() -> std::process::ExitCode {
+    eprintln!("savannah-linux is the Linux shell: build it on Linux (port/tools/linux.sh from a Mac).");
+    std::process::ExitCode::FAILURE
+}

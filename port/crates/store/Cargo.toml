@@ -1,0 +1,10 @@
+[package]
+name = "savannah-store"
+description = "What the browser keeps on disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

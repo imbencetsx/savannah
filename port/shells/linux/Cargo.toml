@@ -1,0 +1,20 @@
+[package]
+name = "savannah-linux"
+description = "savannah on Linux: GTK 4, libadwaita and WebKitGTK 6"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Only on Linux: built anywhere else, the shell is a stub that says so, so
+# `cargo build` at the workspace's root works on every platform.
+[target.'cfg(target_os = "linux")'.dependencies]
+savannah-engine = { path = "../../crates/engine" }
+# 4.14 is Ubuntu 24.04's GTK, the oldest the shell is built against (and
+# gtk4 0.11 keeps `Accessible`, which webkit6 needs, behind v4_10).
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+webkit = { package = "webkit6", version = "0.6" }
+
+[lints]
+workspace = true

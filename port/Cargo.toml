@@ -1,0 +1,24 @@
+# savannah for Linux and Windows. One core, two shells: every crate under
+# crates/ builds and tests on Linux, Windows and macOS; shells/linux is
+# GTK 4 + WebKitGTK 6 and shells/windows is Win32 + WebView2, each a stub
+# that says so when built anywhere else, so `cargo build` works everywhere.
+[workspace]
+resolver = "3"
+members = ["crates/*", "shells/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

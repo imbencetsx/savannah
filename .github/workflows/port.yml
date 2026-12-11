@@ -1,0 +1,57 @@
+# The Rust port's gate: every crate on Linux, Windows and macOS, each shell
+# on its own platform opening a page, and PARITY.md whole against the Swift
+# app on main. Runs only for the port's branch.
+name: port
+on:
+  push:
+    branches: [port-rust]
+  pull_request:
+    branches: [port-rust]
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+    working-directory: port
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev xvfb dbus-x11
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - run: cargo build --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: SAVANNAH_SWIFT_REF=origin/main tools/parity.sh --check
+      - name: The Linux shell opens a page
+        run: dbus-run-session -- xvfb-run -a target/debug/savannah-linux "data:text/html,<title>smoke</title>savannah" --exit-after-load
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - run: cargo build --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: SAVANNAH_SWIFT_REF=origin/main tools/parity.sh --check
+      - name: The Windows shell opens a page
+        run: timeout 120 target/debug/savannah-windows.exe "data:text/html,<title>smoke</title>savannah" --exit-after-load
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - run: cargo build --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: SAVANNAH_SWIFT_REF=origin/main tools/parity.sh --check

@@ -1,0 +1,10 @@
+[package]
+name = "savannah-glass"
+description = "Liquid Glass, as the port draws it on both shells"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,283 @@
+# Where each Swift file goes, for rows PARITY.md doesn't have yet.
+#
+# parity.sh --write reads this only when it adds a row: once a row is in
+# PARITY.md, PARITY.md is what counts and this file is never read for it
+# again. So a new Swift file from Search gets a sensible first guess here,
+# and everything after is edited in PARITY.md itself.
+#
+#   glob ;; goes to ;; Linux ;; Windows
+#
+# The glob is matched against the path under Sources/ (Search/Tab.swift),
+# a DevTools folder (DevToolsFull/), Engine/, or a unit test's path under
+# Tests/ (SearchTests/TabTests.swift). The first line that matches wins.
+# Linux and Windows default to todo. "same" in Windows means Linux's text.
+
+# Apple's services, which neither platform has.
+Search/Apple*.swift ;; passwords: Linux offers Bitwarden and KeePassXC CLI import instead; Windows tries iCloud for Windows' Passwords helper (the native host of Apple's Chrome extension) ;; impossible: Apple publishes no Passwords app, iCloud Passwords helper or iCloud Keychain client for Linux, so there is nothing to pair with or read; this file drives the macOS helper the iCloud Passwords extension for Chrome talks to ;; todo
+Search/Handoff.swift ;; none ;; impossible: Handoff is Apple's Continuity (NSUserActivity, carried over Bluetooth LE between devices on one Apple Account); Apple publishes no Handoff API outside its own systems, and no Linux client exists ;; impossible: as on Linux; iCloud for Windows carries Photos, Drive, Passwords, Mail and Calendars but no Handoff, and Windows' own Continue on PC (Phone Link) speaks only to Android
+Search/IPhoneAsk.swift ;; none ;; impossible: no meaning, savannah ships the iPhone beta's asks switched off (IPhoneAsk.on is false in savannah's build), so there is nothing to show; the port drops them as the brief says ;; same
+Search/ICloudSync.swift ;; sync: equivalent, the folder sync (CloudKit's container belongs to Office Commun and its Web Services token can only be made by the container's owner) ;; todo ;; todo
+Search/ICloudStandIn.swift ;; sync: the folder stands in for iCloud in the probes; for the port the folder is the real thing ;; todo ;; todo
+Search/SafariApps.swift ;; none ;; impossible: Safari web extensions come inside Mac apps as .appex bundles under Contents/PlugIns; Linux has no Mac apps to find them in ;; impossible: as on Linux, Windows runs no Mac apps, so there are no app bundles carrying Safari web extensions to find
+Search/TidyTitles.swift ;; ai: Apple Intelligence (FoundationModels) has no Linux or Windows build, so tidy titles come from the AI add-on's chosen provider, on-device engine first ;; todo ;; todo
+Search/Translate.swift ;; ai + page-js: Apple's Translation framework is macOS-only; on-device Bergamot (Firefox Translations) models, or the chosen AI provider, never a silent cloud call ;; todo ;; todo
+
+# macOS mechanisms with no meaning elsewhere.
+Search/DateOrder.swift ;; none ;; equivalent: nothing to port; it works around the macOS 27.2 SDK's back-deployed `<=` and `>=` on Date, and Rust's `Ord` on `SystemTime` has no such overload ;; same
+Search/MenuImages.swift ;; none ;; impossible: no meaning, it answers macOS 27's NSMenuItem preferredImageVisibility, an AppKit rule; GTK's and Win32's menus show an item's icon when it has one (MenuIcons.swift carries the feature) ;; same
+Search/SecureInput.swift ;; none ;; impossible: no meaning, Secure Event Input is macOS's (EnableSecureEventInput) and only sticks there; X11, Wayland and Win32 have no such state for a browser to hand back ;; same
+Search/StayBehind.swift ;; none ;; impossible: no meaning, macOS brings every window of an app forward when the app is activated; GTK and Win32 raise only the window asked for, which is what this file works to get ;; same
+Search/FullScreenReturn.swift ;; none ;; impossible: no meaning, WebKit on the Mac lends a full-screen page to a window of its own in a Space of its own; WebKitGTK full-screens the browser's own window (enter-fullscreen) and WebView2 leaves full screen to the host's window (ContainsFullScreenElementChanged), so there is no other window to go back to ;; same
+Search/DevToolsPackages.swift ;; none: the engine's own inspector (Inspector.swift) ;; impossible: a package is a signed macOS bundle of Swift and AppKit code, loaded with NSBundle and matched through Objective-C protocols (SearchPluginAPI); Linux has neither AppKit nor the Objective-C runtime to load one ;; impossible: as on Linux, Windows cannot load a macOS bundle; Chromium's DevTools take the packages' place (DevToolsFull/ row)
+SearchPluginAPI/PluginAPI.swift ;; none ;; impossible: the contract between Search and a developer tools package is Objective-C protocols over AppKit and WebKit types, loaded through the Objective-C runtime, which Linux doesn't have ;; impossible: as on Linux, the contract is Objective-C protocols loaded through the Objective-C runtime, which Windows doesn't have either
+DevTools*/ ;; Linux: none, WebKit's Web Inspector stays (Inspector.swift); Windows: Chromium's DevTools, which have the CSS overview, coverage and the rest these packages add to WebKit's ;; impossible: these are Swift and AppKit bundles built against SearchPluginAPI's Objective-C protocols and loaded with NSBundle; Linux can't load them, and WebKitGTK's inspector is the one Search keeps beside them ;; todo
+
+# Extensions: WebView2 has them, WebKitGTK doesn't.
+Search/Extension*.swift ;; extensions + shells/windows: WebView2's AddBrowserExtension; the shim list is decided per Chrome API in M9 ;; impossible: released WebKitGTK (2.52, and 2.53.1) has no public API to load a browser extension; WebKit's WebExtensions are being ported to GTK and WPE behind ENABLE_WK_WEB_EXTENSIONS, a private build option on only with experimental features (bug 300684), and webkit6's WebProcessExtension is an in-process C plugin, not this; user scripts cover the simple cases, and every WebKitGTK release is checked again ;; todo
+Search/Crx.swift ;; extensions: the CRX3 header and signature check, for the Web Store ;; impossible: no extensions on WebKitGTK (see the Extension*.swift rows), so nothing to fetch a .crx for ;; todo
+Search/StoreRelay.swift ;; extensions + page-js: the Chrome Web Store page, made to install into WebView2 ;; impossible: the relay installs extensions from the Chrome Web Store, and WebKitGTK has no extension engine to install them into (see the Extension*.swift rows) ;; todo
+Search/RecordingIndicator.swift ;; shells/windows: the pill for an extension recording ;; impossible: it shows only while an extension records the screen, and WebKitGTK has no extensions ;; todo
+
+# The AI add-on.
+Search/AIEngine.swift ;; ai: the same stdin/stdout engine; Linux sandboxed with Landlock + seccomp (or bubblewrap), Windows in an AppContainer with no network capability ;; todo ;; todo
+Search/AIAssist.swift ;; ai + shells: the panel ;; todo ;; todo
+Search/AIPage.swift ;; ai + page-js ;; todo ;; todo
+Search/AI*.swift ;; ai ;; todo ;; todo
+Engine/ ;; ai: built from the same C++, or llama-cpp-2; model size and SHA-256 pinned, file handed over as a descriptor ;; todo ;; todo
+
+# The bench and agents.
+Search/AgentTrust.swift ;; bench: the program on the other end (Linux: SO_PEERCRED, then /proc/<pid>/exe; Windows: GetNamedPipeClientProcessId, then its image and signature) ;; todo ;; todo
+Search/AgentBanner.swift ;; shells ;; todo ;; todo
+Search/AgentControl.swift ;; bench: Unix socket on Linux, named pipe on Windows ;; todo ;; todo
+Search/Bench.swift ;; bench: the same JSON lines, Unix socket on Linux, named pipe on Windows ;; todo ;; todo
+Search/BenchSeams.swift ;; bench + shells ;; todo ;; todo
+Search/PerfLog.swift ;; bench ;; todo ;; todo
+Search/PageHands.swift ;; bench + page-js ;; todo ;; todo
+Search/FoldFrames.swift ;; bench + shells: the frame clock (GdkFrameClock, DirectComposition) ;; todo ;; todo
+Search/PaceFrames.swift ;; bench + shells: the frame clock ;; todo ;; todo
+Search/ScrollFrames.swift ;; bench + shells: the frame clock ;; todo ;; todo
+Search/Savannah/SavannahBench.swift ;; bench ;; todo ;; todo
+Search/Scripting.swift ;; shells: the same read-only facts, over D-Bus on Linux and a named pipe on Windows ;; todo ;; todo
+
+# The address field.
+Search/Address.swift ;; address ;; todo ;; todo
+Search/AddressCommands.swift ;; address ;; todo ;; todo
+Search/CleanLink.swift ;; address ;; todo ;; todo
+Search/Engine.swift ;; address: the search engines ;; todo ;; todo
+Search/EngineSuggest.swift ;; address ;; todo ;; todo
+Search/Fuzzy.swift ;; address ;; todo ;; todo
+Search/Keyword.swift ;; address ;; todo ;; todo
+Search/Registrable.swift ;; address: the registrable domain ;; todo ;; todo
+Search/SiteSearch.swift ;; address ;; todo ;; todo
+Search/TabOffers.swift ;; address + shells ;; todo ;; todo
+Search/GoToSelection.swift ;; address + shells ;; todo ;; todo
+Search/Savannah/Copying.swift ;; address + shells ;; todo ;; todo
+
+# Shield.
+Search/Shield.swift ;; shield + engine: content-blocker JSON into UserContentFilterStore on Linux, the request matcher in WebResourceRequested on Windows ;; todo ;; todo
+Search/CustomFilters.swift ;; shield ;; todo ;; todo
+Search/FilterRules.swift ;; shield ;; todo ;; todo
+Search/AdWalls.swift ;; shield + page-js ;; todo ;; todo
+Search/YouTubeAds.swift ;; shield + page-js ;; todo ;; todo
+Search/SoundCloudAds.swift ;; shield + page-js ;; todo ;; todo
+Search/PopUnders.swift ;; core + page-js ;; todo ;; todo
+Search/ShieldSettings.swift ;; shells ;; todo ;; todo
+
+# Page scripts.
+Search/Curtain.swift ;; page-js + store: hidden elements ;; todo ;; todo
+Search/Hidden.swift ;; page-js + store + shells ;; todo ;; todo
+Search/Dusk.swift ;; page-js ;; todo ;; todo
+Search/DuskColours.swift ;; page-js ;; todo ;; todo
+Search/Reader.swift ;; page-js ;; todo ;; todo
+Search/Markdown.swift ;; page-js: the converter, in Rust, feeding Reader ;; todo ;; todo
+Search/SiteStyles.swift ;; page-js + store ;; todo ;; todo
+Search/UserScripts.swift ;; page-js + store ;; todo ;; todo
+Search/PageFind.swift ;; page-js ;; todo ;; todo
+Search/PageOutline.swift ;; page-js ;; todo ;; todo
+Search/PageDrafts.swift ;; page-js ;; todo ;; todo
+Search/Savannah/PageDraftFields.swift ;; page-js ;; todo ;; todo
+Search/LiveRate.swift ;; page-js ;; todo ;; todo
+Search/VideoKeys.swift ;; page-js ;; todo ;; todo
+Search/ImageBackdrop.swift ;; page-js ;; todo ;; todo
+Search/KeptScroll.swift ;; page-js: check each engine for the bug first ;; todo ;; todo
+Search/FrameZoom.swift ;; page-js: WebKitGTK is the same WebKit, check the bug; Windows: check Chromium ;; todo ;; todo
+Search/CompositionReturn.swift ;; page-js: check each engine's isComposing first ;; todo ;; todo
+Search/DataPages.swift ;; page-js on Linux; Windows: Chromium's own XML tree viewer ;; todo ;; todo
+Search/Substitutions.swift ;; page-js: smart quotes and dashes; neither platform keeps a list of text replacements to read ;; todo ;; todo
+Search/ModernKeys.swift ;; core + page-js ;; todo ;; todo
+Search/Forms.swift ;; page-js + passwords ;; todo ;; todo
+
+# Passwords, cards, your card.
+Search/Vault.swift ;; passwords: Secret Service on Linux, Credential Manager and DPAPI on Windows ;; todo ;; todo
+Search/Passwords.swift ;; passwords + shells ;; todo ;; todo
+Search/Accounts.swift ;; passwords + shells ;; todo ;; todo
+Search/TypedPassword.swift ;; shells ;; todo ;; todo
+Search/Passkeys.swift ;; shells: WebKitGTK's WebAuthn on Linux (USB keys tested and written down), Windows Hello through WebView2 ;; todo ;; todo
+Search/Cards.swift ;; store + passwords (numbers on the keyring) + page-js ;; todo ;; todo
+Search/CardsUI.swift ;; shells ;; todo ;; todo
+Search/MeCard.swift ;; store + shells: your own card kept by the browser; each platform's contacts checked for a card of your own in M4 ;; todo ;; todo
+
+# Import and export.
+Search/ImportArc.swift ;; importers: Arc for Windows' StorableSidebar.json ;; impossible: no meaning, The Browser Company ships Arc for macOS and Windows only, so there is no Linux Arc to read ;; todo
+Search/ImportWebKit.swift ;; importers: GNOME Web (Epiphany) on Linux ;; todo ;; impossible: no meaning, no WebKit browser runs on Windows (Safari for Windows ended at 5.1.7 in 2012), so there are no files to read
+Search/Import.swift ;; importers: Chromium passwords through Secret Service or KWallet (Linux) and DPAPI with app-bound keys (Windows) ;; todo ;; todo
+Search/ImportPanel.swift ;; importers + shells ;; todo ;; todo
+Search/ImportRecord.swift ;; importers + store ;; todo ;; todo
+Search/Import*.swift ;; importers ;; todo ;; todo
+Search/BookmarksExport.swift ;; importers ;; todo ;; todo
+Search/BookmarksFile.swift ;; importers ;; todo ;; todo
+Search/SpacesExport.swift ;; importers ;; todo ;; todo
+
+# Sync.
+Search/Sync.swift ;; sync ;; todo ;; todo
+Search/SyncMerge.swift ;; sync ;; todo ;; todo
+Search/SyncDefault.swift ;; prefs + sync ;; todo ;; todo
+
+# Updates.
+Search/Updater.swift ;; updater: the signed feed on Windows; Flatpak or the AppImage's update info on Linux ;; todo ;; todo
+Search/UpdateNotice.swift ;; updater + shells ;; todo ;; todo
+Search/WhatsNew.swift ;; updater + shells ;; todo ;; todo
+Search/Relaunch.swift ;; updater + shells ;; todo ;; todo
+
+# Spoof Mode.
+Search/Savannah/Spoof.swift ;; spoof + engine: the User-Agent per navigation ;; todo ;; todo
+Search/Savannah/SpoofSettings.swift ;; spoof ;; todo ;; todo
+Search/Savannah/SpoofMode.swift ;; spoof + page-js ;; todo ;; todo
+Search/Savannah/SpoofPresence.swift ;; spoof + page-js ;; todo ;; todo
+Search/Savannah/SpoofSharing.swift ;; spoof + page-js + shells: getDisplayMedia checked in WebKitGTK; WebView2's ScreenCaptureStarting ;; todo ;; todo
+Search/Savannah/SpoofPageLock.swift ;; spoof + shells ;; todo ;; todo
+Search/Savannah/WindowCaptureActivity.swift ;; spoof ;; todo ;; todo
+Search/Savannah/WebViewCapture*.swift ;; spoof + engine: the tab's own frames ;; todo ;; todo
+Search/Savannah/DisplayCapture.swift ;; spoof + shells: the ScreenCast portal and PipeWire on Linux, Windows.Graphics.Capture on Windows ;; todo ;; todo
+Search/Savannah/ClipboardTyping.swift ;; spoof + shells ;; todo ;; todo
+Search/Savannah/SpoofCardRows.swift ;; shells ;; todo ;; todo
+Search/Savannah/SpoofSettingsPage.swift ;; shells ;; todo ;; todo
+
+# Settings.
+Search/Prefs.swift ;; prefs ;; todo ;; todo
+Search/SettingsIndex.swift ;; prefs ;; todo ;; todo
+Search/Savannah/SavannahSettings.swift ;; prefs ;; todo ;; todo
+Search/Savannah/Defaults.swift ;; prefs ;; todo ;; todo
+Search/Savannah/ArcMode.swift ;; prefs + shells ;; todo ;; todo
+Search/Savannah/CleanLook.swift ;; prefs + shells ;; todo ;; todo
+Search/Savannah/SidebarSizing.swift ;; prefs + shells ;; todo ;; todo
+Search/Savannah/SpaceGlass.swift ;; prefs + shells ;; todo ;; todo
+Search/Savannah/GlassTune.swift ;; prefs + shells: blur-behind on Linux, Mica and acrylic on Windows ;; todo ;; todo
+Search/Settings.swift ;; shells: drawn from prefs' index ;; todo ;; todo
+
+# Storage.
+Search/Store.swift ;; store: the directories crate's places ;; todo ;; todo
+Search/History.swift ;; store ;; todo ;; todo
+Search/Bookmarks.swift ;; store + shells ;; todo ;; todo
+Search/Loot.swift ;; store: the downloads record ;; todo ;; todo
+Search/CaptureChoices.swift ;; store: site settings ;; todo ;; todo
+Search/AppSites.swift ;; store + shells: the link handed to the app (xdg-open, ShellExecute) ;; todo ;; todo
+Search/Session.swift ;; core + store ;; todo ;; todo
+Search/LiveFolders.swift ;; core + store: the feed ;; todo ;; todo
+Search/Icons.swift ;; core + page-js + store ;; todo ;; todo
+
+# The engine's side.
+Search/Tab.swift ;; core + engine ;; todo ;; todo
+Search/WebProcess.swift ;; engine ;; todo ;; todo
+Search/Stuck.swift ;; engine ;; todo ;; todo
+Search/FrameRate.swift ;; engine: check that WebKitGTK and Chromium already follow the display ;; todo ;; todo
+Search/Scrollbars.swift ;; engine: GTK's overlay scroll bars; WebView2's Fluent overlay scroll bars ;; todo ;; todo
+Search/Privacy.swift ;; engine: GPC header and navigator.globalPrivacyControl; WebKitGTK's tracking prevention, WebView2's tracking prevention level ;; todo ;; todo
+Search/Proxy.swift ;; engine: WebKitGTK's network session proxy; WebView2's --proxy-server at environment creation ;; todo ;; todo
+Search/Profiles.swift ;; core + engine: a data directory per profile (WebKitGTK NetworkSession, WebView2 profile) ;; todo ;; todo
+Search/SessionCookies.swift ;; core + engine: the cookie managers ;; todo ;; todo
+Search/Sleep.swift ;; core + engine ;; todo ;; todo
+Search/Fetching.swift ;; core + engine: downloads ;; todo ;; todo
+Search/PopupGesture.swift ;; core + engine ;; todo ;; todo
+Search/PointerLock.swift ;; engine + shells ;; todo ;; todo
+Search/LocalText.swift ;; core + engine: a custom scheme ;; todo ;; todo
+Search/SiteLocation.swift ;; engine + shells: GeoClue or the location portal on Linux; Windows location through WebView2 ;; todo ;; todo
+Search/PDFUnclip.swift ;; page-js + engine: print to PDF ;; todo ;; todo
+Search/Savannah/ConnectionWarnings.swift ;; core + engine: certificate errors (load-failed-with-tls-errors; ServerCertificateErrorDetected) ;; todo ;; todo
+Search/HTTPAuthentication.swift ;; core + shells: WebKitGTK's authenticate, WebView2's BasicAuthenticationRequested ;; todo ;; todo
+Search/ClientCertificates.swift ;; shells: GTlsCertificate from PKCS#11 on Linux; ClientCertificateRequested and the Windows certificate store ;; todo ;; todo
+Search/TabMemory.swift ;; shells + engine: the web process's memory (/proc on Linux, process info on Windows) ;; todo ;; todo
+Search/Trim.swift ;; shells: malloc_trim on Linux, HeapCompact on Windows ;; todo ;; todo
+
+# The model both shells share.
+Search/Browser.swift ;; core ;; todo ;; todo
+Search/BrowserPinFolders.swift ;; core ;; todo ;; todo
+Search/PinFolders.swift ;; core ;; todo ;; todo
+Search/Pins.swift ;; core ;; todo ;; todo
+Search/Spaces.swift ;; core ;; todo ;; todo
+Search/SpaceRoutes.swift ;; core ;; todo ;; todo
+Search/Split.swift ;; core ;; todo ;; todo
+Search/TabGroup.swift ;; core ;; todo ;; todo
+Search/TabJumps.swift ;; core ;; todo ;; todo
+Search/Twins.swift ;; core ;; todo ;; todo
+Search/UnreadBadge.swift ;; core ;; todo ;; todo
+Search/Archive.swift ;; core ;; todo ;; todo
+Search/Closing.swift ;; core ;; todo ;; todo
+Search/DNSRetry.swift ;; core ;; todo ;; todo
+Search/LoadTurns.swift ;; core ;; todo ;; todo
+Search/LinkChooser.swift ;; core ;; todo ;; todo
+Search/EmailTypo.swift ;; core ;; todo ;; todo
+Search/Design.swift ;; core: the light and dark pairs, as data + shells ;; todo ;; todo
+Search/Savannah/Brand.swift ;; core: the name + packaging ;; todo ;; todo
+Search/Savannah/ReloadEvery.swift ;; core + shells ;; todo ;; todo
+Search/CaptivePortal.swift ;; core + shells: NetworkManager's connectivity check on Linux, NCSI (INetworkListManager) on Windows ;; todo ;; todo
+Search/InternalPages.swift ;; core + shells: a custom scheme in each engine ;; todo ;; todo
+Search/Webmail.swift ;; core + shells: the mailto: handler ;; todo ;; todo
+Search/Windows.swift ;; core + shells ;; todo ;; todo
+Search/OneWindow.swift ;; core + shells ;; todo ;; todo
+Search/Omnibox.swift ;; core + shells ;; todo ;; todo
+Search/Find.swift ;; core + shells ;; todo ;; todo
+Search/Fold.swift ;; core + shells ;; todo ;; todo
+Search/Peek.swift ;; core + shells ;; todo ;; todo
+Search/MovePicked.swift ;; core + shells ;; todo ;; todo
+Search/BlockedPopups.swift ;; core + shells ;; todo ;; todo
+Search/Dialogs.swift ;; core + shells ;; todo ;; todo
+Search/AtRest.swift ;; core + shells ;; todo ;; todo
+Search/OptIn.swift ;; core + shells ;; todo ;; todo
+Search/Shortcuts.swift ;; core + shells ;; todo ;; todo
+Search/PinDrop.swift ;; core + shells ;; todo ;; todo
+Search/PinIconHome.swift ;; core + shells ;; todo ;; todo
+Search/SpaceGradient.swift ;; core + shells ;; todo ;; todo
+Search/TabSwitcher.swift ;; core + shells ;; todo ;; todo
+Search/Savannah/FloatingAddress.swift ;; core + shells ;; todo ;; todo
+Search/Savannah/OasisOmnibox.swift ;; core + shells ;; todo ;; todo
+
+# The platform's own services, through each shell.
+Search/HotKey.swift ;; shells: the GlobalShortcuts portal with an X11 fallback on Linux; RegisterHotKey on Windows ;; todo ;; todo
+Search/Launcher.swift ;; shells ;; todo ;; todo
+Search/Links.swift ;; shells: a .desktop file and D-Bus activation on Linux; protocol registration and one instance on Windows ;; todo ;; todo
+Search/MediaKeys.swift ;; shells: MPRIS on Linux, System Media Transport Controls on Windows ;; todo ;; todo
+Search/Player.swift ;; shells: MPRIS, SMTC ;; todo ;; todo
+Search/Notifications.swift ;; shells + store: the notification portal on Linux, toasts on Windows ;; todo ;; todo
+Search/Sharing.swift ;; shells: the Email portal and Copy on Linux; Windows' Share UI (DataTransferManager) ;; todo ;; todo
+Search/Screenshots.swift ;; shells: equivalent, the platform's screenshots folder (Pictures/Screenshots on GNOME, Spectacle's on KDE; FOLDERID_Screenshots on Windows) ;; todo ;; todo
+Search/Inspector.swift ;; shells: WebKit's Web Inspector on Linux; Chromium's DevTools on Windows ;; todo ;; todo
+Search/Float.swift ;; shells: a window above the others holding that tab's view (X11 _NET_WM_STATE_ABOVE; Wayland has no keep-above for clients, see FEASIBILITY.md) ;; todo ;; todo
+Search/NativePiP.swift ;; shells: Linux has no system picture-in-picture, so Float's window; Chromium's own on Windows ;; todo ;; todo
+Search/MeetPiP.swift ;; shells: Float's window on Linux; Chromium's document picture-in-picture on Windows if WebView2 has it ;; todo ;; todo
+Search/AutoScroll.swift ;; shells/linux: WebKitGTK has none (GTK's middle button pastes); Windows: Chromium's own middle-click autoscroll ;; todo ;; todo
+Search/WheelGlide.swift ;; shells: WebKitGTK's smooth scrolling; Chromium's on Windows ;; todo ;; todo
+Search/Swipe.swift ;; shells: WebKitGTK's back-forward gestures; WebView2's swipe navigation ;; todo ;; todo
+Search/SpaceSwipe.swift ;; shells: GTK's swipe gesture on Linux, precision touchpad on Windows ;; todo ;; todo
+Search/KeyLayout.swift ;; shells: check GTK's and Windows' matching of shortcuts across layouts ;; todo ;; todo
+Search/Lights.swift ;; shells: the window's own controls (GTK's header bar buttons, Windows' caption buttons) ;; todo ;; todo
+Search/Savannah/GreyLights.swift ;; shells: the window's own controls ;; todo ;; todo
+Search/FullScreenLights.swift ;; shells: the window's controls in full screen ;; todo ;; todo
+Search/FullScreenReveal.swift ;; shells: the bar slides down at the top edge in full screen; there is no menu bar to bring on either ;; todo ;; todo
+Search/FullScreenTitle.swift ;; shells: the full-screen page is the browser's own window, which keeps its title ;; todo ;; todo
+Search/WindowCorners.swift ;; shells: DWMWA_WINDOW_CORNER_PREFERENCE on Windows 11; the client-side decorations' corners on Linux ;; todo ;; todo
+Search/Glass.swift ;; shells: blur-behind where the compositor offers it (KDE), flat elsewhere; Mica and acrylic on Windows ;; todo ;; todo
+Search/LiquidTab.swift ;; shells: the glass equivalents ;; todo ;; todo
+Search/Savannah/SideGlass.swift ;; shells: the glass equivalents ;; todo ;; todo
+Search/Savannah/ToastGlass.swift ;; shells: the glass equivalents ;; todo ;; todo
+Search/Savannah/SettingsFit.swift ;; shells: AT-SPI through GTK; UI Automation on Windows ;; todo ;; todo
+Search/Savannah/ConnectionErrorPage.swift ;; core + shells: an internal page ;; todo ;; todo
+Search/Savannah/SelectionSearch.swift ;; page-js + shells ;; todo ;; todo
+Search/Savannah/FindGlass.swift ;; page-js + shells ;; todo ;; todo
+
+# Unit tests: the crate of the file they test is found by name; these are
+# the ones whose names don't say.
+SearchTests/Savannah/* ;; core ;; todo ;; todo
+
+# Everything else is drawn by each shell.
+* ;; shells ;; todo ;; todo
