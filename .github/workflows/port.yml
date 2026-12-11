@@ -27,6 +27,9 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: SAVANNAH_SWIFT_REF=origin/main tools/parity.sh --check
+      # Ubuntu 24.04 keeps unprivileged user namespaces from programs
+      # AppArmor doesn't know, and WebKit's page sandbox (bubblewrap) needs them.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The Linux shell opens a page
         run: dbus-run-session -- xvfb-run -a target/debug/savannah-linux "data:text/html,<title>smoke</title>savannah" --exit-after-load
 
