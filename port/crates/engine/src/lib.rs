@@ -349,16 +349,23 @@ pub trait Navigate {
     fn title(&self) -> Option<String>;
 }
 
+/// Running a script in the page now, as the bench's `eval` and Search's
+/// own page reads do.
+pub trait Script {
+    /// The result as JSON (`null` for undefined), or the page's error.
+    /// WebKitGTK: `evaluate_javascript`, its value turned to JSON.
+    /// WebView2: `ExecuteScript`, whose result is JSON already; `World::Own`
+    /// runs in the page's world there (see `World`).
+    fn evaluate(&self, js: &str, world: World, done: Answer<Result<String, String>>);
+}
+
 /// Scripts and rules: what Tab.arm sets for every navigation.
-pub trait UserContent {
+pub trait UserContent: Script {
     /// Replaces the page's scripts; applies from the next document.
     fn set_scripts(&self, scripts: &[UserScript]);
     /// Opens a channel pages can post to (`ScriptMessage`).
     fn listen(&self, channel: &str, world: World);
     fn set_rules(&self, rules: &[ContentRules]);
-    /// WebKitGTK: `evaluate_javascript`. WebView2: `ExecuteScript`, whose
-    /// result is JSON too.
-    fn evaluate(&self, js: &str, world: World, done: Option<Answer<Result<String, String>>>);
 }
 
 /// The page as a thing to look at and listen to.
@@ -406,9 +413,9 @@ pub trait Permissions {
 
 /// One per process: makes pages and owns the data stores.
 pub trait Engine {
-    /// What a page can do. `Navigate` while the shells are new; it becomes
-    /// `PageView` once both implement the rest.
-    type Page: Navigate;
+    /// What a page can do: going places and running a script while the
+    /// shells are new; it becomes `PageView` once both implement the rest.
+    type Page: Navigate + Script;
 
     fn open(&mut self, store: &DataStore, host: Rc<dyn PageHost>) -> Self::Page;
     /// Forget a store's cookies, cache and storage (History › Clear…).
@@ -482,6 +489,12 @@ mod tests {
         }
         fn title(&self) -> Option<String> {
             None
+        }
+    }
+
+    impl Script for Sheet {
+        fn evaluate(&self, js: &str, _world: World, done: Answer<Result<String, String>>) {
+            done.give(if js == "1 + 1" { Ok("2".into()) } else { Err("paper runs no scripts".into()) })
         }
     }
 

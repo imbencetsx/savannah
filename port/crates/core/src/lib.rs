@@ -60,3 +60,7 @@
 //! - `Search/Windows.swift`
 
 #![forbid(unsafe_code)]
+
+pub mod browser;
+
+pub use browser::{Browser, Shell, Tab};

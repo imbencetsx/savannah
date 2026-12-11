@@ -144,4 +144,20 @@ them import: it starts the app with `open`, finds it with `pgrep` and
 as they are and puts a `split_view.py` of its own first on `sys.path`, with
 `--app` pointing at the port's binary, a Unix socket on Linux and a named
 pipe on Windows. The bench crate speaks Bench.swift's protocol byte for byte
-(M1).
+(M1): the same framing, errors, patience, token and `\/` escapes, checked by
+its unit tests and by `probes/bench_basics.py` on both shells.
+
+## Which engine on Linux
+
+WebKitGTK is Search's own engine, so its page scripts, content-blocker
+JSON, quirks and probes carry over as they are; Chromium on Linux would
+make every one of those a second port. What Chromium (through CEF) would
+add is real: Widevine, so Spotify and Netflix play; Teams and Meet as
+they run in Chrome; Chrome's extensions; WebAuthn with security keys. Its
+cost is too: about 100 MB more, a second engine to keep up with, and no
+plain way to put it inside a GTK 4 window on Wayland (no XEmbed; it would
+draw off screen and be copied in, or need X11). The engine seam is there
+so this can be decided on evidence: WebKitGTK stays, and after M2 a
+time-boxed CEF spike behind the same seam measures Widevine, Meet,
+embedding on Wayland and size. Windows already gets Chromium's behaviour
+through WebView2.

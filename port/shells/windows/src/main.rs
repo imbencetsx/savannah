@@ -3,9 +3,11 @@
 //! into `core` and speaks to Windows; everything both shells need lives in
 //! a crate.
 //!
-//! Milestone 0: one window, one page, the `Navigate` part of the engine
-//! seam. `savannah-windows [URL] [--exit-after-load]` prints each load and,
-//! with the switch, quits once the page has loaded.
+//! Milestone 1: one window, your tab in it and the bench's tabs hidden
+//! beside it, `core`'s model of them, and the bench on a test run
+//! (`SEARCH_PROBE`), over a named pipe. `savannah-windows [URL]
+//! [--exit-after-load]` prints the first load and, with the switch, quits
+//! once the page has loaded.
 #![cfg_attr(windows, windows_subsystem = "console")]
 
 #[cfg(windows)]

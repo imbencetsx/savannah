@@ -1,16 +1,22 @@
 //! A page on WebView2, under the engine seam (crates/engine), and the
 //! Win32 window around it. Ports, for now, the part of Tab.swift's `Web`
-//! that goes places and says where it is; the rest of `PageView` comes
-//! with milestone 2.
+//! that goes places, says where it is and runs a script; the rest of
+//! `PageView` comes with milestone 2.
 
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, VecDeque};
+use std::path::Path;
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Mutex, mpsc};
 
+use savannah_bench::{Job, Server, World as Place};
+use serde_json::{Value, json};
+use savannah_core::{Browser, Shell, Tab};
 use savannah_engine::{
     Answer, Ask, DataStore, Engine, LoadError, LoadStage, Modifiers, Navigate, Navigation, PageEvent, PageHost, PageId,
-    Policy,
+    Policy, Script, World,
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
@@ -24,14 +30,9 @@ use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR, w};
 
 const NAME: &str = "[savannah]";
 
-thread_local! {
-    // The window procedure has no other way to reach the page it sizes.
-    static CONTROLLER: RefCell<Option<ICoreWebView2Controller>> = const { RefCell::new(None) };
-}
-
-/// The engine: one WebView2 environment, its user data under
-/// %LOCALAPPDATA%\savannah, and a WebView2 profile per data store, as
-/// Search keeps one WKWebsiteDataStore per profile.
+/// The engine: one WebView2 environment, its user data in the world's
+/// folder, and a WebView2 profile per data store, as Search keeps one
+/// WKWebsiteDataStore per profile.
 pub struct WebView2 {
     environment: ICoreWebView2Environment,
     window: HWND,
@@ -39,8 +40,8 @@ pub struct WebView2 {
 }
 
 impl WebView2 {
-    fn new(window: HWND) -> windows::core::Result<Self> {
-        let data = std::env::var("LOCALAPPDATA").map(|d| format!("{d}\\savannah\\WebView2")).unwrap_or_default();
+    fn new(window: HWND, data: &Path) -> windows::core::Result<Self> {
+        let data = data.to_string_lossy().into_owned();
         let options = CoreWebView2EnvironmentOptions::default();
         let options: ICoreWebView2EnvironmentOptions = options.into();
         let (tx, rx) = mpsc::channel();
@@ -172,11 +173,19 @@ impl WebView2Page {
                 })),
                 &mut token,
             )?;
+            // WebView2 leaves Source empty for some pages (a data: URL's);
+            // then the page is where its navigation said it was going.
+            let going = Rc::new(RefCell::new(String::new()));
             let h = host.clone();
+            let went = going.clone();
             view.add_NavigationCompleted(
                 &NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
                     let Some(args) = args else { return Ok(()) };
                     if flag(|b| args.IsSuccess(b))? {
+                        let source = sender.map(|s| string(|p| s.Source(p))).transpose()?.unwrap_or_default();
+                        if source.is_empty() {
+                            h.event(id, PageEvent::Url(went.borrow().clone()));
+                        }
                         h.event(id, PageEvent::Progress(1.0));
                         h.event(id, PageEvent::Load(LoadStage::Finished));
                     } else {
@@ -204,6 +213,7 @@ impl WebView2Page {
                 &NavigationStartingEventHandler::create(Box::new(move |sender, args| {
                     let Some(args) = args else { return Ok(()) };
                     let url = string(|p| args.Uri(p))?;
+                    *going.borrow_mut() = url.clone();
                     let navigation = Navigation {
                         url,
                         main_frame: true,
@@ -268,40 +278,160 @@ impl Navigate for WebView2Page {
     }
 }
 
-/// Milestone 0's stand-in for `core`: lets every navigation through, names
-/// the window after the page, and says what loaded.
-struct Smoke {
+impl Script for WebView2Page {
+    /// Through the DevTools protocol, which WebView2 lets its host speak:
+    /// ExecuteScript runs only in the page's world and says nothing of an
+    /// exception, where `Page.createIsolatedWorld` gives the browser a
+    /// world of its own, as Search's is (Web.world), and `Runtime.evaluate`
+    /// says when a script threw.
+    fn evaluate(&self, js: &str, world: World, done: Answer<std::result::Result<String, String>>) {
+        let js = js.to_owned();
+        match world {
+            World::Page => evaluate_in(&self.view, &js, None, done),
+            World::Own => {
+                let view = self.view.clone();
+                cdp(&self.view, "Page.getFrameTree", json!({}), move |tree| {
+                    let frame = match tree.and_then(|t| text_at(&t, "/frameTree/frame/id")) {
+                        Ok(frame) => frame,
+                        Err(e) => return done.give(Err(e)),
+                    };
+                    let again = view.clone();
+                    let params = json!({ "frameId": frame, "worldName": "savannah" });
+                    cdp(&view, "Page.createIsolatedWorld", params, move |made| {
+                        match made.and_then(|m| m.pointer("/executionContextId").cloned().ok_or_else(|| "no world".into())) {
+                            Ok(context) => evaluate_in(&again, &js, Some(context), done),
+                            Err(e) => done.give(Err(e)),
+                        }
+                    });
+                });
+            }
+        }
+    }
+}
+
+fn text_at(value: &Value, at: &str) -> std::result::Result<String, String> {
+    value.pointer(at).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| format!("no {at}"))
+}
+
+/// One DevTools call, its answer parsed.
+fn cdp(view: &ICoreWebView2, method: &str, params: Value, then: impl FnOnce(std::result::Result<Value, String>) + 'static) {
+    let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+        then(result.map_err(|e| e.message()).and_then(|()| serde_json::from_str(&json).map_err(|e| e.to_string())));
+        Ok(())
+    }));
+    let _ = unsafe { view.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params.to_string()), &handler) };
+}
+
+/// The script's value as JSON, in the page's world or in `context`.
+fn evaluate_in(view: &ICoreWebView2, js: &str, context: Option<Value>, done: Answer<std::result::Result<String, String>>) {
+    let mut params = json!({ "expression": js, "returnByValue": true });
+    if let Some(context) = context {
+        params["contextId"] = context;
+    }
+    cdp(view, "Runtime.evaluate", params, move |answer| {
+        done.give(answer.and_then(|a| {
+            if let Some(thrown) = a.get("exceptionDetails") {
+                let said = thrown.pointer("/exception/description").or_else(|| thrown.get("text"));
+                return Err(said.and_then(Value::as_str).unwrap_or("A JavaScript exception occurred").to_owned());
+            }
+            // undefined has no value; the Mac's bench says null for it.
+            Ok(a.pointer("/result/value").map_or_else(|| "null".into(), Value::to_string))
+        }))
+    });
+}
+
+/// The window's handle, for the bench's thread to knock on.
+static WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// Requests from the bench, waiting for the window's thread.
+static JOBS: Mutex<VecDeque<Job>> = Mutex::new(VecDeque::new());
+/// A knock: the bench has a job waiting.
+const WM_BENCH: u32 = WM_APP + 1;
+
+type Dispatch = Box<dyn Fn(Job)>;
+type Soon = Box<dyn FnOnce()>;
+
+thread_local! {
+    // The window procedure has no other way to reach the page it sizes.
+    static CONTROLLER: RefCell<Option<ICoreWebView2Controller>> = const { RefCell::new(None) };
+    static BENCH: RefCell<Option<Dispatch>> = const { RefCell::new(None) };
+    /// Whether the browser is in the middle of something: WebView2 runs
+    /// the message loop while it makes a page, and what comes in then
+    /// waits for it to finish.
+    static BUSY: RefCell<Option<Rc<dyn Fn() -> bool>>> = const { RefCell::new(None) };
+    static LATER: RefCell<HashMap<usize, Soon>> = RefCell::new(HashMap::new());
+    static NEXT: Cell<usize> = const { Cell::new(1) };
+}
+
+fn window_handle() -> HWND {
+    HWND(WINDOW.load(Ordering::SeqCst) as *mut _)
+}
+
+/// `then`, `seconds` from now, on the window's thread.
+fn later(seconds: f64, then: Soon) {
+    let id = NEXT.with(|n| n.replace(n.get() + 1));
+    LATER.with(|l| l.borrow_mut().insert(id, then));
+    let ms = (seconds.max(0.0) * 1000.0).round() as u32;
+    unsafe { SetTimer(Some(window_handle()), id, ms, None) };
+}
+
+/// `then` now, or once the browser is free.
+fn when_free(then: Soon) {
+    if BUSY.with(|b| b.borrow().as_ref().is_some_and(|busy| busy())) {
+        later(0.01, then);
+    } else {
+        then();
+    }
+}
+
+/// The window: your tab's page fills it; the bench's pages are made in it
+/// and kept hidden, alive and loading.
+struct Window {
     window: HWND,
-    page: RefCell<Option<Rc<WebView2Page>>>,
     exit_after_load: bool,
     loaded: Cell<bool>,
 }
 
-impl PageHost for Smoke {
-    fn event(&self, _page: PageId, event: PageEvent) {
-        match &event {
-            PageEvent::Title(title) => {
-                let t = if title.is_empty() { NAME } else { title };
-                let _ = unsafe { SetWindowTextW(self.window, &HSTRING::from(t)) };
-            }
-            PageEvent::Load(LoadStage::Finished) => {
-                let p = self.page.borrow().clone();
-                let (url, title) = p.map(|p| (p.url(), p.title())).unwrap_or_default();
-                println!("loaded\t{}\t{}", url.unwrap_or_default(), title.unwrap_or_default());
-                self.loaded.set(true);
-                if self.exit_after_load {
-                    let _ = unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
-                }
-            }
-            PageEvent::Failed { url, error } => eprintln!("failed\t{url}\t{error:?}"),
-            _ => {}
+impl Shell<WebView2Page> for Window {
+    fn placed(&self, page: &WebView2Page, shown: bool) {
+        unsafe {
+            let mut bounds = RECT::default();
+            let _ = GetClientRect(self.window, &mut bounds);
+            let _ = page.controller.SetBounds(bounds);
+            let _ = page.controller.SetIsVisible(shown);
+        }
+        if shown {
+            CONTROLLER.with(|c| *c.borrow_mut() = Some(page.controller.clone()));
         }
     }
 
-    fn ask(&self, _page: PageId, ask: Ask) {
-        if let Ask::Navigate(_, answer) = ask {
-            answer.give(Policy::Allow);
+    fn removed(&self, page: &WebView2Page) {
+        let _ = unsafe { page.controller.Close() };
+    }
+
+    fn changed(&self, tab: &Tab<WebView2Page>, active: bool) {
+        if !active {
+            return;
         }
+        let title = if tab.title.is_empty() { NAME } else { &tab.title };
+        let _ = unsafe { SetWindowTextW(self.window, &HSTRING::from(title)) };
+        if !tab.loading && tab.address.is_some() && !self.loaded.replace(true) {
+            // The page's title as it is now: its own event may be a turn behind.
+            println!("loaded\t{}\t{}", tab.address.as_deref().unwrap_or_default(), tab.page.title().unwrap_or_default());
+            if let Some(failure) = &tab.failure {
+                eprintln!("failed\t{failure}");
+            }
+            if self.exit_after_load {
+                self.quit();
+            }
+        }
+    }
+
+    fn later(&self, seconds: f64, then: Box<dyn FnOnce()>) {
+        later(seconds, then);
+    }
+
+    fn quit(&self) {
+        let _ = unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
     }
 }
 
@@ -316,6 +446,26 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
                     }
                 }
             });
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            let _ = unsafe { KillTimer(Some(window), w.0) };
+            if let Some(then) = LATER.with(|l| l.borrow_mut().remove(&w.0)) {
+                when_free(then);
+            }
+            LRESULT(0)
+        }
+        WM_BENCH => {
+            let jobs: Vec<Job> = JOBS.lock().map(|mut q| q.drain(..).collect()).unwrap_or_default();
+            for job in jobs {
+                when_free(Box::new(move || {
+                    BENCH.with(|b| {
+                        if let Some(dispatch) = b.borrow().as_ref() {
+                            dispatch(job);
+                        }
+                    })
+                }));
+            }
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -355,8 +505,33 @@ fn window() -> windows::core::Result<HWND> {
     }
 }
 
+/// Opens the bench on a test run; outside one it waits for its setting.
+fn open_bench(place: &Place, browser: &Rc<RefCell<Browser<WebView2>>>) -> Option<Server> {
+    if !place.testing() {
+        return None;
+    }
+    let b = browser.clone();
+    BENCH.with(|bench| *bench.borrow_mut() = Some(Box::new(move |job| savannah_bench::verbs::dispatch(&b, job))));
+    let post = |job: Job| {
+        if let Ok(mut q) = JOBS.lock() {
+            q.push_back(job);
+        }
+        let window = HWND(WINDOW.load(Ordering::SeqCst) as *mut _);
+        let _ = unsafe { PostMessageW(Some(window), WM_BENCH, WPARAM(0), LPARAM(0)) };
+    };
+    match Server::start(&place.bench_address(), None, true, post) {
+        Ok(server) => Some(server),
+        Err(error) => {
+            eprintln!("bench: {error}");
+            None
+        }
+    }
+}
+
 pub fn run() -> ExitCode {
-    let mut url = "https://example.com/".to_string();
+    let place = Place::current();
+    // A test world starts on a blank page: a probe opens what it needs.
+    let mut url = if place.testing() { "about:blank" } else { "https://example.com/" }.to_string();
     let mut exit_after_load = false;
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
@@ -364,7 +539,7 @@ pub fn run() -> ExitCode {
             other => url = other.to_string(),
         }
     }
-    match start(&url, exit_after_load) {
+    match start(&place, &url, exit_after_load) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
@@ -374,24 +549,20 @@ pub fn run() -> ExitCode {
     }
 }
 
-fn start(url: &str, exit_after_load: bool) -> windows::core::Result<bool> {
+fn start(place: &Place, url: &str, exit_after_load: bool) -> windows::core::Result<bool> {
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     let hwnd = window()?;
-    let smoke = Rc::new(Smoke { window: hwnd, page: RefCell::new(None), exit_after_load, loaded: Cell::new(false) });
-    let mut engine = WebView2::new(hwnd)?;
-    let page = Rc::new(engine.open(&DataStore::Profile("Personal".into()), smoke.clone()));
-    unsafe {
-        let mut bounds = RECT::default();
-        GetClientRect(hwnd, &mut bounds)?;
-        page.controller.SetBounds(bounds)?;
-        page.controller.SetIsVisible(true)?;
-    }
-    CONTROLLER.with(|c| *c.borrow_mut() = Some(page.controller.clone()));
-    *smoke.page.borrow_mut() = Some(page.clone());
-    page.load(url);
+    WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
+    let shell = Rc::new(Window { window: hwnd, exit_after_load, loaded: Cell::new(false) });
+    let engine = WebView2::new(hwnd, &place.file("WebView2"))?;
+    let browser = Browser::new(engine, shell.clone(), place.testing());
+    let b = browser.clone();
+    BUSY.with(|busy| *busy.borrow_mut() = Some(Rc::new(move || b.try_borrow_mut().is_err())));
+    browser.borrow_mut().open_tab(url, false, false, true);
+    let server = open_bench(place, &browser);
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOW);
         let mut message = MSG::default();
@@ -400,6 +571,12 @@ fn start(url: &str, exit_after_load: bool) -> windows::core::Result<bool> {
             DispatchMessageW(&message);
         }
     }
+    // The bench closes with the app, taking its pipe with it.
+    drop(server);
+    BENCH.with(|b| b.borrow_mut().take());
+    BUSY.with(|b| b.borrow_mut().take());
+    LATER.with(|l| l.borrow_mut().clear());
     CONTROLLER.with(|c| *c.borrow_mut() = None);
-    Ok(!exit_after_load || smoke.loaded.get())
+    drop(browser);
+    Ok(!exit_after_load || shell.loaded.get())
 }

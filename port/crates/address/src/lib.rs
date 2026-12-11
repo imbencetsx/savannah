@@ -16,3 +16,5 @@
 //! - `Search/TabOffers.swift`
 
 #![forbid(unsafe_code)]
+
+pub mod typed;

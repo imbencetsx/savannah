@@ -48,7 +48,7 @@ known).
 | Windows | 0 | 1 | 10 | 320 | 331 |
 
 Probes (485): Linux 0 pass, 0 not applicable, 485 todo; Windows 0 pass, 0 not applicable, 485 todo.
-Unit tests (431): 0 ported, 5 not applicable, 426 todo.
+Unit tests (431): 1 ported, 5 not applicable, 425 todo.
 
 Swift source: `savannah/main` at 7fc4ca53.
 <!-- /parity:totals -->
@@ -421,7 +421,7 @@ The `Search/` files are Search's; `Search/Savannah/` and the rows with savannah 
 | `SearchTests/AtRestTests.swift` | The address at rest on the tab you're on (AtRest.swift): the site it names, and how a look-alike name is shown. | core | todo |
 | `SearchTests/AutoplayChoiceTests.swift` | Settings › Auto-play, Safari's three choices (#2161): stored as the two keys it always had, `media.click` for Never and `media.sound` for Allow All, so the old switch turned on reads as Never and… | core | todo |
 | `SearchTests/BarFolderIconsTests.swift` | A folder of the bookmarks bar opens as a menu whose bookmarks wear the icons the bar shows. | core | todo |
-| `SearchTests/BenchAuthorizationTests.swift` | No opening comment; declares `BenchAuthorizationTests`. | bench | todo |
+| `SearchTests/BenchAuthorizationTests.swift` | No opening comment; declares `BenchAuthorizationTests`. | bench | ported: crates/bench/src/protocol.rs, `commands_need_the_current_token` and `test_worlds_need_no_token` |
 | `SearchTests/BlankAheadTests.swift` | An empty space's blank tab is made when the swipe first draws it, and frontBlank takes that same tab when the space lands (#2222). | core | todo |
 | `SearchTests/BlockedPopupsTests.swift` | No opening comment; on `BlockedPopupsTests`: #1243: the middle button grants one window as any press does, and says it goes behind; the next press of another kind says otherwise. | core | todo |
 | `SearchTests/BookmarkAllTabsTests.swift` | No opening comment; declares `BookmarkAllTabsTests`. | core | todo |

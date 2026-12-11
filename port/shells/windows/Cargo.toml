@@ -8,7 +8,10 @@ publish.workspace = true
 
 # Only on Windows: built anywhere else, the shell is a stub that says so.
 [target.'cfg(windows)'.dependencies]
+savannah-bench = { path = "../../crates/bench" }
+savannah-core = { path = "../../crates/core" }
 savannah-engine = { path = "../../crates/engine" }
+serde_json = "1"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation",

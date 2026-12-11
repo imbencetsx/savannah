@@ -51,6 +51,19 @@ already). `cargo run -p savannah-windows -- https://example.com/`. From
 elsewhere, `cargo clippy -p savannah-windows --target x86_64-pc-windows-msvc`
 checks it without running it.
 
+**Probes.** The Mac's probes run against the port: `tools/probe.sh prepare`
+lays `Tests/` from savannah's `main` into `.probes/`, with `probes/` over it
+(the port's harness, its own probes and any probe edited for a platform),
+and `tools/probe.sh run --app BIN probe.py…` runs them. On a test run
+(`SEARCH_PROBE` set) the app keeps everything in `savannah (W)` in the
+platform's data folder and opens the bench there: a Unix socket on Linux
+and macOS, a named pipe only this user can open on Windows.
+
+```sh
+tools/probe.sh prepare
+tools/linux.sh --gui tools/probe.sh run --app /target/debug/savannah-linux bench_basics.py
+```
+
 The Swift app's files are read from savannah's `main` through git
 (`tools/parity.sh`), so the port's branch needs the repository's other
 branches fetched, not checked out.
