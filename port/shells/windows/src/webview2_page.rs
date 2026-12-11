@@ -237,6 +237,12 @@ impl WebView2Page {
             view.add_NavigationCompleted(
                 &NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
                     let Some(args) = args else { return Ok(()) };
+                    // HistoryChanged can come before the list has the new
+                    // entry; a finished navigation says it for certain.
+                    if let Some(s) = &sender {
+                        let (back, forward) = (flag(|b| s.CanGoBack(b))?, flag(|b| s.CanGoForward(b))?);
+                        h.event(id, PageEvent::History { back, forward });
+                    }
                     if flag(|b| args.IsSuccess(b))? {
                         let source = sender.map(|s| string(|p| s.Source(p))).transpose()?.unwrap_or_default();
                         if source.is_empty() {

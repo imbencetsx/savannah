@@ -37,6 +37,8 @@ run)
   [ -n "${SAVANNAH_APP:-}" ] || { echo "run needs --app BIN or SAVANNAH_APP" >&2; exit 2; }
   [ -d "$dir/Tests" ] || { echo "run tools/probe.sh prepare first" >&2; exit 2; }
   export SAVANNAH_PORT="$port"
+  # The probes print ⌘ and ⇧; Windows' console would refuse them.
+  export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
   # Windows' python3 can be the Store's stand-in, which runs nothing.
   if [ "${OS:-}" = Windows_NT ]; then py=${PYTHON:-python}; else py=${PYTHON:-python3}; fi
   passed=() failed=()
