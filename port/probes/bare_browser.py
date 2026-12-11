@@ -55,7 +55,11 @@ try:
     t.ok("choosing a tab brings it to the front", state()["activeID"] == a)
 
     settle(a)
-    sv.ev(a, f"location.href = '{sv.BASE}/a2'"); time.sleep(0.5)
+    # Gone on by the browser, as a typed address goes: Chromium's Back skips
+    # a page that left by script without a click (its history
+    # intervention), which WebKit doesn't, so a script's move would test
+    # the engine, not the port.
+    sv.cmd({"do": "go", "id": a, "url": f"{sv.BASE}/a2"}); time.sleep(0.5)
     settle(a); x = until(a, lambda x: x["canBack"])
     t.ok("a page gone on from can go back", x["url"].endswith("/a2") and x["canBack"] and not x["canForward"], x)
     sv.ev(a, "history.back()"); time.sleep(0.5)
