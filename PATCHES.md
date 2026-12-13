@@ -54,7 +54,7 @@ Overlaps kept on savannah's side at Search 1.0.26, to look at again:
 | Its unit tests | `Tests/SearchTests/Savannah/` |
 | Its probes (Python, against a built app) | `Tests/savannah/` |
 | Its notes | `README.md`, `SAVANNAH.md`, `CHANGELOG-savannah.md`, this file |
-| Search's README, as Search writes it | `README-Search.md`: at each merge, copy Search's new `README.md` over it (`git show upstream/main:README.md > README-Search.md`) and keep savannah's `README.md` |
+| Search's README | not kept here: `README.md` is savannah's, in one marked block; at a merge, keep savannah's and read Search's diff for anything the README should say |
 | Its icon | `Icon/AppIcon.icon`, `Icon/AppIcon.icns` |
 
 Search's own files (everything else) keep Search's code and comments. Where

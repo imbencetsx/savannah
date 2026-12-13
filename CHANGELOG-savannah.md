@@ -95,8 +95,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 ### Changed
 
 - The README is savannah's: what savannah adds, what it doesn't do, its
-  keys, how to build it and how it's kept on top of Search. Search's own
-  README is kept word for word in README-Search.md.
+  keys, how to build it and how it's kept on top of Search. It links to
+  Search's own README on GitHub for what Search does.
 - Dark welcome pages use brighter text and a deeper glass pane for the import, iCloud, and setup controls.
 - The space colour picker's dots each have VoiceOver controls (their
   hue round in steps, more or less colour), and Grain no longer changes a

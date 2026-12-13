@@ -1,4 +1,4 @@
-<!-- [savannah] begin: savannah's own README. Search's, as Search writes it, is README-Search.md; refresh that copy at each merge and keep this one. -->
+<!-- [savannah] begin: savannah's own README, in place of Search's (which is at github.com/driceroland/Search); at a merge, keep this one. -->
 # savannah
 
 A quiet Mac browser on Liquid Glass, with its tabs down the side. savannah
@@ -127,8 +127,7 @@ Everything below comes from Search:
 - Chrome extensions on WebKit;
 - sync between your Macs.
 
-Search's own README, kept as Search writes it, is in
-[README-Search.md](README-Search.md).
+Search's own README is on [Search's page](https://github.com/driceroland/Search#readme).
 
 ## What it doesn't do
 
@@ -136,7 +135,7 @@ Search's own README, kept as Search writes it, is in
   Search's. The only things that leave your Mac are the pages you ask for,
   their icons, and what you turn on yourself: Sync, Handoff, and the AI
   add-on's provider. Search's privacy table is in
-  [README-Search.md](README-Search.md#privacy-concretely).
+  [Search's README](https://github.com/driceroland/Search#privacy-concretely).
 - **It doesn't update itself.** savannah turns off Search's updater,
   because Search's feed would replace savannah with Search. Pull and build
   again to update.
@@ -144,7 +143,7 @@ Search's own README, kept as Search writes it, is in
 
 ## Keyboard
 
-savannah keeps Search's keys ([README-Search.md](README-Search.md#keyboard))
+savannah keeps Search's keys ([Search's README](https://github.com/driceroland/Search#keyboard))
 and adds these:
 
 | Keys | What they do |
@@ -172,7 +171,7 @@ the first launch needs a right-click → Open.
 
 savannah's probes (Python, against a built app) are in `Tests/savannah/`,
 next to Search's in `Tests/`. They run through the bench socket described in
-[README-Search.md](README-Search.md#testing-it-without-closing-it).
+[Search's README](https://github.com/driceroland/Search#testing-it-without-closing-it).
 
 ## How it is kept
 

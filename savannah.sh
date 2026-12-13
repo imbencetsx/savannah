@@ -18,8 +18,7 @@
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
-# README-Search.md (Search's README, copied), AGENTS.md, CLAUDE.md, this
-# script, and the icon.
+# AGENTS.md, CLAUDE.md, this script, and the icon.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,7 +28,7 @@ UPSTREAM_BRANCH="$UPSTREAM_REMOTE/main"
 # Savannah's own files: never counted as changes to Search.
 OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
-  ':!PATCHES.md' ':!SAVANNAH.md' ':!README-Search.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
+  ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns'
 )
 
