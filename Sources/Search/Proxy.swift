@@ -300,6 +300,13 @@ final class BrowserProxy: ObservableObject {
     }
 
     func save(_ proposed: ProxySettingsValue, password: String) throws {
+        // [savannah] begin: Chromium
+        if proposed.mode != .system, SavannahEngine.running, self === BrowserProxy.shared {
+            throw NSError(domain: "SearchProxy", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "Choose WebKit in General and relaunch before setting a custom browser proxy."
+            ])
+        }
+        // [savannah] end
         if let message = proposed.validation {
             throw NSError(domain: "SearchProxy", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
         }

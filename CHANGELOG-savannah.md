@@ -9,6 +9,15 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Choose Chromium (Beta) or WebKit in Settings › General, then relaunch.
+  Chromium runs inside Savannah with separate site data. View › Open Copy in
+  WebKit keeps the original tab open for sites that need WebKit features.
+  WebKit's cookies, and so its sign-ins, come over into Chromium as it
+  starts (each space's into its own), never over one Chromium already has.
+  The Search button over selected words works on Chromium pages too.
+  Closing or putting a Chromium tab to sleep no longer brings the app down.
+  `python3 Tests/savannah/chromium_fixes.py`
+
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F
   with the bar open does the same, never a second one. `swift test

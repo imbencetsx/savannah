@@ -29,6 +29,7 @@ UPSTREAM_BRANCH="$UPSTREAM_REMOTE/main"
 OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
   ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
+  ':!Package.resolved' ':!scripts/savannah-cef.json' ':!scripts/savannah-chromium.sh'
   ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns'
 )
 

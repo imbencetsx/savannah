@@ -21,6 +21,7 @@ import WebKit
 extension Browser {
     /// ⌥⌘I: the inspector, or put away if it is up.
     func toggleInspector() {
+        if let host = active?.chromium { host.toggleInspector(); return } // [savannah]
         if DevToolsPackages.shared.take("devtools", in: self) { return }
         toggleWebInspector()
     }
@@ -28,6 +29,7 @@ extension Browser {
     /// Web Inspector itself, even with a developer tools package that
     /// inspects taking ⌥⌘I (View › Web Inspector).
     func toggleWebInspector() {
+        if let host = active?.chromium { host.toggleInspector(); return } // [savannah]
         guard let inspector = inspector() else { return }
         if asks(inspector, "isVisible") {
             send(inspector, "close")
@@ -39,11 +41,13 @@ extension Browser {
 
     /// ⌥⌘J: the inspector, at its console.
     func showConsole() {
+        if let host = active?.chromium { host.page.showDevTools(); return } // [savannah]
         if DevToolsPackages.shared.take("console", in: self) { return }
         showWebConsole()
     }
 
     func showWebConsole() {
+        if let host = active?.chromium { host.page.showDevTools(); return } // [savannah]
         guard let inspector = inspector() else { return }
         send(inspector, "showConsole")
         watch(inspector, tries: 12)
@@ -52,11 +56,13 @@ extension Browser {
     /// ⌥⌘C: the inspector, and the next click on the page picks what it
     /// shows. Again, and the picking stops.
     func inspectElement() {
+        if let host = active?.chromium { host.page.showDevTools(); return } // [savannah]
         if DevToolsPackages.shared.take("pick", in: self) { return }
         inspectWebElement()
     }
 
     func inspectWebElement() {
+        if let host = active?.chromium { host.page.showDevTools(); return } // [savannah]
         guard let inspector = inspector() else { return }
         if !asks(inspector, "isVisible") { send(inspector, "show") }
         send(inspector, "toggleElementSelection")

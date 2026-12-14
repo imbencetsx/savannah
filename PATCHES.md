@@ -141,6 +141,8 @@ much of Search savannah changes, file by file.
 
 | Patch | Savannah's files | Hooks in Search's files | Overlap with Search |
 | --- | --- | --- | --- |
+| Optional Chromium engine | ChromiumEngine.swift, SavannahSettings, SavannahBench, scripts/savannah-chromium.sh and scripts/savannah-cef.json | App startup and View menu, Settings › General, Tab navigation and lifecycle, Stage, PaneStage, Little, Browser, Inspector, Sleep, Proxy, Package.swift and build.sh | WebKit stays the default. Keep the app and helper API revisions compatible and sign nested helpers before the outer bundle. |
+| Chromium's sign-ins and Search button | ChromiumEngine.swift (`ChromiumTransfer`, the selection bridge, the view held while a page closes), SelectionSearch.swift (`received(_:over:search:)`, the script's bridge relay), SavannahBench (`engine` dblclick, js, cookies) | none of Search's | Search has no Chromium; savannah copies WebKit's cookies one way and keeps Chromium's own |
 | Name and icon | Brand.swift (`BrowserBrand`), `Icon/` | Window and menu titles, About, Settings words (`SavannahSettings.named`), build.sh's `BRAND` and the Info.plist | Search's `Logomark` and `Icon/icon.swift` are left unused |
 | Spoof Mode | Spoof*.swift, DisplayCapture, WebViewCapture*, WindowCaptureActivity, SpoofCardRows | Tab (scripts per navigation, the page lock block), Browser (User-Agent per navigation, popups), Sleep (reasons to stay awake), Settings (its page), SiteCard (`showsSpoof`), Shortcuts, Bench | none in Search |
 | Type Clipboard | ClipboardTyping.swift | Shortcuts (its command, ⌃⌘V) | none in Search |

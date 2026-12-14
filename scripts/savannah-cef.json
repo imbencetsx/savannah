@@ -1,0 +1,21 @@
+{
+  "cef": "156.0.35+gee5e2fa+chromium-156.0.8078.149",
+  "chromium": "156.0.8078.149",
+  "channel": "stable",
+  "platforms": {
+    "macosarm64": {
+      "minimal": {
+        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosarm64_minimal.tar.xz",
+        "sha1": "14032aaff696366d738ad54868cb7e52f4c610cb",
+        "size": 105549160
+      }
+    },
+    "macosx64": {
+      "minimal": {
+        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosx64_minimal.tar.xz",
+        "sha1": "877b403623f9b138dd01eee54d83998d5022dca4",
+        "size": 117356276
+      }
+    }
+  }
+}

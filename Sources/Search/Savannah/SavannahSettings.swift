@@ -33,6 +33,11 @@ enum SavannahSettings {
 
     /// Rows that go after a row of Search's.
     private static let beside: [(SettingsItem, after: String)] = [
+        (SettingsItem(id: "general.engine", group: "browser", icon: "globe",
+                      title: "Browser engine", detail: "Relaunch to switch. Chromium has separate site data and runs without Shield.",
+                      more: "WebKit is the default. Chromium runs regular websites inside Savannah. Choose View › Open Copy in WebKit for extensions, password autofill, Reading Mode, media permissions or Spoof Mode. Private tabs, local files, custom proxies and website data controls use WebKit.",
+                      keys: [SavannahEngine.key], words: ["chromium", "chrome", "webkit", "rendering"]),
+         after: "general.default"),
         (SettingsItem(id: "look.arc", group: "window", icon: "sparkles",
                       title: "Arc mode", detail: "Tabs in a column, the page on a soft card, the window in colour",
                       more: "How the window looks, drawn the way Arc, Zen and Dia draw theirs: the tab you're on raised off the column, the pinned squares as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. It changes the look only: for how Arc behaves, see Coming from Arc? in Spaces & Pins.",
@@ -253,6 +258,7 @@ enum SavannahSettings {
     /// Savannah's controls as Settings shows them (Tests/settings_layout.py).
     @MainActor static func values(_ prefs: Preferences) -> [String: Any] {
         [
+            SavannahEngine.key: Store.settings.bool(forKey: SavannahEngine.key),
             "look.arc.on": prefs.arcMode,
             "look.clean.on": prefs.cleanLook,
             "menus.icons.on": MenuIcons.on,
@@ -285,6 +291,9 @@ enum SavannahSettings {
             return true
         }
         switch id {
+        case "general.engine", SavannahEngine.key:
+            guard let on = value as? Bool else { return false }
+            Store.settings.set(on, forKey: SavannahEngine.key)
         case ArcMode.key:
             guard let on = value as? Bool else { return false }
             prefs.setArcMode(on)
