@@ -144,6 +144,7 @@ struct HistoryPanel: View {
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.muted)
                     Spacer()
+                    Pill("Export…") { browser.exportHistory() }
                     Pill("Clear…") { withAnimation(Motion.settle) { browser.recallMode = .clearing } }
                 }
             }
@@ -619,6 +620,9 @@ struct DownloadsPanel: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+            // Its link clicked again while it comes in: this one (idea 512).
+            .background(Palette.ink.opacity(entry.spotlit ? 0.07 : 0))
+            .animation(.easeOut(duration: 0.3), value: entry.spotlit)
             .contentShape(Rectangle())
             .contextMenu { if let address = entry.address { CopyAddress(address: address) } }
         }

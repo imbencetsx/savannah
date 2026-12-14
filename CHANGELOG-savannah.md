@@ -94,6 +94,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Search 1.0.29 merged in, with savannah's patches kept: Search's shared
+  sign-ins across spaces, verification codes from Messages, Markdown
+  pages, the corner speaker that grows under the pointer, Show only the
+  site with a row per split page, back, forward and reload spread out,
+  settings exported to a file, and Clear Site Data and Reload. With Show
+  only the site off, savannah's address bar is as it was.
 - The README is savannah's: what savannah adds, what it doesn't do, its
   keys, how to build it and how it's kept on top of Search. It links to
   Search's own README on GitHub for what Search does.

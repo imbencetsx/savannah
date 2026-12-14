@@ -288,6 +288,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>Based on Search by Office Commun</string> <!-- [savannah] -->
   <key>SearchAllowsUpstreamUpdates</key><false/> <!-- [savannah] -->
   <key>NSHighResolutionCapable</key><true/>
+  <!-- Delivered codes belong in marked one-time-code fields, never in
+       arbitrary text fields such as Search's address bar. -->
+  <key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key><true/>
   <key>NSAppleScriptEnabled</key><true/>
   <key>OSAScriptingDefinition</key><string>Search.sdef</string>
   <!-- Handoff of web pages (Handoff.swift): a page picked up from another

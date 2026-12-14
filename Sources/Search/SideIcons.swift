@@ -123,11 +123,8 @@ struct IconTileRow<Content: View>: View {
         HStack(spacing: 8) {
             content
             if titled {
-                Text(tab.label.isEmpty ? "New Tab" : tab.label)
-                    .font(.system(size: prefs.sideTitle))
+                IconColumnTitle(tab: tab, size: prefs.sideTitle)
                     .foregroundStyle(prefs.highContrastText || hovering ? Palette.ink : Palette.ink.opacity(0.8))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                     // Where it is drawn, for the bench (`icons` with
                     // "opened"). Test runs only.
                     .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) {
@@ -164,11 +161,8 @@ struct PinSquareTitle: View {
     @State private var hovering = false
 
     var body: some View {
-        Text(tab.label.isEmpty ? "New Tab" : tab.label)
-            .font(.system(size: prefs.sideTitle))
+        IconColumnTitle(tab: tab, size: prefs.sideTitle)
             .foregroundStyle(prefs.highContrastText || hovering ? Palette.ink : Palette.ink.opacity(0.8))
-            .lineLimit(1)
-            .truncationMode(.tail)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) {
                 if Store.testing { IconTitles.pins[tab.id] = $0 }
             }
@@ -183,6 +177,19 @@ struct PinSquareTitle: View {
             }
             .contextMenu { TabMenu(browser: browser, tab: tab, close: close) }
             .transition(.opacity)
+    }
+}
+
+private struct IconColumnTitle: View {
+    @ObservedObject var tab: Tab
+    let size: CGFloat
+
+    var body: some View {
+        Text(tab.label.isEmpty ? "New Tab" : tab.label)
+            .font(.system(size: size))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .pullRequestSign(tab.pullRequestStatus, spacing: 8)
     }
 }
 
@@ -285,7 +292,7 @@ struct IconTile: View {
             } else if tab.capture.camera == .active || tab.capture.microphone == .active {
                 // The camera or the microphone live (CaptureSign.swift).
                 CaptureDot(tab: tab)
-            } else if browser.peekFrom == tab.id, let page = browser.peekTab {
+            } else if let page = browser.peekPage(for: tab) {
                 PeekBadge(page: page, size: 12).padding(1)
             }
         }
@@ -409,14 +416,32 @@ struct IconTile: View {
     }
 }
 
-/// A button that mutes or unmutes the tab. Essentials place a high-contrast [savannah]
-/// badge over the favicon. Other tiles place it on the tile's corner. // [savannah]
+/// The speaker of a tab: small, in its mark's bottom corner, on a disc of
+/// the ground so it reads over any icon. Hovering grows it a little and
+/// brightens the disc and the mark; pressing dips it, so it reads as a button
+/// of its own on a tab that is one too. A press mutes or unmutes. A pinned
+/// square, a row and an icons-only tile all wear it (idea 1328).
+/// [savannah] Essentials place a high-contrast badge over the favicon (iconBadgeSize).
 struct CornerSpeaker: View {
     @ObservedObject var tab: Tab
+    /// 13 on a pinned square's 16-point mark; 11 on a row's 15-point one,
+    /// where the disc is a corner tag rather than a second mark.
+    var size: CGFloat = 13
     var iconBadgeSize: CGFloat? = nil // [savannah]
+    @State private var hovering = false
+
+    /// The tabs whose speaker is under the pointer: a left press on one
+    /// leaves its tab's glance up (PinPreview.dismisses) and doesn't count
+    /// as a press on the tab (TabPress, OneClick).
+    @MainActor static var hovered: Set<Tab.ID> = []
+
+    /// Where each speaker was drawn, for the tests' clicks (see Store.testing).
+    /// Kept as the view goes: a tab drawn again in a space's map would clear
+    /// the place the row wrote.
+    @MainActor static var frames: [Tab.ID: CGRect] = [:]
 
     // [savannah] begin
-    private var size: CGFloat { iconBadgeSize ?? 13 }
+    private var side: CGFloat { iconBadgeSize ?? size }
     private var actionTitle: String { tab.muted ? "Unmute Tab" : "Mute Tab" }
     // [savannah] end
 
@@ -427,21 +452,49 @@ struct CornerSpeaker: View {
     var body: some View {
         Button(action: tab.toggleMute) {
             Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? 6.5)) // [savannah]
-                // [savannah] begin
-                .foregroundStyle(iconBadgeSize == nil ? Palette.muted : Color.white)
-                .frame(width: size, height: size)
-                .background(iconBadgeSize == nil ? Palette.ground : Color(white: 0.24), in: Circle())
-                // [savannah] end
-                .overlay(Circle().strokeBorder(Palette.hairline, lineWidth: 0.5))
+                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? size / 2)) // [savannah]
+                .frame(width: side, height: side) // [savannah]
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CornerSpeakerStyle(hovering: hovering, badge: iconBadgeSize != nil)) // [savannah] badge
         .accessibilityLabel(actionTitle) // [savannah]
-        // [savannah] begin
-        .help(actionTitle)
-        .offset(x: iconBadgeSize == nil ? 3 : 0, y: iconBadgeSize == nil ? 3 : 0)
-        // [savannah] end
+        .help(actionTitle) // [savannah]
+        .offset(x: iconBadgeSize == nil ? size * 3 / 13 : 0, y: iconBadgeSize == nil ? size * 3 / 13 : 0) // [savannah]
+        .onHover { over in
+            hovering = over
+            if over { Self.hovered.insert(tab.id) } else { Self.hovered.remove(tab.id) }
+        }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+            if Store.testing { Self.frames[tab.id] = frame }
+        }
+        .onDisappear {
+            Self.hovered.remove(tab.id)
+        }
+    }
+}
+
+/// The corner speaker's own states: its mark and the faint disc behind it
+/// deepen under the pointer, and the whole disc gives a little under the
+/// button as a tab does (Give), coming back on the settle spring.
+private struct CornerSpeakerStyle: ButtonStyle {
+    let hovering: Bool
+    var badge = false // [savannah] Essentials' high-contrast badge: white on dark grey
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(badge ? Color.white : configuration.isPressed ? Palette.ink // [savannah] badge
+                             : hovering ? Palette.ink.opacity(0.75) : Palette.muted)
+            .background(badge ? Color(white: 0.24) : Palette.ground, in: Circle()) // [savannah] badge
+            .overlay {
+                Circle().fill(Palette.ink.opacity(configuration.isPressed ? 0.16 : hovering ? 0.08 : 0))
+            }
+            .overlay {
+                Circle().strokeBorder(configuration.isPressed || hovering
+                                      ? Palette.ink.opacity(0.18) : Palette.hairline, lineWidth: 0.5)
+            }
+            .scaleEffect(configuration.isPressed ? 0.9 : hovering ? 1.12 : 1)
+            .animation(configuration.isPressed ? Motion.quick : Motion.settle, value: configuration.isPressed)
+            .animation(Motion.quick, value: hovering)
     }
 }
 

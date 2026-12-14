@@ -56,21 +56,35 @@ struct AddressLine: View {
     /// A tab's height in the column; the row's across the top.
     var height: CGFloat = 28
     var inSidebar = false // [savannah] Sidebar sizing's address sizes
+    /// With Show only the site, the site leans towards the window's middle,
+    /// as Arc's does above the page. Not in the column, where the window's
+    /// middle is off past the line's end: there it sits in the line's
+    /// middle and stays there (#2339, #2394).
+    var towardsWindow = true
     var trailing: AnyView? = nil
     /// The site card under the button's end of the line rather than its
     /// start: across the top, where the line is a row's width (#1967).
     var cardAtEnd = false
+    /// One page of a split's own line (PaneToolbar); nil, the page in front.
+    var tab: Tab? = nil
 
     /// The room after it, before the tabs across the top.
     static let after: CGFloat = 8
 
+    /// The words as last drawn and the width they ask for, and the line
+    /// round them, in the window. Test runs only.
+    @MainActor static var drawn: (label: CGRect, wants: CGFloat)?
+    @MainActor static var drawnLine: CGRect?
+
     var body: some View {
         // The tab says when its address changes; the browser only which tab.
         // [savannah] begin: where Zen's field opens, this bar's place, kept
-        // across tabs and let go of when the bar goes
+        // across tabs and let go of when the bar goes (a split page's own
+        // line isn't one of the bars)
         Group {
-            if let tab = browser.active {
-                Shown(browser: browser, tab: tab, height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd).id(tab.id)
+            if let tab = tab ?? browser.active {
+                Shown(browser: browser, prefs: browser.prefs, tab: tab, pane: self.tab != nil,
+                      height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd, towardsWindow: towardsWindow).id(tab.id)
             }
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { FloatingAddress.place(browser, $0, at: bar) }
@@ -84,56 +98,127 @@ struct AddressLine: View {
     private struct Shown: View {
         @AppStorage(AddressGlow.key, store: Store.settings) private var addressGlow = false // [savannah] optional loading glow
         @ObservedObject var browser: Browser
+        @ObservedObject var prefs: Preferences
         @ObservedObject var tab: Tab
+        /// A split page's own line: only the line of the page in front edits.
+        let pane: Bool
         let height: CGFloat
         let inSidebar: Bool // [savannah]
         let trailing: AnyView?
         let cardAtEnd: Bool
+        let towardsWindow: Bool
         @Environment(\.greys) private var greys
         @Environment(\.sideGlass) private var sideGlass // [savannah]
         @Environment(\.cleanLook) private var cleanLook // [savannah]
         @State private var hovering = false // [savannah] Clean look's buttons
         @State private var frame: CGRect = .zero
+        @State private var hovered = false
+        /// Where the site's room is, for centring it on the window.
+        @State private var middle: CGRect = .zero
+        /// How wide the site and its link are, in that room.
+        @State private var site: CGFloat = 0
         @State private var clicks: Any?
-        // [savannah] No `line` anchor: SiteHub's popover hangs from the button.
-        /// The site settings button, for the popover to hang from. // [savannah]
+        /// The line and its site button, for the site card to hang under.
+        @State private var line = ViewAnchor.Box()
         @State private var options = ViewAnchor.Box()
 
         private var address: String { tab.page?.url.absoluteString ?? tab.address?.absoluteString ?? "" }
         // [savannah] begin: the site alone at rest (oasis)
         /// At rest, a web page reads as its site alone, as the address bar's
         /// panel is about the site (oasis): twitch.tv, not the whole address.
-        private var site: String {
+        private var siteName: String {
             guard tab.isWeb, let url = tab.page?.url ?? tab.address, let host = url.host(), !host.isEmpty else { return address }
             return Address.withoutWWW(host)
         }
         // [savannah] end
 
+        /// With Show only the site: the host without www., for a web page;
+        /// anything else as it is.
+        private var shown: String {
+            guard prefs.siteOnlyAddress, tab.isWeb, let host = URL(string: address)?.host(), !host.isEmpty else { return address }
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+
+        /// Arc's line: only the site, with no field around it at rest.
+        private var bare: Bool { prefs.siteOnlyAddress && tab.isWeb && !address.isEmpty }
+
+        private var label: some View {
+            Text(address.isEmpty ? "Search or enter address" : shown)
+                .font(.system(size: bare ? 13 : 12, weight: bare ? .medium : .regular))
+                .foregroundStyle(address.isEmpty ? Palette.faint : bare ? Palette.ink : Palette.muted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                // Where it is drawn, for the bench (`columnscroll`). Test runs only.
+                .background {
+                    if Store.testing {
+                        Color.clear
+                            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { label in
+                                let wants = NSAttributedString(string: address.isEmpty ? "Search or enter address" : shown,
+                                                               attributes: [.font: NSFont.systemFont(ofSize: bare ? 13 : 12, weight: bare ? .medium : .regular)]).size().width
+                                AddressLine.drawn = (label, wants)
+                            }
+                    }
+                }
+        }
+
+        /// How far the site moves to sit at the window's middle, no further
+        /// than a quarter of its room either way, nor past the room's edge:
+        /// in the column, the window's middle is off past the line's end
+        /// (#2339).
+        private var toCentre: CGFloat {
+            // Read when the body is, so a stale answer stood until the
+            // pointer came over the line and moved the site then (#2394):
+            // in the column, no lean at all.
+            guard towardsWindow, let width = line.view?.window?.contentView?.bounds.width, middle.width > 0 else { return 0 }
+            let shift = width / 2 - middle.midX
+            let most = min(middle.width / 4, max(0, (middle.width - site) / 2))
+            return min(max(shift, -most), most)
+        }
+
+        private var editing: Bool { browser.editingInline && (!pane || browser.activeID == tab.id) }
+
         var body: some View {
             HStack(spacing: 6) {
-                if browser.editingInline {
+                if editing {
                     if let site = browser.siteChip { SiteChipInline(site: site) } // [savannah] the site searched, in sight
                     AddressField(browser: browser, size: inSidebar ? browser.prefs.sidebarSize(.addressText) - 1 : 12) // [savannah]
                 } else {
-                    // [savannah] begin: the site, in ink, sized, with the address as help
-                    Text(site.isEmpty ? "Search or enter address" : site)
+                    // Show only the site, as Arc with Show Full URLs off: the
+                    // site centred, a link before it that copies the whole
+                    // address. A click on the line still edits the full one.
+                    if prefs.siteOnlyAddress {
+                        // Centred on the window, not between the buttons, as
+                        // Arc's: in full screen, right under the notch. A
+                        // split page's own line, on its page.
+                        HStack(spacing: 2) {
+                            if tab.isWeb {
+                                button("link", help: "Copy Address") { browser.copyAddress(of: tab) }
+                            }
+                            label
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { site = $0 }
+                        .frame(maxWidth: .infinity)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { middle = $0 }
+                        .offset(x: pane ? 0 : toCentre)
+                    } else { // [savannah] begin: the site, in ink, sized, with the address as help
+                    Text(siteName.isEmpty ? "Search or enter address" : siteName)
                         .font(.system(size: inSidebar ? browser.prefs.sidebarSize(.addressText) : 13, weight: cleanLook && inSidebar ? .semibold : .medium))
                         // The column's own faint ink, as New tab's: see-through,
                         // so it keeps its contrast on glass, where the opaque
                         // grey all but vanished into what is behind.
-                        .foregroundStyle(site.isEmpty ? greys.faint : Palette.ink)
+                        .foregroundStyle(siteName.isEmpty ? greys.faint : Palette.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .layoutPriority(1) // the host before the buttons, in a narrow column
                         .help(address)
-                    // [savannah] end
                     Spacer(minLength: 0)
+                    } // [savannah] end
                     // [savannah] Clean look: the buttons only under the pointer
                     Group { // [savannah]
                     if let trailing { trailing }
                     // [savannah] begin: copy the page's address; in a narrow
                     // column the host keeps the room, and ⇧⌘C still copies
-                    if tab.isWeb, !inSidebar || frame.width >= Self.roomForCopy {
+                    if tab.isWeb, !prefs.siteOnlyAddress, !inSidebar || frame.width >= Self.roomForCopy { // [savannah] (with Show only the site, Search's link)
                         button("link", help: "Copy Address") { browser.copyAddress() }
                     }
                     // [savannah] end
@@ -160,31 +245,42 @@ struct AddressLine: View {
             .opacity(FloatingAddress.covers(browser) ? 0 : 1) // [savannah] under Zen's field, the field's words alone
             .font(.system(size: 12))
             .padding(.leading, 10)
-            .padding(.trailing, browser.editingInline || !tab.isWeb ? 10 : 4)
+            .padding(.trailing, editing || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             .sideGlassGround(sideGlass && inSidebar, role: .address, corner: 9) { // [savannah] SideGlass
-                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(greys.hover) // [savannah] Search: .background(greys.hover, in: …)
+                // [savannah] begin: Search's bare line, with Show only the site:
+                // the site on the row's own ground, the field's grey only under
+                // the pointer and while it's typed in.
+                // [savannah] end
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(bare && !editing && !hovering ? .clear : greys.hover) // [savannah] Search: .background(…, in: …)
             } // [savannah]
             .overlay { // [savannah] begin: optional loading glow
                 if addressGlow {
                     AddressGlow(nav: tab.nav, tab: tab, colours: AddressGlow.colours(for: browser), corner: 9)
                 }
             } // [savannah] end
-            // [savannah] Search: .background(ViewAnchor(box: line))
+            .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
-            .onHover { hovering = $0 } // [savannah] Clean look
-            .onTapGesture { FloatingAddress.click(browser, blank: tab.isBlank) } // [savannah] Zen's floating address
+            .onHover { hovering = $0 } // [savannah] Clean look, and Search's bare line (Search: hovered)
+            .onTapGesture {
+                // A split page's line edits that page's address.
+                if pane, browser.activeID != tab.id { browser.focusPane(tab) }
+                FloatingAddress.click(browser, blank: tab.isBlank) // [savannah] Zen's floating address
+            }
             .shortcutHelp("Type an address or a search", "file.openAddress")
             // ⌘L's suggestions, hanging under the line at its width.
             .overlay(alignment: .topLeading) {
-                if browser.editingInline {
+                if editing {
                     OasisOmnibox(browser: browser, over: false, listOnly: frame.width) // [savannah]
                         .offset(y: height + 4)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .onChange(of: browser.editingInline, initial: true) { _, on in watch(on); if on { FloatingAddress.settleKeys(browser) } } // [savannah]
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                frame = $0
+                if Store.testing { AddressLine.drawnLine = $0 }
+            }
+            .onChange(of: editing, initial: true) { _, on in watch(on); if on { FloatingAddress.settleKeys(browser) } } // [savannah]
             .onDisappear { watch(false) }
         }
 

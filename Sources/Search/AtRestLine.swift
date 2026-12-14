@@ -107,6 +107,9 @@ struct TitleAtRest: View {
     var memory: String? = nil
     var tidy: String? = nil
     var unread: String? = nil // [savannah]
+    var pullRequestStatus: PullRequestStatus? = nil
+    var badgeSpacing: CGFloat = Metrics.tabSpacing
+    var badgeClearance: CGFloat = 0
 
     private var on: Bool { shown && rest != nil }
     /// The number takes the line while it is shown, whatever the address
@@ -130,9 +133,15 @@ struct TitleAtRest: View {
             }
             .opacity(titleHidden ? 0 : 1)
                 // [savannah] end
+                // ViewThatFits asks for the ideal (unconstrained) width.
+                // Protect a readable title, or the *visible* address/memory,
+                // not the full length of a title hidden behind that line.
+                .frame(idealWidth: pullRequestStatus == nil ? nil : titleHidden ? 0 : Metrics.tabTitleRoom,
+                       alignment: .leading)
             if let rest, on {
                 AtRestLine(rest: rest, size: size, dim: ArcMode.dim(greys), compact: !roomy, record: record) // [savannah]
                     .opacity(restHidden ? 0 : 1)
+                    .frame(idealWidth: pullRequestStatus != nil && restHidden ? 0 : nil, alignment: .leading)
                     .transition(.opacity)
             }
             if let memory {
@@ -151,6 +160,7 @@ struct TitleAtRest: View {
         .animation(Motion.quick, value: dim)
         .animation(nil, value: hovering)
         .animation(Motion.reduced ? nil : .easeInOut(duration: 0.16), value: memory)
+        .pullRequestSign(pullRequestStatus, spacing: badgeSpacing, idealTitleWidth: nil, trailingClearance: badgeClearance)
     }
 }
 
