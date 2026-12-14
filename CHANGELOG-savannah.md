@@ -15,8 +15,16 @@ a patch listed in [PATCHES.md](PATCHES.md).
   WebKit's cookies, and so its sign-ins, come over into Chromium as it
   starts (each space's into its own), never over one Chromium already has.
   The Search button over selected words works on Chromium pages too.
-  Closing or putting a Chromium tab to sleep no longer brings the app down.
+  Closing or putting a Chromium tab to sleep no longer brings the app down,
+  and Quit works after it (a closed page that never finished closing kept
+  the app open).
   `python3 Tests/savannah/chromium_fixes.py`
+  Chromium plays no H.264 or AAC, which many sites' videos need ("Sorry,
+  we're having trouble playing this video"): such a site, seen failing,
+  reopens in WebKit, which plays it, and opens there from then on (kept in
+  `savannah.chromium.webKitSites`). Sites with Spoof Mode on open in WebKit
+  too, where its fakes are; turning it on moves a Chromium tab over.
+  `python3 Tests/savannah/chromium_video.py`
 
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F

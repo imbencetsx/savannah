@@ -43,8 +43,95 @@ enum SavannahEngine {
 
     static func accepts(_ url: URL, in tab: Tab) -> Bool {
         running && !tab.webKitOnly && !tab.shy && !tab.bench && tab.store.isPersistent
-            && BrowserProxy.shared.value.mode == .system && supports(url)
+            && BrowserProxy.shared.value.mode == .system && supports(url) && !needsWebKit(url)
+            // Spoof Mode's identity and page fakes are WebKit's.
+            && !SpoofStore.shared.applies(to: url)
     }
+
+    // MARK: Sites whose video needs WebKit
+
+    /// Chromium as CEF ships it plays no H.264 or AAC (licensed codecs left
+    /// out of its builds), and many sites' players offer nothing else:
+    /// Instagram's, Facebook's, X's say "Sorry, we're having trouble playing
+    /// this video". Such a site, seen failing, goes to WebKit, which plays
+    /// them, from then on.
+    nonisolated static let webKitSitesKey = "savannah.chromium.webKitSites"
+
+    static var webKitSites: [String] {
+        get { Store.settings.stringArray(forKey: webKitSitesKey) ?? [] }
+        set { Store.settings.set(newValue, forKey: webKitSitesKey) }
+    }
+
+    /// The site, as kept: the host without www.
+    static func site(of url: URL) -> String? {
+        guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// Whether `url` is on a site (or under one) kept for WebKit.
+    static func needsWebKit(_ url: URL) -> Bool {
+        guard let host = url.host()?.lowercased() else { return false }
+        return webKitSites.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    static func keepForWebKit(_ url: URL) {
+        guard let site = site(of: url), !needsWebKit(url) else { return }
+        webKitSites.append(site)
+    }
+
+    /// Watches the page's video for what Chromium can't play: an H.264 or
+    /// AAC stream refused (MediaSource), a video that fails to decode, or a
+    /// player that asked only for those codecs, was told no, and has
+    /// nothing else to offer. Says so once, through the page's bridge.
+    static let mediaScript = """
+    (function () {
+      if (window.__savannahMedia) return;
+      window.__savannahMedia = true;
+      var told = false, askedOpen = false, refusedLicensed = false;
+      var licensed = /avc1|avc3|mp4a|hvc1|hev1|h264|aac|mp3|mpeg/i, open = /vp8|vp9|vp09|av01|opus|vorbis|webm/i;
+      function tell(why, tries) {
+        if (told) return;
+        var bridge = window.\(mediaBridgeName);
+        if (!bridge || !bridge.unsupported) {
+          if ((tries || 0) < 20) setTimeout(function () { tell(why, (tries || 0) + 1); }, 250);
+          return;
+        }
+        told = true;
+        try { bridge.unsupported({ why: why }).catch(function () {}); } catch (e) {}
+      }
+      function playerOnPage() {
+        return Array.prototype.some.call(document.querySelectorAll('video'), function (v) {
+          var r = v.getBoundingClientRect(); return r.width >= 160 && r.height >= 90;
+        });
+      }
+      function asked(type, yes) {
+        type = String(type || '');
+        if (open.test(type)) askedOpen = true;
+        else if (!yes && licensed.test(type)) {
+          refusedLicensed = true;
+          setTimeout(function () { if (refusedLicensed && !askedOpen && playerOnPage()) tell('asked'); }, 2500);
+        }
+      }
+      if (window.MediaSource) {
+        var supported = MediaSource.isTypeSupported;
+        MediaSource.isTypeSupported = function (type) { var r = supported.call(MediaSource, type); asked(type, r); return r; };
+        var add = MediaSource.prototype.addSourceBuffer;
+        MediaSource.prototype.addSourceBuffer = function (type) {
+          try { return add.call(this, type); }
+          catch (e) { if (licensed.test(String(type))) tell('refused'); throw e; }
+        };
+      }
+      var canPlay = HTMLMediaElement.prototype.canPlayType;
+      HTMLMediaElement.prototype.canPlayType = function (type) { var r = canPlay.call(this, type); asked(type, r !== ''); return r; };
+      document.addEventListener('error', function (e) {
+        var v = e.target;
+        if (!(v instanceof HTMLVideoElement) || !v.error || (v.error.code !== 3 && v.error.code !== 4)) return;
+        var r = v.getBoundingClientRect();
+        if (r.width >= 160 && r.height >= 90 && (refusedLicensed || /\\.(mp4|m4v|mov)(\\?|$)/i.test(v.currentSrc || ''))) tell('failed');
+      }, true);
+    })();
+    """
+    static let mediaBridgeName = "savannahMediaBridge"
 }
 
 struct SavannahEnginePicker: View {
@@ -92,6 +179,10 @@ final class ChromiumPage: CefPageDelegate {
             config.userScripts.append(CefUserScript(source: SelectionSearch.script, injectionTime: .documentEnd, frames: .mainFrame))
             config.bridges.append(selection)
         }
+        // Video Chromium can't play sends the site to WebKit.
+        let media = CefBridge(name: SavannahEngine.mediaBridgeName)
+        config.userScripts.append(CefUserScript(source: SavannahEngine.mediaScript, injectionTime: .documentStart, frames: .mainFrame))
+        config.bridges.append(media)
         page = CefPage(url: url, configuration: config)
         view = CefWindowedPageView(page: page)
         page.delegate = self
@@ -105,6 +196,17 @@ final class ChromiumPage: CefPageDelegate {
                 let copied = await transfer.value
                 guard copied > 0, let self, !self.isClosing, self.page.state == .live else { return }
                 self.page.reload(ignoringCache: false)
+            }
+        }
+        media.handle("unsupported") { [weak self] (_: [String: String]) in
+            guard let self, !self.isClosing, let tab = self.tab, let url = self.page.url,
+                  SavannahEngine.supports(url) else { return }
+            SavannahEngine.keepForWebKit(url)
+            // Once this call has returned: going to WebKit closes this page.
+            DispatchQueue.main.async { [weak tab] in
+                guard let tab else { return }
+                tab.go(to: url)
+                (tab.delegate as? Browser)?.announce("Chromium can't play this site's video: it opens in WebKit now")
             }
         }
         selection.handle("selection") { [weak self] (message: SelectionMessage) in
@@ -167,44 +269,58 @@ final class ChromiumPage: CefPageDelegate {
         }
     }
 
-    /// Pages asked to close and not yet closed by Chromium, kept with the
-    /// view Chromium drew them in.
+    /// Pages asked to close and not yet closed by Chromium.
     private static var closing: [ChromiumPage] = []
     private var isClosing = false
-    /// Chromium's own view for the page, held from the moment it is asked to
-    /// close until Chromium says it has. Closing lets CefKit drop its last
-    /// hold on it at once, while Chromium still hands it out for the page
-    /// (`get_window_handle`): the next look at the page then read a freed
-    /// view and crashed the app (CefLifecycleCoordinator, every page, on
-    /// every window change).
-    private var heldNativeView: NSView?
+
+    /// Where a page's view waits while Chromium closes the page: a window
+    /// never shown.
+    ///
+    /// Chromium finishes closing a page once its own view is freed, and
+    /// goes on handing that view out (`get_window_handle`) until the page
+    /// has closed. CefKit asks for it only for a page with no view of ours
+    /// in a window (CefLifecycleCoordinator, every page, on every window
+    /// change), and read a freed view: the app crashed. Kept in a window,
+    /// ours is asked instead. Holding Chromium's view instead kept the page
+    /// from ever closing, and a quit waits for every page: the app never
+    /// quit.
+    private static let closingWindow: NSWindow = {
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 400, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.isExcludedFromWindowsMenu = true
+        return window
+    }()
 
     func close() {
         guard !isClosing else { return }
         isClosing = true
         tab = nil
-        heldNativeView = page.nativeView
         Self.closing.append(self)
-        view.page = nil
+        if page.state != .closed {
+            view.removeFromSuperview()
+            view.frame = Self.closingWindow.contentLayoutRect
+            Self.closingWindow.contentView?.addSubview(view)
+        }
         page.close(force: true)
-        // Closed already (never created), or Chromium never says so: let go
-        // once it is surely gone.
         if page.state == .closed { released() }
+        // Chromium never saying so: let go after a while anyway.
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-            guard let self, self.isClosing, self.page.state == .closed else { return }
+            guard let self, self.isClosing else { return }
             self.released()
         }
     }
 
     private func released() {
-        heldNativeView = nil
+        guard Self.closing.contains(where: { $0 === self }) else { return }
+        view.page = nil
+        view.removeFromSuperview()
         page.delegate = nil
         Self.closing.removeAll { $0 === self }
     }
 
     func pageDidClose(_ page: CefPage) {
         guard !isClosing else {
-            // Chromium has let go of the view itself: safe to drop it now.
             DispatchQueue.main.async { [self] in released() }
             return
         }

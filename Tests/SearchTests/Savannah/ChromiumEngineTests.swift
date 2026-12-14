@@ -47,4 +47,21 @@ final class ChromiumEngineTests: XCTestCase {
         let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: "example.org", .path: "/"]))
         XCTAssertNil(ChromiumTransfer.chromium(session)?.expirationDate, "a session cookie stays one")
     }
+
+    @MainActor
+    func testASiteWhoseVideoNeedsWebKitKeepsItsSubdomains() throws {
+        let saved = Store.settings.object(forKey: SavannahEngine.webKitSitesKey)
+        defer { Store.settings.set(saved, forKey: SavannahEngine.webKitSitesKey) }
+        SavannahEngine.webKitSites = []
+        func url(_ s: String) throws -> URL { try XCTUnwrap(URL(string: s)) }
+        SavannahEngine.keepForWebKit(try url("https://www.Instagram.com/reel/1"))
+        SavannahEngine.keepForWebKit(try url("https://instagram.com/p/2"))
+        XCTAssertEqual(SavannahEngine.webKitSites, ["instagram.com"], "kept once, without www")
+        for address in ["https://instagram.com", "https://www.instagram.com/x", "https://help.instagram.com"] {
+            XCTAssertTrue(SavannahEngine.needsWebKit(try url(address)), address)
+        }
+        for address in ["https://notinstagram.com", "https://instagram.com.example.org", "https://youtube.com"] {
+            XCTAssertFalse(SavannahEngine.needsWebKit(try url(address)), address)
+        }
+    }
 }

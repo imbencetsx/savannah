@@ -82,7 +82,9 @@ enum SavannahBench {
             answer(["running": SavannahEngine.running, "chromium": tab?.chromium != nil,
                     "selectionButton": button != nil, "selectionText": button?.rootView.text ?? "",
                     "mounted": tab?.chromium?.view.window != nil, "zoom": tab?.zoom ?? 1,
-                    "canGoBack": tab?.canGoBack ?? false, "canGoForward": tab?.canGoForward ?? false])
+                    "canGoBack": tab?.canGoBack ?? false, "canGoForward": tab?.canGoForward ?? false,
+                    // Every page Chromium still has: a quit waits for all to close.
+                    "pages": CefRuntime.shared.pages.map { "\($0.state) \($0.isDiscarded ? "discarded " : "")\($0.url?.absoluteString ?? "")" }])
 
         case "announce":
             // The line at the bottom, saying "text", to see how it is drawn

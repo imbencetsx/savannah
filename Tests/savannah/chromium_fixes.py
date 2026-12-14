@@ -147,10 +147,17 @@ def main():
             sv.cmd({"do": "find", "text": "harbour"})
             time.sleep(2)
             assert sv.pids(), "the app went down"
+            # Quit, as ⌘Q does, ends the app: Chromium waits for every page
+            # to close first, the closed ones included (one never closing
+            # kept the app from quitting at all).
+            wait("the closed pages gone from Chromium",
+                 lambda: not any("burst" in p for p in engine()["pages"]))
+            sv.cmd({"do": "quit"})
+            wait("the app quitting", lambda: not sv.pids(), limit=15)
             fresh = crashes() - before
             assert not fresh, fresh
             print(f"Passed: WebKit's cookies in Chromium, the Search button over selected words ({how}), "
-                  "and 16 Chromium pages closed with Find up and the window resizing, without a crash.")
+                  "and 16 Chromium pages closed with Find up and the window resizing, without a crash, then quit.")
         finally:
             sv.quit()
             sv.wipe()
