@@ -46,6 +46,33 @@ Overlaps kept on savannah's side at Search 1.0.26, to look at again:
   with savannah's narrow-tab rows, Swift 6.2 found `body`'s type defined in
   terms of itself. Try without it at the next merge.
 
+Overlaps settled at Search 1.0.29:
+
+- **Show only the site** (Search's #2339, #2394 `address.siteOnly`): off,
+  savannah's address bar shows the site alone in ink as ever; on, it is
+  Search's line, the site leaning to the window's middle with its own copy
+  link (savannah's copy button steps aside). A click still opens
+  savannah's floating field; Search's `address.floatingOnClick` has no
+  say there. A split page's own line (`AddressLine.tab`) isn't one of
+  FloatingAddress's bars.
+- **The full-screen zoom**: Search dropped its own animation into and out
+  of full screen, and savannah's Reduce Motion line went with it.
+- **The corner speaker** (Search's hover and press states, a size per
+  mark): savannah's Essentials badge rides on Search's `CornerSpeakerStyle`
+  (`badge`), and the icons column draws only savannah's speaker, after
+  MiddleClick.
+- **Certificates asked once** (Search's #2054 `TrustAnswers`): a page
+  shown as savannah's error page answers the question for every
+  connection waiting on it.
+- **Find's centring** (Search's `centers`): Search's centre where it asks;
+  otherwise savannah's match in the middle of the screen, as before.
+- **`Browser.closeGoing`**: Search no longer remembers a group closed
+  whole there; still not private, for Close Duplicate Tabs.
+- **Doors spread in full screen** (Search's #2335): savannah's doors
+  shrink to 18, so the sidebar button still fits at 120 and 135 and the
+  doors stay together there; `NarrowColumnTests` asks the fit rule rather
+  than Search's widths.
+
 ## Where savannah's code goes
 
 | What | Where |

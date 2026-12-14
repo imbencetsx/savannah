@@ -68,7 +68,7 @@ struct AccountList: View {
                     scroller.scrollTo(lit)
                 }
             }
-            if !offerOnly {
+            if !offerOnly && !openOnly {
             HStack(spacing: 6) {
                 Image(systemName: contactsOnly ? "person.crop.rectangle" : "key")
                     .font(.system(size: 9, weight: .medium))
@@ -138,6 +138,17 @@ struct AccountList: View {
         case .connect:
             Row(mark: .symbol("key.icloud"), name: "Connect Apple Passwords…",
                 detail: "Pair once with a code from your Mac", lit: lit) { browser.connectApplePasswords() }
+        case .openApp:
+            // Apple's extension's own row: alone it says what it is for, at
+            // the foot of accounts it is quieter than any of them.
+            if openOnly {
+                Row(mark: .symbol("key"), name: "Open Passwords App",
+                    detail: "Look up this site's password", lit: lit) { browser.openApplePasswordsApp() }
+                    .help("Opens the Passwords app looking for this site. A login another site shares can be copied from there, or this site added to it.")
+            } else {
+                QuietRow(title: "Open Passwords App", lit: lit, pick: browser.openApplePasswordsApp)
+                    .help("Opens the Passwords app looking for this site.")
+            }
         case .offer:
             OfferRow(lit: lit, use: browser.useApplePasswords, never: browser.neverOfferApplePasswords)
         case .contact(let contact):
@@ -156,6 +167,13 @@ struct AccountList: View {
     /// Nothing but the offer: no footer under it, the row says it all.
     private var offerOnly: Bool {
         asked.appleOffer != nil && asked.logins.isEmpty && asked.passkeys.isEmpty && asked.apple.isEmpty && asked.codes.isEmpty && !asked.appleConnect
+            && asked.contacts.isEmpty && asked.cards.isEmpty
+    }
+
+    /// Nothing but "Open Passwords App": the site has no account kept. It
+    /// says what it is for itself, with no footer.
+    private var openOnly: Bool {
+        asked.appleOpen && asked.logins.isEmpty && asked.passkeys.isEmpty && asked.apple.isEmpty && asked.codes.isEmpty
             && asked.contacts.isEmpty && asked.cards.isEmpty
     }
 
@@ -190,6 +208,39 @@ struct AccountList: View {
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
             subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+
+    /// A row at the foot that does something rather than fill an account:
+    /// smaller and greyer than one, so it never reads as one.
+    struct QuietRow: View {
+        let title: String
+        /// Come to with ↓ and ↑: Return takes it, as a click on it.
+        var lit = false
+        let pick: () -> Void
+        @State private var hovering = false
+
+        var body: some View {
+            Button(action: pick) {
+                HStack(spacing: 8) {
+                    Image(systemName: "key")
+                        .font(.system(size: 9, weight: .medium))
+                        .frame(width: 22)
+                    Text(title)
+                        .font(.system(size: 11.5))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(hovering || lit ? Palette.ink : Palette.muted)
+                .padding(.leading, 10)
+                .padding(.trailing, 8)
+                .padding(.vertical, 6)
+                .background(hovering || lit ? Palette.hover : .clear)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .animation(Motion.quick, value: hovering)
         }
     }
 
@@ -298,6 +349,8 @@ extension Browser.Suggesting {
         case code(AppleCode)
         /// "Connect Apple Passwords…"
         case connect
+        /// "Open Passwords App"
+        case openApp
         /// "Use your Apple passwords?"
         case offer
         case contact(MeCard.Offer)
@@ -308,7 +361,8 @@ extension Browser.Suggesting {
     var choices: [Choice] {
         passkeys.map(Choice.passkey) + ownLogins.map(Choice.login) + ownApple.map(Choice.apple)
             + siteLogins.map(Choice.login) + siteApple.map(Choice.apple) + codes.map(Choice.code)
-            + (appleConnect ? [.connect] : []) + (appleOffer != nil ? [.offer] : []) + contacts.map(Choice.contact)
+            + (appleConnect ? [.connect] : []) + (appleOpen ? [.openApp] : []) + (appleOffer != nil ? [.offer] : [])
+            + contacts.map(Choice.contact)
             + cards.map(Choice.card)
     }
 
@@ -319,10 +373,24 @@ extension Browser.Suggesting {
         return passkeys.count + ownLogins.count + ownApple.count
     }
 
-    private var ownLogins: [Kept] { logins.filter { Vault.belongs($0.host, to: host, wide: false) } }
-    private var siteLogins: [Kept] { logins.filter { !Vault.belongs($0.host, to: host, wide: false) } }
-    private var ownApple: [AppleLogin] { apple.filter { owns($0) } }
-    private var siteApple: [AppleLogin] { apple.filter { !owns($0) } }
+    private var ownLogins: [Kept] { logins.filter { Vault.belongs($0.host, to: host, wide: false) && fits($0.user) } }
+    private var siteLogins: [Kept] { logins.filter { !Vault.belongs($0.host, to: host, wide: false) && fits($0.user) } }
+    private var ownApple: [AppleLogin] { apple.filter { owns($0) && fits($0.user) } }
+    private var siteApple: [AppleLogin] { apple.filter { !owns($0) && fits($0.user) } }
+
+    /// Whether an account goes with what is typed in the box: its name
+    /// starts with it, whatever the case or accents, as in Safari. Nothing
+    /// typed, every account. Passkeys, codes and the rows about Apple
+    /// Passwords stay whatever is typed.
+    private func fits(_ user: String) -> Bool {
+        Self.narrows(user, to: typed)
+    }
+
+    static func narrows(_ user: String, to typed: String) -> Bool {
+        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return true }
+        return user.range(of: typed, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil
+    }
 
     private func owns(_ login: AppleLogin) -> Bool {
         appleHost.map { ApplePasswords.belongs(login.sites, to: $0, wide: false) } ?? false

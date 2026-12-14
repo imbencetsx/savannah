@@ -49,4 +49,14 @@ final class CertificateExceptionTests: XCTestCase {
         wait(for: [checked], timeout: 10)
         XCTAssertEqual(Dialogs.lastCheckOnMain, false, "checked off the main thread")
     }
+
+    func testContinuingPastAWarningDoesNotAuthorizeAMessageCode() async throws {
+        let server = try trust(Self.a)
+        let excuse = try XCTUnwrap(Dialogs.excuse("bad.test", server)) // [savannah] excuse is optional
+        let saved = Dialogs.excused
+        defer { Dialogs.excused = saved }
+        Dialogs.excused.insert(excuse)
+        let trusted = await MessageCodeTarget.trusts(server, host: "bad.test")
+        XCTAssertFalse(trusted)
+    }
 }

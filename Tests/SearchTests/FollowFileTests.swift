@@ -24,7 +24,7 @@ final class FollowFileTests: XCTestCase {
             .map { String($0.prefix { $0.isLetter || $0.isNumber }) })
         XCTAssertEqual(read, [
             "look", "navigationLeft", "sidebar", "sidePosition", "sideHides", "roomyTabs", "sideIcons", "sideWidth",
-            "sidePanelWidth", "cards", "glyph", "tabsGive", "showsTabShortcuts", "bookmarksBar", "alwaysShowsDownloads",
+            "sidePanelWidth", "cards", "glyph", "tabsGive", "showsTabShortcuts", "copiesSelectedTabAddresses", "showsPullRequestStatus", "bookmarksBar", "alwaysShowsDownloads",
             "foldsToIcons", "instantMotion", "compactStrip",
             // Look and layout settings added since, each read again as it was
             // added: the column's slide, buttons at the top, the card in full
@@ -87,6 +87,10 @@ final class FollowFileTests: XCTestCase {
             "arcMode", "addressFloats", // [savannah] Arc mode, and the address over the page
             "sideGlass", // [savannah] Liquid Glass sidebar
             "cleanLook", // [savannah] Clean look
+            // Arc's address bar: only the site, and a row on each page of a split.
+            "siteOnlyAddress", "paneToolbars", "floatingAddressOnClick",
+            // Back, forward and reload spaced out in their own row (#2335).
+            "evenHelm",
         ])
     }
 

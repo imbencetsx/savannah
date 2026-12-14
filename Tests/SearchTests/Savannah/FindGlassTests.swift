@@ -36,14 +36,14 @@ final class FindGlassTests: XCTestCase {
         }
 
         let find = PageFind()
-        let first = await find.update(on: web, query: "orchid", matchCase: false, wholeWords: false, steps: 0, generation: 1)
+        let first = await find.update(on: web, query: "orchid", matchCase: false, wholeWords: false, centers: false, steps: 0, generation: 1)
         XCTAssertEqual(first.count, 3)
         XCTAssertEqual(first.marks.count, 3)
         XCTAssertEqual(first.marks.first ?? 1, 0, accuracy: 0.02, "the first lies at the top")
         XCTAssertEqual(first.marks.last ?? 0, 1, accuracy: 0.02, "the last at the bottom")
         XCTAssertEqual(first.at ?? -1, first.marks.first ?? 1, accuracy: 0.001)
 
-        let second = await find.update(on: web, query: "orchid", matchCase: false, wholeWords: false, steps: 1, generation: 1)
+        let second = await find.update(on: web, query: "orchid", matchCase: false, wholeWords: false, centers: false, steps: 1, generation: 1)
         XCTAssertEqual(second.index, 2)
         XCTAssertEqual(second.at ?? 0, 0.5, accuracy: 0.05, "the current one, half way down")
         let middle = try await web.evaluateJavaScript("""
@@ -66,7 +66,7 @@ final class FindGlassTests: XCTestCase {
         try await waitUntil("the page loads") {
             (try? await web.evaluateJavaScript("window.ready")) as? Bool == true
         }
-        let result = await PageFind().update(on: web, query: "orchid", matchCase: false, wholeWords: false, steps: 0, generation: 1)
+        let result = await PageFind().update(on: web, query: "orchid", matchCase: false, wholeWords: false, centers: false, steps: 0, generation: 1)
         XCTAssertEqual(result.count, 2)
         XCTAssertEqual(result.marks, [], "nothing to scroll to, nothing to mark")
     }

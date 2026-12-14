@@ -249,7 +249,7 @@ private struct SplitTabHalf: View {
     /// The row is one element, so the badge inside it goes unread by
     /// VoiceOver: its count is said here, with the focused page.
     private var accessibilityValue: String {
-        [focused ? "Focused page" : nil, unread.map { "\($0) unread" }].compactMap { $0 }.joined(separator: ", ")
+        [focused ? "Focused page" : nil, editing ? nil : tab.pullRequestStatus?.label, unread.map { "\($0) unread" }].compactMap { $0 }.joined(separator: ", ")
     }
     private var dim: Bool { (prefs.dimsSleepingTabs || tab.manuallyUnloaded) && tab.looksAsleep && !focused && !hovering }
     // [savannah] end
@@ -419,8 +419,9 @@ private struct SplitTabHalf: View {
                     TitleAtRest(label: title, rest: rest, shown: atRest, hovering: hovering,
                                 size: stacked ? prefs.sideTitle : 12,
                                 colour: focused ? Palette.ink : hovering ? Palette.ink.opacity(0.7) : ArcMode.dim(greys), // [savannah] readable on Arc mode's tiles
-                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory, // [savannah]
-                                unread: unread) // [savannah]
+                                roomy: stacked, dim: dim, record: stacked ? nil : tab.id, memory: memory,
+                                unread: unread, // [savannah]
+                                pullRequestStatus: tab.pullRequestStatus, badgeSpacing: stacked ? 8 : 5)
                 }
             }
         }
