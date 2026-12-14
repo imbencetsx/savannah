@@ -68,6 +68,10 @@ Overlaps settled at Search 1.0.29:
   otherwise savannah's match in the middle of the screen, as before.
 - **`Browser.closeGoing`**: Search no longer remembers a group closed
   whole there; still not private, for Close Duplicate Tabs.
+- **Doors spread in full screen** (Search's #2335): savannah's doors
+  shrink to 18, so the sidebar button still fits at 120 and 135 and the
+  doors stay together there; `NarrowColumnTests` asks the fit rule rather
+  than Search's widths.
 
 ## Where savannah's code goes
 

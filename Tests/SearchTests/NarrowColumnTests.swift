@@ -449,8 +449,12 @@ final class NarrowColumnTests: XCTestCase {
             XCTAssertFalse(spreads(width), "width \(Int(width)): not with the sidebar button in the row")
         }
         for width: CGFloat in [120, 135] {
-            XCTAssertFalse(SideBar.folds(prefs, width: width, lightsAway: true), "width \(Int(width)): the sidebar button gives way")
-            XCTAssertTrue(spreads(width), "width \(Int(width)): with it gone, spread")
+            // [savannah] begin: savannah's doors shrink to 18 (Sidebar sizing), so
+            // the sidebar button can still fit here; the doors spread exactly
+            // where it gives way (Search: it always gives way at 120 and 135)
+            let fits = SideBar.folds(prefs, width: width, lightsAway: true)
+            XCTAssertEqual(spreads(width), !fits, "width \(Int(width)): spread only with the sidebar button gone")
+            // [savannah] end
         }
         prefs.foldButton = false
         prefs.addressLine = true
