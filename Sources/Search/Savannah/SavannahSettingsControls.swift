@@ -111,6 +111,8 @@ struct SavannahSettingsControl: View {
             ))
         case GlassTune.resetID:
             Pill("Reset") { prefs.glassTune = .standard }
+        case GlassLook.settingsID:
+            GlassLookPicker(current: prefs.glassTune) { prefs.glassTune = $0.tune }
         case GlassTune.tintID:
             ColorPicker("Glass colour", selection: Binding(
                 get: { prefs.glassTune.tintColour },

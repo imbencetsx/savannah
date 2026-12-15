@@ -53,6 +53,10 @@ struct SpaceGlassTuning: View {
                 }
             }
             if open {
+                GlassLookPicker(current: spaceGlass.tune(id, browser.prefs), compact: true) { look in
+                    spaceGlass.setTune(look.tune, for: id)
+                }
+                .transition(.opacity)
                 ForEach(GlassKnob.allCases) { knob in
                     HStack(spacing: 6) {
                         WaveSlider(value: spaceGlass.tuneBinding(knob, id, browser.prefs),
