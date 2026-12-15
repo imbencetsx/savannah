@@ -72,6 +72,17 @@ def main():
             wait("WebKit's change in Chromium", lambda: jar("chromium").get("fromWebKit") == "2")
             engine("setwebkitcookie", name="fromWebKit", value="2", domain="127.0.0.1", expired=True)
             wait("WebKit's sign-out in Chromium", lambda: "fromWebKit" not in jar("chromium"))
+            # A host cookie (no leading dot) stays one in Chromium, not a domain
+            # cookie `.host` beside it: two of a name is what Google reads as
+            # cookies turned off.
+            engine("setwebkitcookie", name="hostOnly", value="h", domain="accounts.example.test")
+            def placed(side):
+                return [c["domain"] for c in engine("cookies" if side == "chromium" else "webkitcookies")["cookies"]
+                        if c["name"] == "hostOnly"]
+            wait("the host cookie in Chromium", lambda: placed("chromium") == ["accounts.example.test"])
+            time.sleep(9)  # two more rounds: nothing comes back doubled
+            assert placed("chromium") == ["accounts.example.test"], placed("chromium")
+            assert placed("webkit") == ["accounts.example.test"], placed("webkit")
             # Chromium to WebKit: a page's cookie, a session one, changed, taken away.
             page("document.cookie = 'fromChromium=a; path=/; max-age=3600'; document.cookie = 'session=s1; path=/'; 1")
             wait("Chromium's cookies in WebKit", lambda: jar("webkit").get("fromChromium") == "a" and jar("webkit").get("session") == "s1")

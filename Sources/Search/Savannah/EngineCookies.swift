@@ -114,6 +114,7 @@ final class EngineCookies {
 
     private func compare() async -> Int {
         guard !Browsers.quitting else { return 0 }
+        await repairOnce()
         let webkit = Dictionary(
             (await store.httpCookieStore.allCookies()).compactMap { cookie in
                 Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
@@ -130,8 +131,9 @@ final class EngineCookies {
         // A quit that began while both sides were read leaves them be.
         guard !Browsers.quitting else { return 0 }
         for key in plan.toChromium {
-            guard let cookie = webkit[key], let made = ChromiumTransfer.chromium(cookie) else { continue }
-            if (try? await profile.setCookie(made)) != nil { toChromium += 1 }
+            guard let cookie = webkit[key], let made = ChromiumTransfer.chromium(cookie),
+                  let url = ChromiumTransfer.url(for: cookie) else { continue }
+            if (try? await profile.setCookie(made, for: url)) != nil { toChromium += 1 }
         }
         for key in plan.toWebKit {
             guard let cookie = chromium[key].flatMap(Self.webkit) else { continue }
@@ -153,6 +155,44 @@ final class EngineCookies {
         if toWebKit > 0 { SessionCookies.copied(into: store) }
         if toChromium > 0 || !plan.deleteInChromium.isEmpty { try? await profile.flushCookies() }
         return toChromium
+    }
+
+    // MARK: Repairing
+
+    /// Where the doubles an earlier savannah made are taken away, once a
+    /// store: it set WebKit's host cookies in Chromium with their host as
+    /// a domain, which made each a domain cookie, `.accounts.google.com`
+    /// beside the site's own `accounts.google.com`, and carried that back
+    /// into WebKit too. Two of a name with different values is what Google
+    /// reads as cookies turned off.
+    private var repairKey: String { "savannah.cookies.hostRepair.\(Self.key(store))" }
+
+    private func repairOnce() async {
+        guard !Store.settings.bool(forKey: repairKey) else { return }
+        let inWebKit = await store.httpCookieStore.allCookies()
+        guard let inChromium = try? await profile.cookies() else { return }
+        // The site's own (the host cookie) on either side stands for both.
+        let strays = Self.strays(inWebKit.map { ($0.name, $0.domain, $0.path) }
+                                 + inChromium.map { ($0.name, $0.domain, $0.path) })
+        for cookie in inWebKit where strays.contains(Self.same(cookie.name, cookie.domain, cookie.path)) {
+            await store.httpCookieStore.deleteCookie(cookie)
+        }
+        if inChromium.contains(where: { strays.contains(Self.same($0.name, $0.domain, $0.path)) }) {
+            _ = try? await profile.deleteCookies { strays.contains(Self.same($0.name, $0.domain, $0.path)) }
+            try? await profile.flushCookies()
+        }
+        Store.settings.set(true, forKey: repairKey)
+    }
+
+    /// The domain cookies `.host` with a host cookie `host` of the same
+    /// name and path beside them: the doubles to take away.
+    nonisolated static func strays(_ cookies: [(name: String, domain: String, path: String)]) -> Set<String> {
+        let hosts = Set(cookies.filter { !$0.domain.hasPrefix(".") }.map { same($0.name, $0.domain, $0.path) })
+        return Set(cookies.compactMap { cookie -> String? in
+            guard cookie.domain.hasPrefix("."),
+                  hosts.contains(same(cookie.name, String(cookie.domain.dropFirst()), cookie.path)) else { return nil }
+            return same(cookie.name, cookie.domain, cookie.path)
+        })
     }
 
     // MARK: Deciding
