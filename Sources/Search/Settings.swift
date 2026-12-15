@@ -969,6 +969,7 @@ struct SettingsPanel: View {
     @ViewBuilder
     private func generalControl(_ id: String) -> some View {
         switch id {
+        case "general.engine": SavannahEnginePicker() // [savannah]
         case "general.default":
             if isDefault {
                 Image(systemName: "checkmark")

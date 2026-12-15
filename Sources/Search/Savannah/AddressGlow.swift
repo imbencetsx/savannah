@@ -71,7 +71,8 @@ struct AddressGlow: View {
         .animation(on ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.45), value: on)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: nav.loading, initial: true) { _, _ in progress.watch(tab.built) }
+        .onChange(of: nav.loading, initial: true) { _, _ in progress.watch(tab) }
+        .onChange(of: nav.chromiumProgress) { _, _ in progress.watch(tab) }
         .onChange(of: progress.fraction) { was, now in
             // A new load starts from the left at once, not run back to it.
             if now < was { reach = now } else { withAnimation(.linear(duration: 0.25)) { reach = now } }
@@ -166,6 +167,13 @@ final class LoadProgress: ObservableObject {
     static func trickle(after seconds: Double) -> Double {
         let from = 0.08, to = 0.9
         return from + (to - from) * (1 - exp(-max(0, seconds) / 2.5))
+    }
+
+    func watch(_ tab: Tab) {
+        guard let amount = tab.nav.chromiumProgress else { return watch(tab.built) }
+        if web != nil { watch(nil) }
+        loading = tab.loading
+        fraction = loading ? max(0.08, amount) : 1
     }
 
     func watch(_ next: WKWebView?) {

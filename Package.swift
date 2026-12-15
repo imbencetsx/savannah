@@ -11,6 +11,11 @@ let package = Package(
         .library(name: "DevToolsLite", type: .dynamic, targets: ["DevToolsLite"]),
         .library(name: "DevToolsFull", type: .dynamic, targets: ["DevToolsFull"]),
     ],
+    // [savannah] begin: native Chromium host, loaded only when selected
+    dependencies: [
+        .package(url: "https://github.com/Rajaniraiyn/CefSwift.git", revision: "71fcf772f5b949bca66a8ededf2cb41d0ae4e0da")
+    ],
+    // [savannah] end
     targets: [
         // What Search and a developer tools package say to each other.
         .target(
@@ -38,7 +43,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "Search",
-            dependencies: ["SearchPluginAPI"],
+            dependencies: ["SearchPluginAPI", .product(name: "CefKit", package: "CefSwift")], // [savannah]
             path: "Sources/Search",
             // Same reasoning as the canvas app next door: the whole interface is
             // main-thread by nature, and Swift 6's strict isolation buys nothing

@@ -16,7 +16,31 @@ For Intel Macs (`SEARCH_ARCH=x86_64 ./build.sh …`), the same go under
 `build/intel/`: `build/intel/Search.app` and
 `build/intel/Savannah-<version>-x86_64.dmg`.
 
+The first build fetches the pinned Swift package and the official Chromium
+Embedded Framework archive for the target architecture. The archive and
+helper build stay under `.build/`. Run `python3 Tests/savannah/chromium.py`
+after building to test both engines in a disposable profile.
+
 ## What savannah adds
+
+### Browser engine
+
+Choose **Settings › General › Browser engine › Chromium (Beta)**, then quit
+and reopen Savannah. WebKit is the default. Only the bundled app includes the
+Chromium framework and its sandbox helpers. A plain `swift build` produces a
+WebKit executable.
+
+Chromium renders regular web tabs inside the existing window. Each persistent
+sign-in store gets its own Chromium profile under the app’s Chromium folder.
+WebKit and Chromium keep separate cookies and site storage. Savannah’s existing
+website data controls apply to WebKit. Private tabs, local files and bench
+automation use WebKit. A custom browser proxy requires WebKit.
+
+Choose **View › Open Copy in WebKit** for a site that needs Shield, WebKit
+extensions, saved-password filling, Reading Mode, Spoof Mode, media permissions
+or web archives. This opens the current address in a new tab and leaves the
+Chromium tab intact. The copy uses WebKit for the current session. Chromium
+downloads use the window’s folder or a save dialog and have separate tracking.
 
 ### Arc mode
 
@@ -65,7 +89,7 @@ script is part of each navigation's script list (`Tab.arm`), so Search's
 re-arming on every navigation never drops it. `python3 Tests/savannah/spoof_mode.py`
 checks it end to end in a hidden probe, cross-origin frame included.
 
-Search runs on WebKit, not Chromium: Client Hints headers are not sent, and
+Spoof Mode runs in WebKit. Client Hints headers are not sent, and
 the fullscreen lock scales the page with WebKit's page zoom, so its real CSS
 layout can be a pixel off the display's size (what scripts read is exact).
 `python3 Tests/savannah/spoof_lock_share.py` checks the lock and a real tab share on an

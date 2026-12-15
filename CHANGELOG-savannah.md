@@ -9,6 +9,28 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Choose Chromium (Beta) or WebKit in Settings › General, then relaunch.
+  Chromium runs inside Savannah with separate site data. View › Open Copy in
+  WebKit keeps the original tab open for sites that need WebKit features.
+  Sign-ins stay alike in WebKit and Chromium, both ways, all the time
+  (each space's store with its own Chromium profile): a cookie made,
+  changed or taken away on either side is on the other within seconds,
+  and before a tab moves engine. Chromium keeps its session cookies over
+  a relaunch, as WebKit does. `python3 Tests/savannah/chromium_cookies.py`
+  The Search button over selected words works on Chromium pages too.
+  Closing or putting a Chromium tab to sleep no longer brings the app down,
+  and Quit works after it (a closed page that never finished closing kept
+  the app open).
+  `python3 Tests/savannah/chromium_fixes.py`
+  Chromium plays H.264, AAC and HEVC, which most sites' videos need and
+  CEF's own builds leave out: savannah bundles a build of the same CEF
+  with them, made from source in github.com/imbencetsx/savannah-cef and
+  pinned in scripts/savannah-cef.json. A site whose video it still can't
+  play reopens in WebKit, which plays it, and opens there from then on
+  (kept in `savannah.chromium.webKitSites`). Sites with Spoof Mode on open in WebKit
+  too, where its fakes are; turning it on moves a Chromium tab over.
+  `python3 Tests/savannah/chromium_video.py`
+
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F
   with the bar open does the same, never a second one. `swift test

@@ -785,7 +785,7 @@ struct LittleView: View {
         ZStack(alignment: .top) {
             ZStack {
                 // Out from under the line until the page is scrolled.
-                WebStage(page: tab.built ?? tab.web, top: underLine ? 34 : 0)
+                WebStage(page: tab.pageView, top: underLine ? 34 : 0) // [savannah]
                 if let cards { CardsOverPage(browser: cards, tab: tab.id) }
                 // A page that never came says so, with Try again, as in a tab.
                 if let failure = tab.failure {
