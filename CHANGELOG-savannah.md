@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Each space can have its own Glass tuning: blur, saturation, brightness
+  and a colour over the glass, under Glass tuning in the space's colour
+  picker (with the window as glass). A space without its own wears
+  Settings' tuning; Use Settings' gives it back. A space's own tuning
+  counts with Settings' Glass tuning switch off too.
+  `swift test --filter SpaceGlassTests`
 - ⌘Q twice to quit, as in Chrome: the first ⌘Q puts up "Press ⌘Q again to
   quit" and a second while it is up quits. Holding ⌘Q down doesn't count;
   Quit from the menu or the Dock still quits at once. Settings › General ›
