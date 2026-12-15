@@ -58,6 +58,9 @@ final class EngineCookies {
     }
 
     static func syncAll() {
+        // Once a quit is under way Chromium is closing: nothing more is
+        // written to it, or read from it.
+        guard !Browsers.quitting else { return }
         for pair in pairs.values { Task { await pair.sync() } }
     }
 
@@ -110,6 +113,7 @@ final class EngineCookies {
     }
 
     private func compare() async -> Int {
+        guard !Browsers.quitting else { return 0 }
         let webkit = Dictionary(
             (await store.httpCookieStore.allCookies()).compactMap { cookie in
                 Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
@@ -123,6 +127,8 @@ final class EngineCookies {
                              chromium: chromium.mapValues { Side(value: $0.value, expires: $0.expirationDate) },
                              base: base)
         var toChromium = 0, toWebKit = 0
+        // A quit that began while both sides were read leaves them be.
+        guard !Browsers.quitting else { return 0 }
         for key in plan.toChromium {
             guard let cookie = webkit[key], let made = ChromiumTransfer.chromium(cookie) else { continue }
             if (try? await profile.setCookie(made)) != nil { toChromium += 1 }

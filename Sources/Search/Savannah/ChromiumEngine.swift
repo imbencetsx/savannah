@@ -171,6 +171,14 @@ final class ChromiumPage: CefPageDelegate {
         self.tab = tab
         var config = CefPage.Configuration()
         config.allowsBackForwardNavigationGestures = true
+        // Dark where nothing is painted yet in a dark window, as WebKit is
+        // (ChromiumCanvas).
+        let browser = tab.delegate as? Browser
+        let dark = ChromiumCanvas.isDark(browser?.window?.effectiveAppearance ?? NSApp.effectiveAppearance)
+        config.backgroundColor = ChromiumCanvas.colour(dark: dark)
+        if dark {
+            config.userScripts.append(CefUserScript(source: ChromiumCanvas.script, injectionTime: .documentStart, frames: .mainFrame))
+        }
         // A space with independent sign-ins has its own persistent store.
         if let identifier = tab.store.identifier {
             config.profile = .persistent(id: identifier.uuidString.lowercased())
