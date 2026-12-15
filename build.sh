@@ -443,8 +443,10 @@ if [ -f "Search.provisionprofile" ]; then
   fi
   rm -f "$PROFILE_PLIST"
 fi
+# [savannah] begin: CefSwift signs the sandbox helpers with their own entitlements
+bash scripts/savannah-chromium.sh "$APP" "$ARCH" "$IDENTITY" "$BINARY"
 if [ -n "$IDENTITY" ]; then
-  codesign --force --deep --timestamp --options runtime \
+  codesign --force --timestamp --options runtime \
     --entitlements "$ENTITLEMENTS" \
     --sign "$IDENTITY" "$APP"
   echo "signed as: $IDENTITY"
@@ -452,9 +454,10 @@ else
   # A build that cannot sign at all is not a build: `|| true` here let one
   # through as though it had finished, leaving a bundle that would not open.
   # set -e stops it now, with codesign's own words above.
-  codesign --force --deep --sign - "$APP"
+  codesign --force --sign - "$APP"
   [ "$STEP" != "app" ] && echo "no Developer ID certificate found — the DMG will only open on this Mac" >&2
 fi
+# [savannah] end
 
 echo "built: $APP as $SHOWN ($VERSION, $ARCH, build $BUILD)"
 [ "$STEP" = "app" ] && exit 0

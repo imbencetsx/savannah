@@ -11,6 +11,7 @@ import Combine
 enum Start {
     static func main() {
         if #available(macOS 15.4, *) { AppleKeeper.runIfAsked() }
+        SavannahEngine.start() // [savannah]
         SearchApp.main()
     }
 }
@@ -266,6 +267,12 @@ struct SearchApp: App {
                     .shortcut("view.reload")
                 Button("Reload Page From Origin") { browser.reload(fromOrigin: true) }
                     .shortcut("view.reloadOrigin")
+                // [savannah] begin: Chromium
+                if SavannahEngine.running {
+                    Button("Open Copy in WebKit") { browser.openWebKitCopy() }
+                        .disabled(browser.active?.chromium == nil)
+                }
+                // [savannah] end
                 Button(SiteDataReload.title) { browser.clearSiteAndReload() }
                     .shortcut(SiteDataReload.command)
                     .disabled(!browser.canClearSiteAndReload)
@@ -628,7 +635,7 @@ private struct QuitAndHelp: Commands {
         }
         CommandGroup(replacing: .appTermination) {
             Button("Quit \(BrowserBrand.name)") { // [savannah]
-                if Links.shouldQuit() { NSApp.terminate(nil) }
+                if QuitAgain.allows() && Links.shouldQuit() { NSApp.terminate(nil) } // [savannah] ⌘Q twice
             }
             .keyboardShortcut("q", modifiers: .command)
         }

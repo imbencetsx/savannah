@@ -361,6 +361,7 @@ final class Navigation: ObservableObject {
     @Published fileprivate(set) var loading = false
     @Published fileprivate(set) var canGoBack = false
     @Published fileprivate(set) var canGoForward = false
+    @Published fileprivate(set) var chromiumProgress: Double? // [savannah]
 }
 
 /// A tab's sideways swipe, for its disc alone (see `Tab.pulling`).
@@ -386,6 +387,47 @@ struct ReadingFill: View {
 final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     let id = UUID()
 
+    // [savannah] begin: Chromium
+    var webKitOnly = false
+    @Published private(set) var chromium: ChromiumPage?
+    var pageView: NSView {
+        if let chromium { return chromium.view }
+        return web
+    }
+
+    private func openInChromium(_ url: URL) -> Bool {
+        guard SavannahEngine.accepts(url, in: self) else {
+            if chromium != nil { discard() }
+            return false
+        }
+        if let chromium {
+            chromium.page.load(url)
+        } else {
+            if built != nil { discard() }
+            committed = nil
+            let host = ChromiumPage(tab: self, url: url)
+            chromium = host
+            host.observe()
+        }
+        return true
+    }
+
+    func updateChromium(_ host: ChromiumPage) {
+        guard chromium === host else { return }
+        let current = host.page
+        loading = current.isLoading
+        if nav.chromiumProgress != current.estimatedProgress { nav.chromiumProgress = current.estimatedProgress }
+        if let url = current.url, SavannahEngine.supports(url), failure == nil {
+            if address != url { address = url }
+            if committed != url && current.nativeView != nil { committed = url }
+        }
+        if title != current.title { title = current.title }
+        if icon !== current.favicon { icon = current.favicon }
+        if immersed != current.isFullscreen { immersed = current.isFullscreen }
+        steps()
+    }
+
+    // [savannah] end
     /// The page. Built the first time anyone asks for it, not when the tab
     /// is — a session of twenty tabs coming back is twenty objects, not
     /// twenty web views and their processes fighting the first frame.
@@ -940,6 +982,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         guard let host = address?.host() else { return }
         let kept = (Store.settings.object(forKey: "zoom." + host) as? Double).map { CGFloat($0) }
             ?? Tab.defaultZoom
+        // [savannah] begin: Chromium
+        if let chromium {
+            chromium.setZoom(kept)
+            zoom = kept
+            return
+        }
+        // [savannah] end
         guard abs(kept - web.pageZoom) > 0.004 else { return }
         web.pageZoom = kept
         zoom = kept
@@ -995,6 +1044,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// it when its page is built again.
     func toggleMute() {
         muted.toggle()
+        chromium?.page.isAudioMuted = muted // [savannah]
         if let built { Muter.set(muted, on: built) }
     }
 
@@ -1549,6 +1599,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
 
     /// Back and Forward as this tab has them now.
     private func steps() {
+        // [savannah] begin: Chromium
+        if let chromium {
+            canGoBack = chromium.page.canGoBack || behind != nil || !markdownBack.isEmpty
+            canGoForward = chromium.page.canGoForward || !markdownForward.isEmpty
+            return
+        }
+        // [savannah] end
         let webBack = built?.canGoBack == true || !markdownBack.isEmpty
         let back = page != nil ? !trail.isEmpty : webBack || behind != nil || (failedAt != nil && committed != nil)
         let forward = page != nil ? !ahead.isEmpty : (built?.canGoForward ?? false) || !markdownForward.isEmpty
@@ -1861,6 +1918,15 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     func magnify(to value: CGFloat) {
         let pdf = showsPDF
         let wanted = pdf ? min(Tab.pdfZooms.upperBound, max(Tab.pdfZooms.lowerBound, value)) : min(3, max(0.4, value))
+        // [savannah] begin: Chromium
+        if let chromium {
+            chromium.setZoom(wanted)
+            zoom = wanted
+            rememberZoom()
+            onZoom?(self, wanted)
+            return
+        }
+        // [savannah] end
         guard abs(wanted - web.pageZoom) > 0.004 else { return }
         web.pageZoom = wanted
         zoom = wanted
@@ -1881,13 +1947,14 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         return (web.value(forKey: "_isDisplayingPDF") as? Bool) == true
     }
 
-    func magnify(by factor: CGFloat) { magnify(to: web.pageZoom * factor) }
+    func magnify(by factor: CGFloat) { magnify(to: (chromium == nil ? web.pageZoom : zoom) * factor) } // [savannah]
 
     /// ⌘0 undoes both kinds of zoom at once — whichever one you reached for —
     /// back to the size every site starts at.
     func resetZoom() {
         // A PDF back to its actual size, as the PDF's own Actual Size does.
         magnify(to: showsPDF ? 1 : Tab.defaultZoom)
+        if chromium != nil { return } // [savannah]
         guard web.magnification != 1 else { return }
         web.magnification = 1
         onZoom?(self, 1)
@@ -2561,6 +2628,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         adoptIcon()
         loadGeneration &+= 1
         if openMarkdown(url) { return }
+        if openInChromium(url) { return } // [savannah]
         // Not before Shield's list is ready, at launch (see Shield.whenReady).
         let token = loadGeneration
         whenExternalReady(for: url, token: token) { tab in
@@ -2698,8 +2766,10 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// that can't come back, which is why the browser asks `unsaved` first.
     func sleep(picture: Data?, showingConfirmation: Bool = false, manual: Bool = false) { // [savannah] manual
         guard markdown == nil else { return }
-        guard let url = address, let built else { return }
-        memory = built.interactionState
+        // [savannah] begin: Chromium
+        guard let url = address, built != nil || chromium != nil else { return }
+        memory = chromium == nil ? built?.interactionState : nil
+        // [savannah] end
         // A private tab's stays in memory: nothing of one is written down.
         self.picture = picture.map { KeptPicture($0, inMemory: shy) }
         pending = url
@@ -2731,6 +2801,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         picture = nil
         cover = nil
         away = false
+        if chromium != nil { pending = address; discard() } // [savannah]
         if let built {
             memory = built.isLoading ? nil : built.interactionState
             pending = address ?? built.url
@@ -2762,6 +2833,12 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// points, and a layout that asked the picture for its own size drew it
     /// at twice the page, cropped to its top left, while the tab woke (#781).
     func snapshot(_ done: @escaping (Data?) -> Void) {
+        // [savannah] begin: Chromium
+        if let chromium {
+            Task { done(try? await chromium.page.snapshot()) }
+            return
+        }
+        // [savannah] end
         guard let built else { return done(nil) }
         built.takeSnapshot(with: nil) { image, _ in
             guard let image, image.size.width > 0,
@@ -3077,6 +3154,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
         picture = nil
         if openMarkdown(url) { return true }
+        if openInChromium(url) { return true } // [savannah]
         loadAndVerify(url, state: state, waking: true)
         return true
     }
@@ -3108,6 +3186,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// True when the web view holds nothing — never loaded, or emptied —
     /// while the tab still names a page. The white page, in other words.
     var hollow: Bool {
+        if chromium != nil { return false } // [savannah]
         if showsMarkdown { return false }
         guard let built else { return address != nil }
         guard let there = built.url else { return address != nil }
@@ -3118,6 +3197,13 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// there is nothing else for it to reload.
     func reload(fromOrigin: Bool = false) {
         connection.reset() // [savannah]
+        // [savannah] begin: Chromium
+        if let chromium {
+            failure = nil
+            chromium.page.reload(ignoringCache: fromOrigin)
+            return
+        }
+        // [savannah] end
         if let address, showsMarkdown || canOpenMarkdown(address) {
             navigate(to: address, recording: false)
             return
@@ -3171,6 +3257,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         }
     }
     var siteDataReloadAddress: URL? {
+        if chromium != nil { return nil } // [savannah]
         guard page == nil, pending == nil, built != nil, let shown = restAddress,
               failure != nil || address == shown else { return nil }
         return shown
@@ -3190,6 +3277,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
 
     func stop() {
         connection.reset() // [savannah]
+        if let chromium { chromium.page.stopLoading(); return } // [savannah]
         loadGeneration &+= 1
         if showsMarkdown {
             if loading { loading = false; failure = "Opening the document was cancelled." }
@@ -3221,6 +3309,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// fetched again — nothing is kept behind to make that look otherwise.
     func back() {
         connection.reset() // [savannah]
+        if let chromium, chromium.page.canGoBack { failure = nil; chromium.page.goBack(); return } // [savannah]
         if let page {
             guard let last = trail.popLast() else { return }
             ahead.append(page)
@@ -3249,6 +3338,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     }
     func forward() {
         connection.reset() // [savannah]
+        if let chromium, chromium.page.canGoForward { failure = nil; chromium.page.goForward(); return } // [savannah]
         if built?.canGoForward != true, stepMarkdownHistory(back: false) { return }
         guard !showsMarkdown else { return }
         if let page {
@@ -3274,6 +3364,12 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// The URL one step back or forward would reach, for opening that page in
     /// a new tab instead of navigating this one (#1924).
     func stepURL(back: Bool) -> URL? {
+        // [savannah] begin: Chromium
+        if let chromium {
+            let list = chromium.page.backForwardList
+            return back ? list.backItem?.url : list.forwardItem?.url
+        }
+        // [savannah] end
         guard page == nil else { return nil }
         if back, failedAt != nil, failure != nil, let committed { return committed }
         return back ? built?.backForwardList.backItem?.url ?? markdownBack.last
@@ -3531,6 +3627,15 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// `closing`: the tab is closed or put down for good, nothing of its
     /// page wanted any more, and the page is closed at once (see the end).
     private func discard(closing: Bool = false) {
+        // [savannah] begin: Chromium
+        if let chromium {
+            chromium.close()
+            self.chromium = nil
+            nav.chromiumProgress = nil
+            committed = nil
+            steps()
+        }
+        // [savannah] end
         connection.reset() // [savannah]
         clearPullRequestStatus()
         pullRequestPreference = nil

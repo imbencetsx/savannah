@@ -11,6 +11,7 @@ struct SavannahSettingsControl: View {
 
     static func draws(_ id: String) -> Bool {
         id == ArcMode.key || id == CleanLook.key || id == MenuIcons.key || id == GreyLights.key || id == FloatingAddress.key || id == SideGlass.key || id == "sidebar.sizing" || id == "window.glass.tuning" || id == CleanCopy.key || id == SelectionSearch.key || id == GroupsAmongTabs.key
+            || id == QuitAgain.key
             || id == AddressGlow.key || id == WelcomeStyle.key
             || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
             || spoofFeatures[id] != nil
@@ -63,6 +64,9 @@ struct SavannahSettingsControl: View {
                 get: { SelectionSearch.wanted },
                 set: { on in SelectionSearch.wanted = on; prefs.objectWillChange.send() }
             ))
+        case QuitAgain.key:
+            Switch(on: Binding(get: { QuitAgain.wanted },
+                               set: { _ = SavannahSettings.apply(id, $0, to: prefs) }))
         case MenuIcons.key:
             Switch(on: Binding(
                 get: { MenuIcons.on },

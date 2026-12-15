@@ -122,6 +122,16 @@ final class SpoofStore: ObservableObject {
             let was = before.contains { $0.matches(host: host) }
             guard was != applies(to: url) else { continue }
             tab.rearm()
+            // Spoof Mode works in WebKit: a Chromium page turned on moves.
+            if tab.chromium != nil, applies(to: url) {
+                // Its sign-ins in WebKit first (EngineCookies).
+                Task { @MainActor [weak tab] in
+                    guard let store = tab?.store else { return }
+                    await EngineCookies.syncNow(store)
+                    tab?.go(to: url)
+                }
+                continue
+            }
             if let web = tab.built {
                 if !applies(to: url) { tab.spoof.restore() }
                 tab.spoof.refreshScheduling()

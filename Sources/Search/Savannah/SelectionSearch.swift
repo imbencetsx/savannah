@@ -18,6 +18,8 @@ import WebKit
 final class SelectionSearch: NSObject, WKScriptMessageHandler {
     static let shared = SelectionSearch()
     static let name = "savannahSelectionSearch"
+    /// The global a Chromium page's bridge is, for the script to talk to.
+    static let bridgeName = "savannahSelectionSearchBridge"
     nonisolated static let key = "page.selectionSearch"
     /// The most words it offers to search: a selection longer than this is
     /// being copied, not looked up.
@@ -43,7 +45,12 @@ final class SelectionSearch: NSObject, WKScriptMessageHandler {
       window.__savannahSelectionSearch = true;
       var shown = false;
       function relay() {
-        return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.savannahSelectionSearch) || null;
+        if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.savannahSelectionSearch)
+          return webkit.messageHandlers.savannahSelectionSearch;
+        // A Chromium page: its CefBridge (ChromiumPage), the same messages.
+        var bridge = window.\(bridgeName);
+        if (bridge && bridge.selection) return { postMessage: function (m) { bridge.selection(m).catch(function () {}); } };
+        return null;
       }
       function hide() {
         if (!shown) return;
@@ -149,22 +156,29 @@ final class SelectionSearch: NSObject, WKScriptMessageHandler {
         let body = message.body
         MainActor.assumeIsolated {
             guard let page = message.webView as? PageView, message.frameInfo.isMainFrame else { return }
-            let selected = SelectionSearch.wanted ? Selected(body) : nil
-            if let selected { show(selected, on: page) } else { hide(on: page) }
+            received(body, over: page) { [weak page] text in page?.onSearch?(text) }
         }
     }
 
-    private func show(_ selected: Selected, on page: PageView) {
+    /// What a page's script said, WebKit's or Chromium's: the button over
+    /// `page`, where the words are, or none.
+    func received(_ body: Any, over page: NSView, search: @escaping (String) -> Void) {
+        let selected = SelectionSearch.wanted ? Selected(body) : nil
+        if let selected { show(selected, on: page, search: search) } else { hide(on: page) }
+    }
+
+    private func show(_ selected: Selected, on page: NSView, search: @escaping (String) -> Void) {
         let host = button(on: page) ?? {
             let made = ButtonHost(rootView: SelectionSearchButton(text: "", search: {}))
-            page.addSubview(made)
+            // Above everything, Chromium's own view among it.
+            page.addSubview(made, positioned: .above, relativeTo: nil)
             buttons.add(made)
             return made
         }()
         host.rootView = SelectionSearchButton(text: selected.text) { [weak page, weak host] in
             guard Self.wanted, let page, let host, host.superview === page else { return }
             host.removeFromSuperview()
-            page.onSearch?(selected.text)
+            search(selected.text)
         }
         let size = host.fittingSize
         let origin = Self.place(selected, in: page.bounds.size, button: size)
@@ -172,11 +186,11 @@ final class SelectionSearch: NSObject, WKScriptMessageHandler {
         host.frame = CGRect(x: origin.x, y: y, width: size.width, height: size.height)
     }
 
-    private func hide(on page: PageView) {
+    func hide(on page: NSView) {
         button(on: page)?.removeFromSuperview()
     }
 
-    private func button(on page: PageView) -> ButtonHost? {
+    private func button(on page: NSView) -> ButtonHost? {
         page.subviews.lazy.compactMap { $0 as? ButtonHost }.first
     }
 

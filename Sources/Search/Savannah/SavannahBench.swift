@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import CefKit
 
 // [savannah] Savannah's own bench commands, for its probes (Tests/savannah):
 // Spoof Mode, Unload Tab, a connection warning and Glass tuning. Bench's
@@ -23,6 +24,78 @@ enum SavannahBench {
                         find: ([String: Any], Browser) -> Tab?,
                         missing: ([String: Any]) -> [String: Any]) -> Bool {
         switch verb {
+        case "engine" where Store.testing:
+            switch request["action"] as? String {
+            case "back": browser.back()
+            case "forward": browser.forward()
+            case "reload": browser.reload()
+            case "webkit": browser.openWebKitCopy()
+            case "zoom": browser.zoom(by: 1.1)
+            case "dblclick":
+                // A double-click at x, y of the page's view, from its top
+                // left, sent through the window as AppKit's own mouse events,
+                // so the page takes it as a person's.
+                guard let view = browser.active?.chromium?.view, let window = view.window,
+                      let x = request["x"] as? Double, let y = request["y"] as? Double else { break }
+                let local = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y)
+                let point = view.convert(local, to: nil)
+                for (type, clicks) in [(NSEvent.EventType.leftMouseDown, 1), (.leftMouseUp, 1), (.leftMouseDown, 2), (.leftMouseUp, 2)] {
+                    if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                      timestamp: ProcessInfo.processInfo.systemUptime,
+                                                      windowNumber: window.windowNumber, context: nil,
+                                                      eventNumber: 0, clickCount: clicks, pressure: type == .leftMouseDown ? 1 : 0) {
+                        window.sendEvent(event)
+                    }
+                }
+            case "js":
+                // What a script says in the page in front, as JSON's text.
+                guard let page = browser.active?.chromium?.page, let script = request["script"] as? String else { break }
+                Task { @MainActor in
+                    do { answer(["result": String(describing: try await page.evaluateJavaScript(script))]) }
+                    catch { answer(["result": "error: \(error)"]) }
+                }
+                return true
+            case "cookies":
+                // Chromium's cookies for the page in front's profile.
+                guard let page = browser.active?.chromium?.page else { break }
+                Task { @MainActor in
+                    let cookies = (try? await page.profile.cookies()) ?? []
+                    answer(["cookies": cookies.map { ["name": $0.name, "value": $0.value, "domain": $0.domain] }])
+                }
+                return true
+            case "webkitcookies":
+                // The cookies of the WebKit store the page in front would use.
+                guard let tab = browser.active else { break }
+                Task { @MainActor in
+                    let cookies = await tab.store.httpCookieStore.allCookies()
+                    answer(["cookies": cookies.map { ["name": $0.name, "value": $0.value, "domain": $0.domain,
+                                                      "session": $0.isSessionOnly] }])
+                }
+                return true
+            case "setwebkitcookie":
+                // A cookie in the WebKit store the page in front would use;
+                // "expired": true takes it away, as a sign-out does.
+                guard let tab = browser.active, let name = request["name"] as? String,
+                      let value = request["value"] as? String, let domain = request["domain"] as? String,
+                      let cookie = HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/",
+                                                           .expires: Date().addingTimeInterval(request["expired"] as? Bool == true ? -60 : 86_400)])
+                else { break }
+                Task { @MainActor in
+                    await tab.store.httpCookieStore.setCookie(cookie)
+                    answer(["set": true])
+                }
+                return true
+            default: break
+            }
+            let tab = browser.active
+            let button = tab?.chromium?.view.subviews.lazy.compactMap { $0 as? SelectionSearch.ButtonHost }.first
+            answer(["running": SavannahEngine.running, "chromium": tab?.chromium != nil,
+                    "selectionButton": button != nil, "selectionText": button?.rootView.text ?? "",
+                    "mounted": tab?.chromium?.view.window != nil, "zoom": tab?.zoom ?? 1,
+                    "canGoBack": tab?.canGoBack ?? false, "canGoForward": tab?.canGoForward ?? false,
+                    // Every page Chromium still has: a quit waits for all to close.
+                    "pages": CefRuntime.shared.pages.map { "\($0.state) \($0.isDiscarded ? "discarded " : "")\($0.url?.absoluteString ?? "")" }])
+
         case "announce":
             // The line at the bottom, saying "text", to see how it is drawn
             // (ToastGlass). A test run's only.
