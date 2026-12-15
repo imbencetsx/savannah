@@ -1551,7 +1551,11 @@ struct SpaceButtons: View {
                 }
                 // After the last space, or under it in the column of icons:
                 // New Space…, as in the space's menu, its card coming in (#2305).
-                if browser.prefs.spacePlus { NewSpaceButton(browser: browser, squeezes: squeezes) }
+                if browser.prefs.spacePlus { // [savannah] begin: the + takes part in the dots' magnification
+                    NewSpaceButton(browser: browser, squeezes: squeezes,
+                                   magnify: dots ? SpaceDotsLook.scale(browser.spaces.count, pointed: pointed) : 1,
+                                   index: browser.spaces.count, pointed: $pointed)
+                } // [savannah] end
             }
             .coordinateSpace(name: Self.row)
         }
@@ -1651,31 +1655,40 @@ private struct NewSpaceButton: View {
     @Environment(\.greys) private var greys
     let browser: Browser
     var squeezes = false
+    var magnify: CGFloat = 1 // [savannah] the row's magnification (SpaceDotsLook)
+    var index = 0 // [savannah]
+    var pointed: Binding<Int?>? = nil // [savannah]
     @State private var hovering = false
 
     var body: some View {
+        let dots = browser.prefs.spaceDots // [savannah] SpacePlusMark among the dots
         Button {
             // The click that lets go of a space's drag isn't a click here.
             guard Date().timeIntervalSince(SpaceButtons.dropped) > 0.3 else { return }
             browser.askForSpace()
         } label: {
-            let dots = browser.prefs.spaceDots // [savannah] small among the dots (SpaceDotsLook)
+            if dots { // [savannah] begin
+                SpacePlusMark(hovering: hovering, magnify: magnify, muted: greys.muted, ground: greys.hover)
+            } else { // [savannah] end
             Image(systemName: "plus")
-                .font(.system(size: dots ? SpaceDotsLook.plusSize : 11, weight: .medium)) // [savannah]
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : greys.muted)
                 .opacity(hovering ? 1 : 0.75)
-                .frame(minWidth: dots ? SpaceDotsLook.plusSlot : squeezes ? 20 : 26, idealWidth: dots ? SpaceDotsLook.plusSlot : 26, // [savannah]
-                       maxWidth: dots ? SpaceDotsLook.plusSlot : 26, minHeight: 26, maxHeight: 26) // [savannah]
+                .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: 26, minHeight: 26, maxHeight: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(hovering ? greys.hover : .clear)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } // [savannah]
         }
-        .modifier(SpaceButtonPress(snappy: browser.prefs.snappySpaces && !Motion.reduced))
+        .modifier(SpaceButtonPress(snappy: (dots || browser.prefs.snappySpaces) && !Motion.reduced)) // [savannah] the + springs among the dots
         .help("New Space")
         .accessibilityLabel("New Space")
-        .onHover { hovering = $0 }
+        .onHover { on in // [savannah] begin: one of the row's magnified
+            hovering = on
+            if on { pointed?.wrappedValue = index } else if pointed?.wrappedValue == index { pointed?.wrappedValue = nil }
+        } // [savannah] end
         .animation(Motion.quick, value: hovering)
     }
 }

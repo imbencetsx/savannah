@@ -10,9 +10,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 ### Added
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
-  grey, the space you're in a small icon without its colour, a small +,
-  and the dot you point at magnified as the Dock does, its neighbours a
-  little less. `swift test --filter SpaceDotsLookTests`
+  grey, the space you're in a small icon without its colour, and the dot
+  you point at magnified as the Dock does, its neighbours a little less.
+  The + after them is drawn as two fine strokes, magnifies with the row,
+  and pointed at turns a quarter on a soft round ground. `swift test --filter SpaceDotsLookTests`
 
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F
