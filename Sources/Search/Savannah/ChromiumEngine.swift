@@ -31,6 +31,8 @@ enum SavannahEngine {
         // Session cookies (many sites' sign-ins) kept over a relaunch, as
         // SessionCookies keeps WebKit's: off in CefKit's embedded defaults.
         configuration.persistsSessionCookies = true
+        // The extensions you installed, in Chromium too (ChromiumExtensions).
+        ChromiumExtensions.start(&configuration)
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
         } catch {
@@ -198,6 +200,7 @@ final class ChromiumPage: CefPageDelegate {
         view = CefWindowedPageView(page: page)
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
+        ChromiumExtensions.saw(page.profile)
         // Sign-ins kept alike in WebKit and Chromium from now on
         // (EngineCookies): a page that started loading before the first
         // comparison brought WebKit's in loads again once they are.
@@ -297,7 +300,7 @@ final class ChromiumPage: CefPageDelegate {
     /// ours is asked instead. Holding Chromium's view instead kept the page
     /// from ever closing, and a quit waits for every page: the app never
     /// quit.
-    private static let closingWindow: NSWindow = {
+    static let closingWindow: NSWindow = {
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 400, height: 300),
                               styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false

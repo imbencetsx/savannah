@@ -9,6 +9,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Your extensions work in Chromium tabs too. Chromium gets its own copy of
+  each, made from the Chrome Web Store's package under the same id, so
+  content scripts, blocking rules (uBlock Origin Lite), popups (Dark
+  Reader) and buttons that act on the page (WhatFont) work as in Chrome.
+  A popup's or click's "active tab" is the Chromium tab you're on. An
+  extension added, turned off or on, or removed in Settings › Extensions
+  is so in Chromium at once. A side panel opens beside the tab as a tall
+  popover. A button that acts on the page it's pressed on (activeTab) may
+  act on any page in Chromium, since only Chrome's own toolbar grants a
+  page on the press. `swift test --filter ChromiumExtensionsTests`,
+  `Tests/savannah/chromium_extensions.py`
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.

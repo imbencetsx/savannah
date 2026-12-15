@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import CefKit
+import CefChromium
 
 // [savannah] Savannah's own bench commands, for its probes (Tests/savannah):
 // Spoof Mode, Unload Tab, a connection warning and Glass tuning. Bench's
@@ -53,6 +54,58 @@ enum SavannahBench {
                 Task { @MainActor in
                     do { answer(["result": String(describing: try await page.evaluateJavaScript(script))]) }
                     catch { answer(["result": "error: \(error)"]) }
+                }
+                return true
+            case "exthost":
+                // A script in the extensions helper's page for this tab's profile.
+                guard let host = browser.active?.chromium, let page = ChromiumExtensions.hostPage(for: host) else { answer(["error": "no helper"]); return true }
+                let script = request["script"] as? String ?? "location.href"
+                Task { @MainActor in
+                    let result: String
+                    do { result = String(describing: try await page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    answer(["result": result])
+                }
+                return true
+            case "extpopup":
+                // The extension popup or side panel up over a Chromium tab:
+                // its address, and what a script there says.
+                guard let popup = ChromiumExtensionPopup.current else { answer(["open": false]); return true }
+                let script = request["script"] as? String ?? "location.href"
+                Task { @MainActor in
+                    let result: String
+                    do { result = String(describing: try await popup.page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    answer(["open": true, "url": popup.page.url?.absoluteString ?? "", "result": result])
+                }
+                return true
+            case "extpage":
+                // An extension's page (its popup) opened in Chromium beside
+                // the page in front, as its toolbar button opens it: what a
+                // script there says once it has loaded.
+                guard let host = browser.active?.chromium, let url = (request["url"] as? String).flatMap(URL.init(string:)),
+                      let script = request["script"] as? String else { break }
+                Task { @MainActor in
+                    let popup = ChromiumExtensionPopup(url: url, for: host)
+                    popup.show(in: browser)
+                    try? await Task.sleep(for: .seconds(request["wait"] as? Double ?? 2))
+                    let result: String
+                    do { result = String(describing: try await popup.page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    popup.close()
+                    answer(["result": result])
+                }
+                return true
+            case "extensions":
+                // Chromium's extensions in the page in front's profile.
+                guard let page = browser.active?.chromium?.page else { break }
+                Task { @MainActor in
+                    do {
+                        let list = try await page.profile.extensions.refresh()
+                        answer(["extensions": list.map { ["id": $0.id.rawValue, "name": $0.name, "enabled": $0.isEnabled,
+                                                          "popup": $0.action?.popupURL?.absoluteString ?? ""] },
+                                "pending": page.profile.extensions.pendingInstallations.map(\.rawValue)])
+                    } catch { answer(["error": "\(error)"]) }
                 }
                 return true
             case "cookies":
