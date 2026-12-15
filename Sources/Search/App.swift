@@ -635,7 +635,7 @@ private struct QuitAndHelp: Commands {
         }
         CommandGroup(replacing: .appTermination) {
             Button("Quit \(BrowserBrand.name)") { // [savannah]
-                if Links.shouldQuit() { NSApp.terminate(nil) }
+                if QuitAgain.allows() && Links.shouldQuit() { NSApp.terminate(nil) } // [savannah] ⌘Q twice
             }
             .keyboardShortcut("q", modifiers: .command)
         }

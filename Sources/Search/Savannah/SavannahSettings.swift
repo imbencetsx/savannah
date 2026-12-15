@@ -33,6 +33,11 @@ enum SavannahSettings {
 
     /// Rows that go after a row of Search's.
     private static let beside: [(SettingsItem, after: String)] = [
+        (SettingsItem(id: QuitAgain.key, group: "browser", icon: "command",
+                      title: "Press ⌘Q twice to quit", detail: "The first ⌘Q says to press it again, as in Chrome",
+                      more: "A single ⌘Q, pressed by mistake for ⌘W or ⌘A, no longer closes every window: it puts up Press ⌘Q again to quit, and a second ⌘Q while that is up quits. Holding ⌘Q down doesn't count as twice. Quit from the menu or the Dock still quits at once.",
+                      keys: [QuitAgain.key], words: ["quit", "cmd q", "command q", "twice", "again", "chrome", "accident", "mistake"]),
+         after: "quit.confirm"),
         (SettingsItem(id: "general.engine", group: "browser", icon: "globe",
                       title: "Browser engine", detail: "Relaunch to switch. Chromium has separate site data and runs without Shield.",
                       more: "WebKit is the default. Chromium runs regular websites inside Savannah. Choose View › Open Copy in WebKit for extensions, password autofill, Reading Mode, media permissions or Spoof Mode. Private tabs, local files, custom proxies and website data controls use WebKit.",
@@ -224,6 +229,7 @@ enum SavannahSettings {
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
         case "look.arc": return true
+        case QuitAgain.key: return !prefs.confirmsQuit
         case CleanLook.key: return prefs.sidebar && !prefs.sideIcons
         case FloatingAddress.id, AddressGlow.key: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
@@ -246,6 +252,7 @@ enum SavannahSettings {
         case SideGlass.key: return "Only with Liquid Glass on and titles in the column"
         case FloatingAddress.id, AddressGlow.key: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
+        case QuitAgain.key: return "Confirm before quitting asks instead"
         case "tabs.liquid": return "Liquid Glass needs macOS 26"
         case "pages.dusk": return "Only while \(BrowserBrand.name) isn't set to Light"
         case "inspector.dark": return "Only while \(BrowserBrand.name) isn't set to Dark"
@@ -268,6 +275,7 @@ enum SavannahSettings {
             WelcomeStyle.key: WelcomeStyle.stage,
             CleanCopy.key: CleanCopy.wanted,
             SelectionSearch.key: SelectionSearch.wanted,
+            QuitAgain.key: QuitAgain.wanted,
             GroupsAmongTabs.key: GroupsAmongTabs.on,
             "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
@@ -323,6 +331,10 @@ enum SavannahSettings {
         case SelectionSearch.key:
             guard let on = value as? Bool else { return false }
             SelectionSearch.wanted = on
+            prefs.objectWillChange.send()
+        case QuitAgain.key:
+            guard let on = value as? Bool else { return false }
+            QuitAgain.wanted = on
             prefs.objectWillChange.send()
         case GroupsAmongTabs.key:
             guard let on = value as? Bool else { return false }

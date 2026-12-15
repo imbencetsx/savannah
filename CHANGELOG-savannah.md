@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- ⌘Q twice to quit, as in Chrome: the first ⌘Q puts up "Press ⌘Q again to
+  quit" and a second while it is up quits. Holding ⌘Q down doesn't count;
+  Quit from the menu or the Dock still quits at once. Settings › General ›
+  Press ⌘Q twice to quit, on by default. `swift test --filter
+  QuitAgainTests`, `Tests/savannah/quit_again.py`
+
 - Choose Chromium (Beta) or WebKit in Settings › General, then relaunch.
   Chromium runs inside Savannah with separate site data. View › Open Copy in
   WebKit keeps the original tab open for sites that need WebKit features.
