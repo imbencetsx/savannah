@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Settings › Spaces › Other spaces as dots is plainer: every dot the same
+  grey, the space you're in a small icon without its colour, and the dot
+  you point at magnified as the Dock does, its neighbours a little less.
+  The + after them is drawn as two fine strokes, magnifies with the row,
+  and pointed at turns a quarter on a soft round ground. `swift test --filter SpaceDotsLookTests`
 - Each space can have its own Glass tuning: blur, saturation, brightness
   and a colour over the glass, under Glass tuning in the space's colour
   picker (with the window as glass). A space without its own wears

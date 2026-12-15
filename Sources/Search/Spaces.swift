@@ -1521,6 +1521,7 @@ struct SpaceButtons: View {
     /// Escape pressed mid-drag: the rest of that drag is ignored.
     @State private var calledOff = false
     @State private var escape: Any?
+    @State private var pointed: Int? // [savannah] the dot pointed at, for its neighbours' magnification (SpaceDotsLook)
 
     /// When a drag last ended: the click that ends it isn't a click.
     @MainActor static var dropped = Date.distantPast
@@ -1540,7 +1541,8 @@ struct SpaceButtons: View {
                     let shift = self.shift(index, from: from, sizes: sizes)
                     SpaceButton(browser: browser, space: space, index: index, current: space.id == here,
                                 squeezes: squeezes, number: numbers[space.id], dots: dots, vertical: vertical,
-                                carried: space.id == held)
+                                carried: space.id == held, // [savannah] continued below
+                                magnify: dots ? SpaceDotsLook.scale(index, pointed: pointed) : 1, pointed: $pointed) // [savannah]
                         .offset(x: vertical ? 0 : shift, y: vertical ? shift : 0)
                         // Under the fingers exactly; the others make room on a spring.
                         .transaction { if space.id == held { $0.animation = nil } }
@@ -1549,7 +1551,11 @@ struct SpaceButtons: View {
                 }
                 // After the last space, or under it in the column of icons:
                 // New Space…, as in the space's menu, its card coming in (#2305).
-                if browser.prefs.spacePlus { NewSpaceButton(browser: browser, squeezes: squeezes) }
+                if browser.prefs.spacePlus { // [savannah] begin: the + takes part in the dots' magnification
+                    NewSpaceButton(browser: browser, squeezes: squeezes,
+                                   magnify: dots ? SpaceDotsLook.scale(browser.spaces.count, pointed: pointed) : 1,
+                                   index: browser.spaces.count, pointed: $pointed)
+                } // [savannah] end
             }
             .coordinateSpace(name: Self.row)
         }
@@ -1649,14 +1655,21 @@ private struct NewSpaceButton: View {
     @Environment(\.greys) private var greys
     let browser: Browser
     var squeezes = false
+    var magnify: CGFloat = 1 // [savannah] the row's magnification (SpaceDotsLook)
+    var index = 0 // [savannah]
+    var pointed: Binding<Int?>? = nil // [savannah]
     @State private var hovering = false
 
     var body: some View {
+        let dots = browser.prefs.spaceDots // [savannah] SpacePlusMark among the dots
         Button {
             // The click that lets go of a space's drag isn't a click here.
             guard Date().timeIntervalSince(SpaceButtons.dropped) > 0.3 else { return }
             browser.askForSpace()
         } label: {
+            if dots { // [savannah] begin
+                SpacePlusMark(hovering: hovering, magnify: magnify, muted: greys.muted, ground: greys.hover)
+            } else { // [savannah] end
             Image(systemName: "plus")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : greys.muted)
@@ -1667,11 +1680,15 @@ private struct NewSpaceButton: View {
                         .fill(hovering ? greys.hover : .clear)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } // [savannah]
         }
-        .modifier(SpaceButtonPress(snappy: browser.prefs.snappySpaces && !Motion.reduced))
+        .modifier(SpaceButtonPress(snappy: (dots || browser.prefs.snappySpaces) && !Motion.reduced)) // [savannah] the + springs among the dots
         .help("New Space")
         .accessibilityLabel("New Space")
-        .onHover { hovering = $0 }
+        .onHover { on in // [savannah] begin: one of the row's magnified
+            hovering = on
+            if on { pointed?.wrappedValue = index } else if pointed?.wrappedValue == index { pointed?.wrappedValue = nil }
+        } // [savannah] end
         .animation(Motion.quick, value: hovering)
     }
 }
@@ -1710,6 +1727,8 @@ private struct SpaceButton: View {
     var vertical = false
     /// In hand, dragged along the row (#1758): its icon and its name show.
     var carried = false
+    var magnify: CGFloat = 1 // [savannah] Dock-like, with dots (SpaceDotsLook)
+    var pointed: Binding<Int?>? = nil // [savannah]
     @State private var hovering = false
     /// Where the button is in the window, for its name's tip (SpaceTip).
     @State private var anchor = TipAnchor()
@@ -1718,7 +1737,7 @@ private struct SpaceButton: View {
     private var dotted: Bool { dots && !current }
     /// Drawn as a dot: in a dot's place, not in hand, not pointed at, and
     /// not showing its number.
-    private var dot: Bool { dotted && !carried && !hovering && number == nil }
+    private var dot: Bool { dotted && !carried && number == nil } // [savannah] a dot pointed at stays one, magnified (Search: && !hovering)
     /// A dot's slot along the row: small, the row's height kept.
     private static let dotSlot: CGFloat = 14
     /// How much of the row a button takes, along it.
@@ -1736,7 +1755,7 @@ private struct SpaceButton: View {
                         TabShortcutNumber(number: number, space: true)
                     } else {
                         Image(systemName: space.symbol)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: dots && current ? SpaceDotsLook.currentIconSize : 11, weight: .medium)) // [savannah] small among dots
                     }
                 }
                 // Its colour only while it's the one on screen: the others
@@ -1745,7 +1764,8 @@ private struct SpaceButton: View {
                 // Hovered and at rest as the doors beside it are (Door, idea 1034).
                 // A dot pointed at or in hand shows its icon in its colour.
                 // On Bold the ground is the space's own colour: its icon in it vanished.
-                .foregroundStyle(current || (dotted && (hovering || carried)) ? (greys.bold && current ? Palette.ink : space.tint ?? Palette.ink)
+                .foregroundStyle(dots ? SpaceDotsLook.ink(current: current, hovering: hovering || carried, muted: greys.muted) // [savannah] no colour among dots
+                                 : current || (dotted && (hovering || carried)) ? (greys.bold && current ? Palette.ink : space.tint ?? Palette.ink) // [savannah] Search's, without dots
                                  : hovering ? Palette.ink.opacity(0.7) : greys.muted)
                 .opacity(dot ? 0 : current || hovering ? 1 : 0.75)
                 .scaleEffect(dot ? 0.3 : 1)
@@ -1753,10 +1773,10 @@ private struct SpaceButton: View {
                 // none, the grey the bookmarks and downloads doors rest in
                 // (#1756); the icon grows out of it as you go to the space.
                 Circle()
-                    .fill(space.tint ?? greys.muted)
+                    .fill(SpaceDotsLook.ink(current: false, hovering: hovering, muted: greys.muted)) // [savannah] grey, not the space's colour
                     .frame(width: 4, height: 4)
                     .opacity(dot ? 1 : 0)
-                    .scaleEffect(dot ? (hovering ? 1.25 : 1) : 0.3)
+                    .scaleEffect(dot ? magnify : 0.3) // [savannah] the Dock's magnification (Search: hovering ? 1.25 : 1)
             }
             // A dot's place is narrow along the row, the row's height kept.
             .frame(minWidth: dotted && !vertical ? Self.dotSlot : squeezes ? 20 : 26, idealWidth: dotted && !vertical ? Self.dotSlot : 26,
@@ -1776,6 +1796,7 @@ private struct SpaceButton: View {
         .background(AnchorView(anchor: anchor))
         .onHover { on in
             hovering = on
+            if on { pointed?.wrappedValue = index } else if pointed?.wrappedValue == index { pointed?.wrappedValue = nil } // [savannah]
             if dots { SpaceTip.hover(on, space: space, over: anchor.view, beside: vertical) }
         }
         .onDisappear { if hovering { SpaceTip.hover(false, space: space, over: nil, beside: vertical) } }
@@ -1783,6 +1804,7 @@ private struct SpaceButton: View {
         .animation(Motion.quick, value: current)
         .animation(Motion.quick, value: dots)
         .animation(Motion.quick, value: carried)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: magnify) // [savannah]
         .shadow(color: .black.opacity(carried ? 0.16 : 0), radius: 8, y: 2)
         // Its name while it's in hand, so you know which space you hold.
         .overlay(alignment: vertical ? .leading : .top) {
