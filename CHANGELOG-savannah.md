@@ -22,6 +22,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
   and Quit works after it (a closed page that never finished closing kept
   the app open).
   `python3 Tests/savannah/chromium_fixes.py`
+  Quitting with Chromium busy (a video playing, tabs asleep or just
+  closed, Find up) ends the app in under a second, with no crash report
+  and none of Chromium's helpers left running; the sign-in sync stops
+  once a quit begins. `python3 Tests/savannah/chromium_quit.py`
+  In a dark window a Chromium page that is loading or reloading shows
+  WebKit's dark grey, not a white flash; a page with no background of its
+  own still gets white under its words (ChromiumCanvas.swift).
   Chromium plays H.264, AAC and HEVC, which most sites' videos need and
   CEF's own builds leave out: savannah bundles a build of the same CEF
   with them, made from source in github.com/imbencetsx/savannah-cef and
