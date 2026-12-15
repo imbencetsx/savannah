@@ -14,6 +14,40 @@ a patch listed in [PATCHES.md](PATCHES.md).
   you point at magnified as the Dock does, its neighbours a little less.
   The + after them is drawn as two fine strokes, magnifies with the row,
   and pointed at turns a quarter on a soft round ground. `swift test --filter SpaceDotsLookTests`
+- ⌘Q twice to quit, as in Chrome: the first ⌘Q puts up "Press ⌘Q again to
+  quit" and a second while it is up quits. Holding ⌘Q down doesn't count;
+  Quit from the menu or the Dock still quits at once. Settings › General ›
+  Press ⌘Q twice to quit, on by default. `swift test --filter
+  QuitAgainTests`, `Tests/savannah/quit_again.py`
+
+- Choose Chromium (Beta) or WebKit in Settings › General, then relaunch.
+  Chromium runs inside Savannah with separate site data. View › Open Copy in
+  WebKit keeps the original tab open for sites that need WebKit features.
+  Sign-ins stay alike in WebKit and Chromium, both ways, all the time
+  (each space's store with its own Chromium profile): a cookie made,
+  changed or taken away on either side is on the other within seconds,
+  and before a tab moves engine. Chromium keeps its session cookies over
+  a relaunch, as WebKit does. `python3 Tests/savannah/chromium_cookies.py`
+  The Search button over selected words works on Chromium pages too.
+  Closing or putting a Chromium tab to sleep no longer brings the app down,
+  and Quit works after it (a closed page that never finished closing kept
+  the app open).
+  `python3 Tests/savannah/chromium_fixes.py`
+  Quitting with Chromium busy (a video playing, tabs asleep or just
+  closed, Find up) ends the app in under a second, with no crash report
+  and none of Chromium's helpers left running; the sign-in sync stops
+  once a quit begins. `python3 Tests/savannah/chromium_quit.py`
+  In a dark window a Chromium page that is loading or reloading shows
+  WebKit's dark grey, not a white flash; a page with no background of its
+  own still gets white under its words (ChromiumCanvas.swift).
+  Chromium plays H.264, AAC and HEVC, which most sites' videos need and
+  CEF's own builds leave out: savannah bundles a build of the same CEF
+  with them, made from source in github.com/imbencetsx/savannah-cef and
+  pinned in scripts/savannah-cef.json. A site whose video it still can't
+  play reopens in WebKit, which plays it, and opens there from then on
+  (kept in `savannah.chromium.webKitSites`). Sites with Spoof Mode on open in WebKit
+  too, where its fakes are; turning it on moves a Chromium tab over.
+  `python3 Tests/savannah/chromium_video.py`
 
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F

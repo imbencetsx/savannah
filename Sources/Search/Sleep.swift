@@ -260,7 +260,7 @@ extension Browser {
         if tab.bench { return "a bench tab" }
         if tab.isBlank { return "blank" }
         if tab.asleep { return "already asleep" }
-        guard tab.built != nil else { return "no page" }
+        guard tab.built != nil || tab.chromium != nil else { return "no page" } // [savannah]
         if tab.loading { return "still loading" }
         if !manual, !shut, SpoofStore.shared.applies(to: tab.built?.url) { return "Spoof Mode" } // [savannah]
         return busy(tab)
@@ -454,6 +454,24 @@ extension Browser {
             done?(reason)
             return
         }
+        // [savannah] begin: Chromium
+        if let host = tab.chromium {
+            let document = tab.documentGeneration, touched = tab.touched
+            Task {
+                let blockers = await host.page.discardBlockers()
+                guard blockers.isEmpty else { done?("Chromium page in use"); return }
+                guard tab.chromium === host, tab.documentGeneration == document, tab.touched == touched,
+                      self.awake(because: tab, byHand: byHand, manual: manual) == nil else {
+                    done?("page changed")
+                    return
+                }
+                tab.sleep(picture: nil, showingConfirmation: byHand || manual, manual: manual)
+                if manual { self.writeSessionSoon() }
+                done?("asleep")
+            }
+            return
+        }
+        // [savannah] end
         let web = tab.built, document = tab.documentGeneration, touched = tab.touched
         let keepsTyped = { [weak self] (tab: Tab) in !typedOK && self?.savesByItself(tab) != true }
         tab.unsaved { [weak self, weak tab] typed in

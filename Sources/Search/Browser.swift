@@ -1,3 +1,4 @@
+import CefKit // [savannah]
 import SwiftUI
 import WebKit
 import Combine
@@ -790,6 +791,17 @@ final class Browser: NSObject, ObservableObject {
     private var findSteps = 0
     private var resettingFind = false
     private weak var findWeb: WKWebView?
+    // [savannah] begin: Chromium
+    private weak var findChromium: ChromiumPage?
+
+    func chromiumFind(_ tab: Tab, result: CefPage.FindResult) {
+        guard active === tab, finding, let host = findChromium, host === tab.chromium, !needle.isEmpty else { return }
+        missed = result.isFinal && result.matchCount == 0
+        findResult = .init(count: result.matchCount, index: result.activeMatchIndex, more: !result.isFinal,
+                           found: result.matchCount > 0, nativeFallback: false, wholeWordsAvailable: false,
+                           available: true, stale: false)
+    }
+    // [savannah] end
 
     /// A question to the page not answered yet, or one waiting to be asked.
     var findBusy: Bool { findAsking != nil || findFresh || findSteps != 0 }
@@ -825,7 +837,7 @@ final class Browser: NSObject, ObservableObject {
         resetFindState()
         // The keyboard back to the page, as in Safari. Left with the window,
         // the Mac's keyboard navigation handed it to the first button next.
-        if let web = active?.built, let window = web.window,
+        if let web = active?.chromium?.view as NSView? ?? active?.built, let window = web.window, // [savannah]
            window.firstResponder === window || window.firstResponder is NSText {
             window.makeFirstResponder(web)
         }
@@ -839,6 +851,20 @@ final class Browser: NSObject, ObservableObject {
             return
         }
 
+        // [savannah] begin: Chromium
+        if let host = tab.chromium {
+            if needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                forgetFind()
+                missed = false
+                findResult = nil
+            } else {
+                findChromium = host
+                findResult = nil
+                host.find(needle, forward: forward, matchCase: matchCase)
+            }
+            return
+        }
+        // [savannah] end
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             missed = false
             findResult = nil
@@ -909,6 +935,8 @@ final class Browser: NSObject, ObservableObject {
 
     /// Nothing asked or waiting any more; whatever answer is out is dropped.
     private func forgetFind() {
+        findChromium?.clearFind() // [savannah]
+        findChromium = nil // [savannah]
         findIndicator.dismiss()
         findGeneration &+= 1
         findSpec = nil
@@ -8676,7 +8704,7 @@ final class Browser: NSObject, ObservableObject {
     /// same browsing store and privacy mode as the source.
     @discardableResult
     func open(_ url: URL, foreground: Bool, atEnd: Bool = false, from source: Tab? = nil, mayWait: Bool = false,
-              link: Bool = false, loose: Bool = false, keepingHistory: Keepsake? = nil) -> Tab {
+              link: Bool = false, loose: Bool = false, keepingHistory: Keepsake? = nil, webKitOnly: Bool = false) -> Tab { // [savannah]
         if websitePopup {
             return tabDestination.open(url, foreground: foreground, atEnd: atEnd, from: source ?? active, mayWait: mayWait, link: link,
                                        loose: loose, keepingHistory: keepingHistory)
@@ -8702,6 +8730,7 @@ final class Browser: NSObject, ObservableObject {
         } else {
             Tab(configuration: page ?? Web.configuration(space: spaceID))
         }
+        tab.webKitOnly = webKitOnly || (link && source?.webKitOnly == true) // [savannah]
         prepare(tab)
         // A link opened from a grouped tab joins its group, only while groups
         // are on: turned off, they sleep, and nothing new goes into one.
@@ -9163,7 +9192,7 @@ final class Browser: NSObject, ObservableObject {
     /// The save panel for a page, named after its title (or its site), in
     /// Downloads.
     private func askWhereToSave(_ tab: Tab?, as type: UTType, ending: String, then save: @escaping (Tab, URL) -> Void) {
-        guard let tab, tab.isWeb, let window = tab.web.window ?? self.window else { return }
+        guard let tab, tab.isWeb, let window = tab.pageView.window ?? self.window else { return } // [savannah]
         let panel = NSSavePanel()
         panel.allowedContentTypes = [type]
         panel.canCreateDirectories = true
@@ -9204,6 +9233,20 @@ final class Browser: NSObject, ObservableObject {
 
     /// The page as WebKit draws it, for Export as PDF….
     private func drawPDF(_ tab: Tab, to file: URL, finished: ((Bool) -> Void)?) {
+        // [savannah] begin: Chromium
+        if let host = tab.chromium {
+            Task {
+                do {
+                    let data = try await host.page.pdf()
+                    keep(.success(data), at: file, failed: "Couldn’t export page", finished: finished)
+                } catch {
+                    announce("Couldn’t export page")
+                    finished?(false)
+                }
+            }
+            return
+        }
+        // [savannah] end
         // A page that scrolls inside a box gives the whole box, not what
         // was on screen of it (PDFUnclip, idea 1762).
         let web = tab.web
@@ -9264,6 +9307,13 @@ final class Browser: NSObject, ObservableObject {
             finished?(false)
             return
         }
+        // [savannah] begin: Chromium
+        if tab.chromium != nil {
+            announce("Web archives require WebKit. Use Export as PDF instead.")
+            finished?(false)
+            return
+        }
+        // [savannah] end
         tab.web.createWebArchiveData { [weak self] result in
             guard let self else { finished?(false); return }
             keep(result, at: file, failed: "Couldn't save page", marked: true, finished: finished)
@@ -9273,6 +9323,7 @@ final class Browser: NSObject, ObservableObject {
     /// ⌘P. The system's print sheet, where a paginated PDF can also be saved.
     func printPage() {
         guard let tab = active, tab.isWeb, let window = NSApp.keyWindow else { return }
+        if let host = tab.chromium { host.page.print(); return } // [savannah]
         Browser.printing(tab.web).runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
 
@@ -11120,6 +11171,12 @@ final class Browser: NSObject, ObservableObject {
 
     func toggleReader() {
         guard let tab = active else { return }
+        // [savannah] begin: Chromium
+        if tab.chromium != nil {
+            announce("For Reading Mode, choose View › Open Copy in WebKit")
+            return
+        }
+        // [savannah] end
         tab.toggleReader { [weak self] worked in
             guard !worked else { return }
             self?.announce("Nothing to read on this page")

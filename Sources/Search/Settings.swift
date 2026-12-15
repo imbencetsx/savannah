@@ -969,6 +969,7 @@ struct SettingsPanel: View {
     @ViewBuilder
     private func generalControl(_ id: String) -> some View {
         switch id {
+        case "general.engine": SavannahEnginePicker() // [savannah]
         case "general.default":
             if isDefault {
                 Image(systemName: "checkmark")
@@ -1039,6 +1040,7 @@ struct SettingsPanel: View {
                 if alert.runModal() == .alertFirstButtonReturn { icloud.erase() }
             }
         case "quit.confirm": Switch(on: $prefs.confirmsQuit)
+        case QuitAgain.key: SavannahSettingsControl(id: QuitAgain.key, prefs: prefs) // [savannah] ⌘Q twice
         case "markdown.local": Switch(on: $prefs.localMarkdown)
         case "downloads.folder":
             // With several profiles, each has its own line under the row.

@@ -1,0 +1,14 @@
+{
+  "originHash" : "faebe30ab1ab4abe0fe75661ea606e316079c132b570a5063c8f2b0833c5b5e3",
+  "pins" : [
+    {
+      "identity" : "cefswift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Rajaniraiyn/CefSwift.git",
+      "state" : {
+        "revision" : "71fcf772f5b949bca66a8ededf2cb41d0ae4e0da"
+      }
+    }
+  ],
+  "version" : 3
+}
