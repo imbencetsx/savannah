@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Chromium in Savannah plays no H.264 or AAC. A site whose video needs them
-goes to WebKit, which plays it, and stays there; a site offering VP9 stays in
-Chromium. Spoof Mode, WebKit's, takes its sites there too."""
+"""Chromium in Savannah plays H.264 and AAC (savannah-cef's build). A site
+whose video it still can't play goes to WebKit, which plays it, and stays
+there. Spoof Mode, WebKit's, takes its sites there too."""
 import subprocess
 import sys
 import tempfile
@@ -104,22 +104,28 @@ def main():
             wait("the spoofed page in WebKit", lambda: active().get("process") and active().get("view"))
             sv.cmd({"do": "spoof", "site": "localhost", "on": False})
 
-            # Only H.264 asked for, and refused: to WebKit.
+            # H.264 and AAC asked for: Chromium says yes (savannah-cef's
+            # build has them), and the site stays.
             sv.sp("open", url=f"http://localhost:{port}/asked")
-            titled("WebKit/asked", limit=20)
-            assert sites() == ["localhost"], sites()
+            titled("Chromium/asked")
+            time.sleep(4)
+            assert active()["title"] == "Chromium/asked" and sites() == [], (active()["title"], sites())
 
-            # An H.264 file that fails to play: to WebKit, where it plays.
+            # An H.264 file plays in Chromium.
             sv.sp("open", url=f"http://127.0.0.1:{port}/h264")
-            titled("WebKit/h264 playing", limit=20)
-            assert sites() == ["localhost", "127.0.0.1"], sites()
+            titled("Chromium/h264 playing", limit=20)
+            assert sites() == [], sites()
 
-            # The site opens in WebKit from the start now.
+            # A video Chromium still can't play (the page script's report):
+            # the site goes to WebKit, and stays there.
+            sv.cmd({"do": "engine", "action": "js", "script": "window.savannahMediaBridge.unsupported({ why: 'failed' }); 1"})
+            titled("WebKit/h264 playing", limit=20)
+            assert sites() == ["127.0.0.1"], sites()
             sv.sp("open", url=f"http://127.0.0.1:{port}/vp9")
             titled("WebKit/vp9")
             assert sv.pids(), "the app went down"
-            print("Passed: H.264 video sends its site to WebKit, where it plays, "
-                  "and the site stays there; a site with VP9 stays in Chromium; Spoof Mode moves a site to WebKit.")
+            print("Passed: H.264 video plays in Chromium; a video it can't play sends its site to WebKit, "
+                  "where it plays, and the site stays there; Spoof Mode moves a site to WebKit.")
         finally:
             sv.quit()
             sv.wipe()

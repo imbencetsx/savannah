@@ -5,16 +5,18 @@
   "platforms": {
     "macosarm64": {
       "minimal": {
-        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosarm64_minimal.tar.xz",
-        "sha1": "14032aaff696366d738ad54868cb7e52f4c610cb",
-        "size": 105549160
+        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosarm64_minimal.tar.bz2",
+        "sha1": "fa3448fe74ea7b618eb7b5c413c14d9919a08f2d",
+        "size": 135689596,
+        "url": "https://github.com/imbencetsx/savannah-cef/releases/download/156.0.35%2Bgee5e2fa%2Bchromium-156.0.8078.149/cef_binary_156.0.35%2Bgee5e2fa%2Bchromium-156.0.8078.149_macosarm64_minimal.tar.bz2"
       }
     },
     "macosx64": {
       "minimal": {
-        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosx64_minimal.tar.xz",
-        "sha1": "877b403623f9b138dd01eee54d83998d5022dca4",
-        "size": 117356276
+        "name": "cef_binary_156.0.35+gee5e2fa+chromium-156.0.8078.149_macosx64_minimal.tar.bz2",
+        "sha1": "274da15c12329275190c168a4e87e00d8762891f",
+        "size": 142401381,
+        "url": "https://github.com/imbencetsx/savannah-cef/releases/download/156.0.35%2Bgee5e2fa%2Bchromium-156.0.8078.149/cef_binary_156.0.35%2Bgee5e2fa%2Bchromium-156.0.8078.149_macosx64_minimal.tar.bz2"
       }
     }
   }

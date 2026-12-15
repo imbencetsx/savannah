@@ -19,10 +19,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
   and Quit works after it (a closed page that never finished closing kept
   the app open).
   `python3 Tests/savannah/chromium_fixes.py`
-  Chromium plays no H.264 or AAC, which many sites' videos need ("Sorry,
-  we're having trouble playing this video"): such a site, seen failing,
-  reopens in WebKit, which plays it, and opens there from then on (kept in
-  `savannah.chromium.webKitSites`). Sites with Spoof Mode on open in WebKit
+  Chromium plays H.264, AAC and HEVC, which most sites' videos need and
+  CEF's own builds leave out: savannah bundles a build of the same CEF
+  with them, made from source in github.com/imbencetsx/savannah-cef and
+  pinned in scripts/savannah-cef.json. A site whose video it still can't
+  play reopens in WebKit, which plays it, and opens there from then on
+  (kept in `savannah.chromium.webKitSites`). Sites with Spoof Mode on open in WebKit
   too, where its fakes are; turning it on moves a Chromium tab over.
   `python3 Tests/savannah/chromium_video.py`
 
