@@ -1,7 +1,8 @@
+import SwiftUI
 import XCTest
 @testable import Search
 
-/// Each space keeps its own Transparency and Grain (SpaceGlass); one
+/// Each space keeps its own Transparency, Grain and Glass tuning (SpaceGlass); one
 /// without its own wears Settings'.
 @MainActor
 final class SpaceGlassTests: XCTestCase {
@@ -80,5 +81,36 @@ final class SpaceGlassTests: XCTestCase {
         let mix = Mixing(from: nil, toward: nil, amount: 1, fromSpace: a, towardSpace: b)
         XCTAssertEqual(mix.glassLevel { glass.clear($0, Shared.prefs) }, 0.8)
         XCTAssertEqual(mix.glassLevel { glass.grain($0, Shared.prefs) }, 0.9)
+    }
+
+    func testASpaceKeepsItsOwnGlassTuningAndGivesItBack() {
+        let glass = SpaceGlass(store: store)
+        let prefs = Shared.prefs
+        let a = UUID(), b = UUID()
+        XCTAssertEqual(glass.tune(a, prefs), prefs.activeGlassTune, "Settings' until it has its own")
+        // The blur slider at three quarters: 1.5 times the Mac's blur.
+        glass.tuneBinding(.blur, a, prefs).wrappedValue = 0.75
+        glass.tintBinding(a, prefs).wrappedValue = Color(nsColor: GlassTune.colour(hex: "#FF0000")!)
+        let again = SpaceGlass(store: store)
+        XCTAssertTrue(again.hasOwnTune(a))
+        XCTAssertEqual(again.tune(a, prefs).blur, 1.5, accuracy: 1e-9)
+        XCTAssertEqual(again.tune(a, prefs).tint, "#FF0000")
+        XCTAssertEqual(again.tune(a, prefs).tintAmount, 0.5, "a colour picked shows")
+        XCTAssertEqual(again.tune(b, prefs), prefs.activeGlassTune, "the others keep Settings'")
+        // Brightness runs from -1: the slider's middle is none.
+        again.tuneBinding(.brightness, a, prefs).wrappedValue = 0.5
+        XCTAssertEqual(again.tune(a, prefs).brightness, 0, accuracy: 1e-9)
+        again.setTune(nil, for: a)
+        XCTAssertFalse(again.hasOwnTune(a))
+        XCTAssertNil(again.levels[a], "nothing of its own left")
+        XCTAssertEqual(SpaceGlass(store: store).tune(a, prefs), prefs.activeGlassTune)
+    }
+
+    func testLevelsSavedBeforeTuningStillRead() throws {
+        let a = UUID()
+        store.set(try JSONEncoder().encode([a.uuidString: ["clear": 0.3]]), forKey: SpaceGlass.key)
+        let glass = SpaceGlass(store: store)
+        XCTAssertEqual(glass.clear(a, Shared.prefs), 0.3)
+        XCTAssertFalse(glass.hasOwnTune(a))
     }
 }

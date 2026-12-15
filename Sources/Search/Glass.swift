@@ -179,7 +179,7 @@ struct GlassGround: View {
             .opacity(Self.tintOpacity(clear: clear, style: prefs.glassStyle)) // [savannah] the space's own
             // Glass tuning (experimental, GlassTune.swift): your colour,
             // then lighter or darker, over the tint and under the grain.
-            let tune = prefs.activeGlassTune
+            let tune = spaceGlass.tune(space, prefs) // the space's own
             if tune.tintAmount > 0 {
                 tune.tintColour.opacity(tune.tintAmount * GlassTune.mostTint)
             }
@@ -201,12 +201,12 @@ struct GlassGround: View {
 
     @ViewBuilder private var material: some View {
         if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *) {
-            LiquidGlass(tune: prefs.activeGlassTune, corner: floatingCorner ?? 0, // [savannah]
+            LiquidGlass(tune: spaceGlass.tune(space, prefs), corner: floatingCorner ?? 0, // [savannah]
                         tint: floatingCorner.map { _ in NSColor.black.withAlphaComponent(scheme == .dark ? 0.18 : 0.07) }) // [savannah]
         } else {
             // The window's own ground leaves the page's card out of its blur
             // (GlassPanes); the column's, out over the page, doesn't.
-            BehindWindow(holed: !frosted, tune: prefs.activeGlassTune) // [savannah]
+            BehindWindow(holed: !frosted, tune: spaceGlass.tune(space, prefs)) // [savannah] the space's own
         }
     }
 

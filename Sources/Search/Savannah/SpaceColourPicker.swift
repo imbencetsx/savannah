@@ -15,7 +15,8 @@ import SwiftUI
 // - How strongly it shows, above the field: Subtle, Rich, Vivid.
 // - The colours and ready-made gradients in a row, to start from.
 // - Grain on a wave that grows with it, and the gradient's way on a dial.
-// - With the window as glass, its transparency.
+// - With the window as glass, its transparency, and its own Glass tuning
+//   folded under them (SpaceGlassTuning).
 //
 // Every change is made to the space at once, as Search's picker makes it,
 // so the window is the preview; Escape still puts back what was there.
@@ -73,6 +74,9 @@ struct SpaceColourPicker: View {
                     .disabled(gradient == nil)
                     .opacity(gradient == nil ? 0.4 : 1)
                     .help(gradient == nil ? "Add a second colour for a gradient" : "Which way the gradient runs")
+            }
+            if browser.prefs.glass {
+                SpaceGlassTuning(browser: browser, id: id)
             }
         }
         .padding(12)

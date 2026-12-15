@@ -1,13 +1,17 @@
+import AppKit
 import Foundation
 import SwiftUI
 
-// Each space's own Transparency and Grain (savannah). Search keeps one of
-// each for every window (Preferences.glassClear, glassGrain), so moving
-// either in one space's Colour picker moved it in all of them. Here a space
-// that has had either set keeps its own; one that hasn't wears Settings'
-// (which stay the default for every space without its own). GlassGround
-// asks for the space it is under (`space:`); the pickers set the space
-// they are for.
+// Each space's own Transparency, Grain and Glass tuning (savannah). Search
+// keeps one of each for every window (Preferences.glassClear, glassGrain,
+// and savannah's glassTune), so moving one in one space's Colour picker
+// moved it in all of them. Here a space that has had one set keeps its
+// own; one that hasn't wears Settings' (which stay the default for every
+// space without its own). GlassGround asks for the space it is under
+// (`space:`); the pickers set the space they are for.
+//
+// A space's own tuning counts with Settings' Glass tuning switch off too:
+// the switch is for the tuning every space wears.
 
 @MainActor
 final class SpaceGlass: ObservableObject {
@@ -18,6 +22,8 @@ final class SpaceGlass: ObservableObject {
     struct Levels: Codable, Equatable {
         var clear: Double?
         var grain: Double?
+        /// Blur, saturation, brightness and a colour of the space's own.
+        var tune: GlassTune?
     }
 
     @Published private(set) var levels: [UUID: Levels]
@@ -36,6 +42,45 @@ final class SpaceGlass: ObservableObject {
     /// The space's Grain: its own, or Settings'.
     func grain(_ space: UUID?, _ prefs: Preferences) -> Double {
         space.flatMap { levels[$0]?.grain } ?? prefs.glassGrain
+    }
+
+    /// The space's Glass tuning: its own, or Settings' (none while
+    /// Settings' switch is off).
+    func tune(_ space: UUID?, _ prefs: Preferences) -> GlassTune {
+        space.flatMap { levels[$0]?.tune } ?? prefs.activeGlassTune
+    }
+
+    func hasOwnTune(_ space: UUID) -> Bool { levels[space]?.tune != nil }
+
+    /// The space's own tuning, or nil for Settings' again.
+    func setTune(_ tune: GlassTune?, for space: UUID) {
+        levels[space, default: Levels()].tune = tune
+        if levels[space] == Levels() { levels[space] = nil }
+        save()
+    }
+
+    /// One slider of the space's tuning, from 0 to 1 across the knob's
+    /// range. The first move starts from what the space wears now.
+    func tuneBinding(_ knob: GlassKnob, _ space: UUID, _ prefs: Preferences) -> Binding<Double> {
+        let range = knob.range
+        return Binding(get: { (self.tune(space, prefs)[knob] - range.lowerBound) / (range.upperBound - range.lowerBound) },
+                       set: { unit in
+                           var tune = self.tune(space, prefs)
+                           tune[knob] = range.lowerBound + min(1, max(0, unit)) * (range.upperBound - range.lowerBound)
+                           self.setTune(tune, for: space)
+                       })
+    }
+
+    func tintBinding(_ space: UUID, _ prefs: Preferences) -> Binding<Color> {
+        Binding(get: { self.tune(space, prefs).tintColour },
+                set: { colour in
+                    guard let hex = GlassTune.hex(NSColor(colour)) else { return }
+                    var tune = self.tune(space, prefs)
+                    tune.tint = hex
+                    // A colour picked shows: none at all lies on otherwise.
+                    if tune.tintAmount == 0 { tune.tintAmount = 0.5 }
+                    self.setTune(tune, for: space)
+                })
     }
 
     func setClear(_ value: Double, for space: UUID) {
