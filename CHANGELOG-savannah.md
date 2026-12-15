@@ -11,8 +11,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - The Search button over selected words stays away from a page with its
   own popup over a selection, as Claude's and Medium's: one the page puts up
-  beside the words, at once or a moment later, and the button doesn't come,
-  or goes. `python3 Tests/savannah/selection_popup.py`
+  beside the words while they are chosen, at once or a moment later, or
+  shows by a class on its container, and the button doesn't come, or goes. `python3 Tests/savannah/selection_popup.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
