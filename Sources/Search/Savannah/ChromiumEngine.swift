@@ -28,6 +28,9 @@ enum SavannahEngine {
         var configuration = CefRuntime.Configuration.embedded
         configuration.rootCacheDirectory = Store.folder.appendingPathComponent("Chromium", isDirectory: true)
         configuration.safeStorage = Store.testing ? .mockKeychain : .keychain
+        // Session cookies (many sites' sign-ins) kept over a relaunch, as
+        // SessionCookies keeps WebKit's: off in CefKit's embedded defaults.
+        configuration.persistsSessionCookies = true
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
         } catch {
@@ -187,13 +190,12 @@ final class ChromiumPage: CefPageDelegate {
         view = CefWindowedPageView(page: page)
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
-        // WebKit's sign-ins come over first: a page that started loading
-        // before its store's cookies were in loads again once they are.
-        let early = !ChromiumTransfer.done(from: tab.store)
-        let transfer = ChromiumTransfer.bring(from: tab.store, into: page.profile)
-        if early {
+        // Sign-ins kept alike in WebKit and Chromium from now on
+        // (EngineCookies): a page that started loading before the first
+        // comparison brought WebKit's in loads again once they are.
+        if let pair = EngineCookies.pair(tab.store, page.profile) {
             Task { @MainActor [weak self] in
-                let copied = await transfer.value
+                let copied = await pair.first.value
                 guard copied > 0, let self, !self.isClosing, self.page.state == .live else { return }
                 self.page.reload(ignoringCache: false)
             }
@@ -203,7 +205,10 @@ final class ChromiumPage: CefPageDelegate {
                   SavannahEngine.supports(url) else { return }
             SavannahEngine.keepForWebKit(url)
             // Once this call has returned: going to WebKit closes this page.
-            DispatchQueue.main.async { [weak tab] in
+            // Its sign-ins in WebKit first (EngineCookies).
+            let store = tab.store
+            Task { @MainActor [weak tab] in
+                await EngineCookies.syncNow(store)
                 guard let tab else { return }
                 tab.go(to: url)
                 (tab.delegate as? Browser)?.announce("Chromium can't play this site's video: it opens in WebKit now")
@@ -403,52 +408,17 @@ extension Browser {
     func openWebKitCopy() {
         guard let source = active, source.chromium != nil, let url = source.address,
               SavannahEngine.supports(url) else { return }
-        open(url, foreground: true, from: source, webKitOnly: true)
+        // Its sign-ins in WebKit first (EngineCookies).
+        Task { @MainActor in
+            await EngineCookies.syncNow(source.store)
+            open(url, foreground: true, from: source, webKitOnly: true)
+        }
     }
 }
 
-/// WebKit's cookies, and with them its sign-ins, copied into Chromium: each
-/// WebKit store into the Chromium profile its tabs use (the default one, or
-/// a space's own), once a launch, as its first Chromium page opens. A cookie
-/// Chromium already has (same name, domain and path) is left as Chromium
-/// has it, so a sign-in made in Chromium is never undone by an older one.
+/// A WebKit cookie as Chromium keeps it (EngineCookies carries them).
 @MainActor
 enum ChromiumTransfer {
-    private static var runs: [String: Task<Int, Never>] = [:]
-    private static var finished: Set<String> = []
-
-    private static func key(_ store: WKWebsiteDataStore) -> String {
-        store.identifier?.uuidString ?? (store.isPersistent ? "default" : "private")
-    }
-
-    /// Whether `store`'s cookies are in already this launch.
-    static func done(from store: WKWebsiteDataStore) -> Bool { finished.contains(key(store)) }
-
-    /// Copies `store`'s cookies into `profile`, once a launch; the task
-    /// answers how many were copied.
-    static func bring(from store: WKWebsiteDataStore, into profile: CefProfile) -> Task<Int, Never> {
-        let key = key(store)
-        if let run = runs[key] { return run }
-        let run = Task { @MainActor in
-            defer { finished.insert(key) }
-            guard store.isPersistent else { return 0 }
-            let webkit = await store.httpCookieStore.allCookies()
-            let have = Set(((try? await profile.cookies()) ?? []).map { same($0.name, $0.domain, $0.path) })
-            var copied = 0
-            for cookie in webkit where !have.contains(same(cookie.name, cookie.domain, cookie.path)) {
-                guard let made = chromium(cookie) else { continue }
-                if (try? await profile.setCookie(made)) != nil { copied += 1 }
-            }
-            return copied
-        }
-        runs[key] = run
-        return run
-    }
-
-    private static func same(_ name: String, _ domain: String, _ path: String) -> String {
-        "\(name)\u{1}\(domain.lowercased())\u{1}\(path.isEmpty ? "/" : path)"
-    }
-
     /// The cookie as Chromium keeps it; nil for one gone stale. WebKit
     /// sends a cookie that names no SameSite with cross-site requests too,
     /// as `None`; Chromium would take none named as `Lax`, so a secure one

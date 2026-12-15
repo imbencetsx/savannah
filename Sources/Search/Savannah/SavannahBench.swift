@@ -63,12 +63,22 @@ enum SavannahBench {
                     answer(["cookies": cookies.map { ["name": $0.name, "value": $0.value, "domain": $0.domain] }])
                 }
                 return true
+            case "webkitcookies":
+                // The cookies of the WebKit store the page in front would use.
+                guard let tab = browser.active else { break }
+                Task { @MainActor in
+                    let cookies = await tab.store.httpCookieStore.allCookies()
+                    answer(["cookies": cookies.map { ["name": $0.name, "value": $0.value, "domain": $0.domain,
+                                                      "session": $0.isSessionOnly] }])
+                }
+                return true
             case "setwebkitcookie":
-                // A cookie in the WebKit store the page in front would use.
+                // A cookie in the WebKit store the page in front would use;
+                // "expired": true takes it away, as a sign-out does.
                 guard let tab = browser.active, let name = request["name"] as? String,
                       let value = request["value"] as? String, let domain = request["domain"] as? String,
                       let cookie = HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/",
-                                                           .expires: Date().addingTimeInterval(86_400)])
+                                                           .expires: Date().addingTimeInterval(request["expired"] as? Bool == true ? -60 : 86_400)])
                 else { break }
                 Task { @MainActor in
                     await tab.store.httpCookieStore.setCookie(cookie)

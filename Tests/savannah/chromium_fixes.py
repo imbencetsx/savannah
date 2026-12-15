@@ -124,16 +124,14 @@ def main():
                         w: 120, h: b.height, vw: innerWidth, vh: innerHeight }); return 1; })()""")
             state = wait("the Search button", lambda: (s := engine()) and s["selectionButton"] and s)
             assert state["selectionText"] in ("longboat", "harbour"), state
-            if clicked:
-                engine("dblclick", x=400, y=400)  # off the words: it goes
-                time.sleep(0.6)
-            # Chromium may take no more of the window's made-up clicks after
-            # the first double-click: then the page script's report again.
-            if not clicked or js("window.__ups") == "number(2.0)":
+            # The selection gone, as a click elsewhere takes it (a
+            # double-click on blank page selects the nearest word in
+            # Chromium): the page script says so, and the button goes.
+            js("getSelection().removeAllRanges(); 1")
+            if not clicked:
                 js("window.savannahSelectionSearchBridge.selection({ hide: true }); 1")
-                clicked = False
             wait("the button gone", lambda: not engine()["selectionButton"])
-            how = "real double-clicks" if clicked else "the page script's report where clicks didn't land"
+            how = "a real double-click" if clicked else "the page script's report (clicks didn't land)"
 
             # Closing Chromium pages, while Find is up and windows change,
             # leaves the app running (CefLifecycleCoordinator read a freed

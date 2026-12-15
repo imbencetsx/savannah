@@ -12,8 +12,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - Choose Chromium (Beta) or WebKit in Settings › General, then relaunch.
   Chromium runs inside Savannah with separate site data. View › Open Copy in
   WebKit keeps the original tab open for sites that need WebKit features.
-  WebKit's cookies, and so its sign-ins, come over into Chromium as it
-  starts (each space's into its own), never over one Chromium already has.
+  Sign-ins stay alike in WebKit and Chromium, both ways, all the time
+  (each space's store with its own Chromium profile): a cookie made,
+  changed or taken away on either side is on the other within seconds,
+  and before a tab moves engine. Chromium keeps its session cookies over
+  a relaunch, as WebKit does. `python3 Tests/savannah/chromium_cookies.py`
   The Search button over selected words works on Chromium pages too.
   Closing or putting a Chromium tab to sleep no longer brings the app down,
   and Quit works after it (a closed page that never finished closing kept
