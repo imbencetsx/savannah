@@ -17,7 +17,7 @@ import SwiftUI
 
 /// What the glass is tuned to. Each knob at its default leaves the glass
 /// as the Mac draws it.
-struct GlassTune: Equatable {
+struct GlassTune: Equatable, Codable {
     /// Times the Mac's own blur, 0 to 2.
     var blur = 1.0
     /// Times the Mac's own saturation, 0 (grey) to 2.

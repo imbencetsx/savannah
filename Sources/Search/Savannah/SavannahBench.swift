@@ -179,7 +179,18 @@ enum SavannahBench {
         case "glasstune": 
             // Glass tuning (GlassTune.swift): the window's glass panes, with
             // each one's backdrop blur and saturation as it is drawn.
-            answer(["glass": GlassPanes.report(browser.window),
+            // {"space": {knob: value, "tint": hex}} gives the space in front
+            // its own tuning first; {"space": "settings"} gives it back.
+            if request["space"] as? String == "settings" {
+                SpaceGlass.shared.setTune(nil, for: browser.space.id)
+            } else if let own = request["space"] as? [String: Any] {
+                var tune = SpaceGlass.shared.tune(browser.space.id, browser.prefs)
+                for knob in GlassKnob.allCases { if let value = own[knob.rawValue] as? Double { tune[knob] = value } }
+                if let hex = own["tint"] as? String { tune.tint = hex }
+                SpaceGlass.shared.setTune(tune, for: browser.space.id)
+            }
+            answer(["spaceTune": SpaceGlass.shared.hasOwnTune(browser.space.id),
+                    "glass": GlassPanes.report(browser.window),
                     "window": browser.window?.contentView?.superview.map { GlassTuner.report($0) } ?? []])
 
         default:

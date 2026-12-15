@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Each space can have its own Glass tuning: blur, saturation, brightness
+  and a colour over the glass, under Glass tuning in the space's colour
+  picker (with the window as glass). A space without its own wears
+  Settings' tuning; Use Settings' gives it back. A space's own tuning
+  counts with Settings' Glass tuning switch off too.
+  `swift test --filter SpaceGlassTests`
+
 - A popup asked for again replays its pop: ⇧⌘C pressed over and over
   (or any line put up again) springs the one toast up once more, and ⌘F
   with the bar open does the same, never a second one. `swift test
