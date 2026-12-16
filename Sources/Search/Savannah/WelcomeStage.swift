@@ -171,17 +171,18 @@ struct WelcomeIcon: View {
 struct WelcomeTitle: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
-    var size: CGFloat = 40
+    var size: CGFloat = WelcomeSerif.titleSize
     @State private var shown = false
 
     /// When letter `index` starts in, in seconds after the title appears.
     static func delay(_ index: Int) -> Double { 0.35 + Double(index) * 0.045 }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(text.enumerated()), id: \.offset) { index, letter in
-                Text(String(letter))
-                    .font(.system(size: size, weight: .semibold, design: .rounded))
+        // Each letter of the inflated serif (WelcomeSerif) in its place.
+        let line = WelcomeSerif.line(text, size: size)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(line.glyphs.enumerated()), id: \.offset) { index, glyph in
+                InflatedOutline(path: glyph, size: size)
                     .foregroundStyle(Palette.ink)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown ? 0 : 10)
@@ -190,6 +191,7 @@ struct WelcomeTitle: View {
                                value: shown)
             }
         }
+        .frame(width: line.size.width, height: line.size.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
         .accessibilityAddTraits(.isHeader)

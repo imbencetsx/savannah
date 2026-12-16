@@ -97,9 +97,9 @@ struct WelcomePanel: View {
         VStack(spacing: 22) {
             if WelcomeStyle.plain { WelcomeMark() } else { WelcomeIcon() } // [savannah] the app's icon, still, or the stage's rising one when on (WelcomeStage.swift); Search: Plate(size: 72)
             VStack(spacing: 10) {
-                // [savannah] begin: the stage's letter by letter; Search: its name at 34, medium
+                // [savannah] begin: the inflated serif (WelcomeSerif), letter by letter on the stage; Search: its name at 34, medium
                 if WelcomeStyle.plain {
-                    Text(BrowserBrand.name).font(.system(size: 34, weight: .medium)).foregroundStyle(Palette.ink)
+                    SerifHeading(text: BrowserBrand.name, size: WelcomeSerif.titleSize)
                 } else {
                     WelcomeTitle(text: BrowserBrand.name)
                 }
@@ -410,9 +410,7 @@ struct WelcomePanel: View {
 
     private func heading(_ title: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Palette.ink)
+            SerifHeading(text: title) // [savannah] the inflated serif (WelcomeSerif); Search: Text(title) at 26, medium, ink
             Text(line)
                 .font(.system(size: 14))
                 .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass

@@ -9,6 +9,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- The welcome's headings are set in Instrument Serif, inflated: drawn from
+  the font's outlines with a round stroke under the fill and set tight, so
+  the letters are heavy and soft. The title keeps its letter-by-letter
+  entrance. The font (SIL Open Font License) is carried in the app.
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.

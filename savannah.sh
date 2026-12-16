@@ -18,7 +18,7 @@
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
-# AGENTS.md, CLAUDE.md, this script, and the icon.
+# AGENTS.md, CLAUDE.md, this script, the icon, and Fonts/.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -30,7 +30,7 @@ OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
   ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!Package.resolved' ':!scripts/savannah-cef.json' ':!scripts/savannah-chromium.sh'
-  ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns'
+  ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts'
 )
 
 UPSTREAM_URL="https://github.com/driceroland/Search.git"
