@@ -74,6 +74,8 @@ def main():
         wait("the extensions in Chromium", lambda: set(ALL) <= chromium_ids(), limit=180)
         print("in Chromium, under their store ids:", sorted(chromium_ids()))
 
+        sv.cmd({"do": "ext-pin", "id": DARK_READER, "on": True})
+
         # Content scripts: Dark Reader darkens the page.
         sv.sp("open", url="https://example.com/?again")
         wait("Dark Reader's style in the page", lambda: js("document.querySelectorAll('style.darkreader').length") not in ("number(0.0)",), limit=20)
@@ -86,10 +88,18 @@ def main():
         print("an ad script is blocked in the Chromium tab")
 
         # A popup over the tab, whose active tab is the tab.
+        # Chromium suspends painting when the test window is covered.
+        pid, = sv.holding()
+        subprocess.run(["osascript", "-l", "JavaScript", "-e",
+                        f"ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier({int(pid)}).activateWithOptions(1)"],
+                       check=True, stdout=subprocess.DEVNULL)
         sv.cmd({"do": "ext-press", "id": DARK_READER})
-        popup = wait("Dark Reader's popup", lambda: (p := engine("extpopup")) and p.get("open") and p, limit=15)
-        assert DARK_READER in popup["url"], popup
-        time.sleep(1.5)
+        # A loaded extension URL can still sit behind a blank white popover.
+        def rendered():
+            popup = engine("extpopup", script="document.body?.innerText.trim().length > 0")
+            return (popup.get("painted") and DARK_READER in popup["url"]
+                    and popup["result"] == "bool(true)")
+        wait("Dark Reader's popup content and rendered frame", rendered, limit=15)
         seen = engine("extpopup", script="chrome.tabs.query({active:true,currentWindow:true}).then(t => t.map(x => x.url).join(' '))")["result"]
         assert "example.com" in seen, seen
         print("Dark Reader's popup opens over the tab, and its active tab is the tab:", seen)

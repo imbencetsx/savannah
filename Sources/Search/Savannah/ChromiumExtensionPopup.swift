@@ -8,15 +8,15 @@ import CefKit
 // toolbar; savannah draws its own, so it opens them here. The page is the
 // extension's own and talks to its worker as in Chrome; it is sized to its
 // content as Chrome sizes popups, 25 to 800 points wide and up to 600
-// tall, and window.close() closes it. Closing parks its view as a closing
-// tab's is parked (ChromiumPage.closingWindow) until Chromium has let go.
+// tall, and window.close() closes it. The offscreen view can detach
+// immediately on close while Chromium releases the page.
 @MainActor
 final class ChromiumExtensionPopup: NSObject, CefPageDelegate, NSPopoverDelegate {
     /// The one up, if any: a second replaces it.
     private(set) static var current: ChromiumExtensionPopup?
 
     let page: CefPage
-    let view: CefWindowedPageView
+    let view: CefOffscreenPageView
     let extensionID: String
     private var popover: NSPopover?
     private var measuring: Timer?
@@ -28,9 +28,12 @@ final class ChromiumExtensionPopup: NSObject, CefPageDelegate, NSPopoverDelegate
         self.fixed = fixed
         var configuration = CefPage.Configuration()
         configuration.profile = host.page.profile
+        // Chromium's native child window can stay white in an NSPopover
+        // even after the DOM loads. Composite its frames in AppKit instead.
+        configuration.rendering = .offscreen
         configuration.backgroundColor = .white
         page = CefPage(url: url, configuration: configuration)
-        view = CefWindowedPageView(page: page)
+        view = CefOffscreenPageView(page: page)
         extensionID = url.host() ?? ""
         super.init()
         page.delegate = self
@@ -44,8 +47,8 @@ final class ChromiumExtensionPopup: NSObject, CefPageDelegate, NSPopoverDelegate
         let controller = NSViewController()
         controller.view = NSView(frame: NSRect(origin: .zero, size: size))
         view.frame = controller.view.bounds
-        view.autoresizingMask = [.width, .height]
         controller.view.addSubview(view)
+        view.autoresizingMask = [.width, .height]
         let popover = NSPopover()
         popover.behavior = .transient
         popover.animates = true
@@ -73,11 +76,9 @@ final class ChromiumExtensionPopup: NSObject, CefPageDelegate, NSPopoverDelegate
     private func measure() {
         guard !closed, let popover else { return }
         Task { @MainActor in
-            let script = "JSON.stringify([Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0), Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)])"
-            guard let text = try? await page.evaluateJavaScript(script) as? String,
-                  let data = text.data(using: .utf8),
-                  let pair = try? JSONSerialization.jsonObject(with: data) as? [Double], pair.count == 2,
-                  pair[0] > 0, pair[1] > 0 else { return }
+            let script = "[Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0), Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0)]"
+            guard let pair = try? await page.evaluateJavaScript(script, as: [Double].self),
+                  !closed, pair.count == 2, pair[0] > 0, pair[1] > 0 else { return }
             let size = Self.fitted(width: pair[0], height: pair[1])
             if abs(size.width - popover.contentSize.width) > 1 || abs(size.height - popover.contentSize.height) > 1 {
                 popover.contentSize = size
@@ -93,11 +94,8 @@ final class ChromiumExtensionPopup: NSObject, CefPageDelegate, NSPopoverDelegate
         if Self.current === self { Self.current = nil }
         let popover = popover
         self.popover = nil
-        if page.state != .closed {
-            view.removeFromSuperview()
-            view.frame = ChromiumPage.closingWindow.contentLayoutRect
-            ChromiumPage.closingWindow.contentView?.addSubview(view)
-        }
+        view.page = nil
+        view.removeFromSuperview()
         popover?.close()
         Self.closing.append(self)
         page.close(force: true)

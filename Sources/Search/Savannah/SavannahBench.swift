@@ -76,7 +76,8 @@ enum SavannahBench {
                     let result: String
                     do { result = String(describing: try await popup.page.evaluateJavaScript(script)) }
                     catch { result = "error: \(error)" }
-                    answer(["open": true, "url": popup.page.url?.absoluteString ?? "", "result": result])
+                    answer(["open": true, "url": popup.page.url?.absoluteString ?? "", "result": result,
+                            "painted": popup.view.offscreenSnapshot() != nil])
                 }
                 return true
             case "extpage":
@@ -144,7 +145,9 @@ enum SavannahBench {
             let button = tab?.chromium?.view.subviews.lazy.compactMap { $0 as? SelectionSearch.ButtonHost }.first
             answer(["running": SavannahEngine.running, "chromium": tab?.chromium != nil,
                     "selectionButton": button != nil, "selectionText": button?.rootView.text ?? "",
-                    "mounted": tab?.chromium?.view.window != nil, "zoom": tab?.zoom ?? 1,
+                    "mounted": tab?.chromium?.view.window != nil && tab?.chromium?.view.isHiddenOrHasHiddenAncestor == false,
+                    "hiddenHosts": browser.tabs.compactMap { $0.chromium?.view }.filter { $0.window != nil && $0.isHidden }.count,
+                    "zoom": tab?.zoom ?? 1,
                     "canGoBack": tab?.canGoBack ?? false, "canGoForward": tab?.canGoForward ?? false,
                     // Every page Chromium still has: a quit waits for all to close.
                     "pages": CefRuntime.shared.pages.map { "\($0.state) \($0.isDiscarded ? "discarded " : "")\($0.url?.absoluteString ?? "")" }])

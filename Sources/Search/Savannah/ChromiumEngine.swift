@@ -32,6 +32,7 @@ enum SavannahEngine {
         // SessionCookies keeps WebKit's: off in CefKit's embedded defaults.
         configuration.persistsSessionCookies = true
         // The extensions you installed, in Chromium too (ChromiumExtensions).
+        configuration.isOffscreenRenderingEnabled = true // Extension popovers only.
         ChromiumExtensions.start(&configuration)
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
@@ -287,6 +288,15 @@ final class ChromiumPage: CefPageDelegate {
 
     /// Pages asked to close and not yet closed by Chromium.
     private static var closing: [ChromiumPage] = []
+    static func canKeep(_ old: NSView?, behind next: NSView?) -> Bool {
+        guard let old = old as? CefWindowedPageView, next is CefWindowedPageView else { return false }
+        return old.page?.state == .live && old.window != nil
+    }
+
+    static func reveal(_ view: NSView) {
+        if view is CefWindowedPageView, view.isHidden { view.isHidden = false }
+    }
+
     private var isClosing = false
 
     /// Where a page's view waits while Chromium closes the page: a window
