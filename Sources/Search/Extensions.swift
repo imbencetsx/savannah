@@ -1017,6 +1017,7 @@ final class Extensions: NSObject, ObservableObject {
 
     private func save() {
         InstalledList.write(installed, to: Extensions.list, writable: listWritable)
+        ChromiumExtensions.changed() // [savannah] Chromium's copies follow the list.
     }
 
     // MARK: - installing
@@ -2379,6 +2380,8 @@ final class Extensions: NSObject, ObservableObject {
         Extensions.clicked[id] = Date()
         Extensions.pressed[id] = Date()
         let activeBrowser = targetBrowser ?? browser
+        // [savannah] Over a Chromium tab, Chromium's copy of it (ChromiumExtensions).
+        if let activeBrowser, ChromiumExtensions.press(id, in: activeBrowser, from: anchor(for: id, in: activeBrowser)) { return } // [savannah]
         let tab = activeBrowser.flatMap { activeAdapter(of: $0, for: context, allowingPrivateFallback: false) } // [savannah]
         // "Runs on" a click: this tab's site, before the extension hears of it.
         if let page = tab?.tab { grantClick(context, on: page) }
