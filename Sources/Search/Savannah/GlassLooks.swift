@@ -6,13 +6,14 @@ import SwiftUI
 // behind left in it, dark and almost solid, a breath of warmth through it.
 // A look only sets the knobs; moving one after makes the look your own.
 enum GlassLook: String, CaseIterable, Identifiable {
-    case mac, smoky, frosted, clear
+    case mac, ardia, smoky, frosted, clear
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .mac: return "Mac"
+        case .ardia: return "Ardia"
         case .smoky: return "Smoky"
         case .frosted: return "Frosted"
         case .clear: return "Clear"
@@ -22,7 +23,8 @@ enum GlassLook: String, CaseIterable, Identifiable {
     var help: String {
         switch self {
         case .mac: return "The glass as the Mac draws it"
-        case .smoky: return "Dark, frosted and almost solid, as Ardia's sidebar"
+        case .ardia: return "Blurred hard and smoky, the desktop's colours soft through it, as Ardia's sidebar"
+        case .smoky: return "Dark, frosted and almost solid"
         case .frosted: return "Frosted all the way, a little lighter"
         case .clear: return "Barely blurred, what is behind the window in full colour"
         }
@@ -32,6 +34,8 @@ enum GlassLook: String, CaseIterable, Identifiable {
         switch self {
         case .mac:
             return .standard
+        case .ardia:
+            return GlassTune(blur: 2, saturation: 0.8, brightness: -0.3, tintAmount: 0.35, tint: "#1E1F1B")
         case .smoky:
             return GlassTune(blur: 2, saturation: 0.4, brightness: 0, tintAmount: 1, tint: "#2B2925")
         case .frosted:

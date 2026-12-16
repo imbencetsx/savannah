@@ -54,8 +54,19 @@ enum SideGlass {
     /// The white what you're on is tinted with, the glass's own tint: a
     /// breath, so it reads as chosen without turning white.
     static func white(_ role: Role, dark: Bool) -> Double {
-        clear(role) ? 0 : (dark ? 0.08 : 0.06)
+        clear(role) ? 0 : (dark ? 0.08 : 0.06) * tintAmount / standardTint
     }
+
+    // Ardia's Glass tint: how much tint lies on the sidebar's panes of
+    // glass, 0 for none, 80 % as it comes.
+    nonisolated static let tintKey = "sidebar.glass.tintAmount"
+    static let standardTint = 0.8
+
+    static var tintAmount: Double {
+        get { (Store.settings.object(forKey: tintKey) as? Double).map { min(1, max(0, $0)) } ?? standardTint }
+        set { Store.settings.set(min(1, max(0, newValue)), forKey: tintKey) }
+    }
+
 
     /// How strongly the pinned square you're on takes its favicon's colour:
     /// slightly, so it is still glass, but enough to see at a glance.
@@ -64,7 +75,7 @@ enum SideGlass {
     /// The glass's tint for what you're on: the favicon's colour for a pinned
     /// square with one, a breath of white otherwise.
     static func tint(_ role: Role, favicon colour: Color?, dark: Bool) -> Color {
-        if !clear(role), let colour { return colour.opacity(favicon(dark: dark)) }
+        if !clear(role), let colour { return colour.opacity(favicon(dark: dark) * tintAmount / standardTint) }
         return .white.opacity(white(role, dark: dark))
     }
 }

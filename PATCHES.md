@@ -197,6 +197,9 @@ much of Search savannah changes, file by file.
 | Sidebar row visibility | — | Side (`ColumnWindow.shown`) | Search's row plan and drag geometry are the base; savannah reduces the offscreen buffer and prepares a viewport around the selected tab |
 | Glass tuning's looks | GlassLooks.swift, SavannahSettings (the Looks row, the bench's `window.glass.tune.looks` and `window.glass.tuning`), SavannahSettingsControls, SpaceGlassTuning | none of Search's | Search has no Glass tuning; the looks only set savannah's knobs |
 | ⌘Q twice to quit | QuitAgain.swift, SavannahSettings (its row), SavannahSettingsControls (its switch) | App (the Quit item asks `QuitAgain.allows` first), Settings (`generalControl` draws its switch) | Search quits on the first ⌘Q, or asks with Confirm before quitting; savannah's asks for a second ⌘Q unless Confirm is on |
+| Ardia's tab hover card | TabHoverCard.swift, SavannahSettings (its row), SavannahSettingsControls (its switch), SavannahBench (`hovercard`), Tests/savannah/hover_card.py | Side.swift: SideRow's `hover` hands the pointer to the card, and the row says where it is (`TabHoverCard.Row`); Search's glance (PinPreview) is left out of rows while the card is on | Search's Preview every tab on hover shows a picture and can't be used; the card can, and stands in for it on rows. Pinned squares keep Search's glance |
+| Ardia look | ArdiaLook.swift (ArdiaMotion too), GlassLooks.swift (the Ardia look), SavannahSettings (its row, `apply`), SavannahSettingsControls | Side.swift: SideRow's `ink`; AtRestLine.swift: the title's `FadingTitle` in the marked block; TabBar.swift: `Give`'s springs | Search's ellipsis, full-ink titles and quick/settle press stay with it off |
+| The glass sidebar's tint | SideGlass.swift (`tintAmount`), SavannahSettings, SavannahSettingsControls | none of Search's | none in Search |
 
 ## Merging a new Search
 

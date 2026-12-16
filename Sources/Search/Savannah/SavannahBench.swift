@@ -216,6 +216,12 @@ enum SavannahBench {
                 }
             }
 
+        case "hovercard":
+            // Ardia's tab hover card up for a tab at once (test runs only).
+            guard Store.testing else { answer(["error": "hovercard is for test runs"]); return true }
+            guard let tab = find(request, browser) else { answer(missing(request)); return true }
+            TabHoverCard.benchShow(tab, in: browser, answer: answer)
+
         case "windowshot":
             // The window in front, as its views draw it, to a PNG at "path"
             // (test runs only): for a look at what can't be filmed.

@@ -3361,6 +3361,7 @@ private struct SideRow: View, Equatable {
         .tabMemoryTitle(tab, enabled: prefs.showsTabMemory && interactive && !editing,
                         hovering: hovering, memory: $memory)
         .onHover(perform: hover)
+        .modifier(TabHoverCard.Row(tab: tab, on: interactive)) // [savannah] Ardia's hover card
         // A pinned row's glance, as a square's (PinPreview.swift, #1834), and
         // any row's with Preview every tab on hover on (#2057).
         .modifier(SiteCardPanel.Square(id: tab.id, on: interactive && (tab.pin != nil || prefs.tabPreviews), row: true))
@@ -3388,7 +3389,8 @@ private struct SideRow: View, Equatable {
 
     private func hover(_ over: Bool) {
         hovering = over
-        if interactive, !editing, tab.pin != nil || prefs.tabPreviews { PinPreview.hover(over, tab: tab, in: browser) }
+        if interactive, !editing, !TabHoverCard.on(prefs), tab.pin != nil || prefs.tabPreviews { PinPreview.hover(over, tab: tab, in: browser) } // [savannah] the hover card in its place
+        if interactive, !editing { TabHoverCard.hover(over, tab: tab, in: browser) } // [savannah] Ardia's hover card
     }
 
     @ViewBuilder
@@ -3430,6 +3432,7 @@ private struct SideRow: View, Equatable {
     /// as a fade of its own (TitleAtRest.dim), as a sleeping title does,
     /// since the ink changes at once under the pointer.
     private var ink: Color {
+        if let ardia = ArdiaLook.ink(live: live, hovering: hovering, prefs: prefs) { return ardia } // [savannah] Ardia's softer titles
         if live || prefs.highContrastText { return Palette.ink }
         return hovering ? Palette.ink.opacity(0.7) : greys.muted
     }
