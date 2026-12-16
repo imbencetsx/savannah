@@ -182,8 +182,13 @@ struct WelcomeTitle: View {
         let line = WelcomeSerif.line(text, size: size)
         ZStack(alignment: .topLeading) {
             ForEach(Array(line.glyphs.enumerated()), id: \.offset) { index, glyph in
-                InflatedOutline(path: glyph, size: size)
+                // Each letter puffs up round its own middle as it comes.
+                let box = glyph.boundingRect
+                InflatedOutline(path: glyph, size: size, puff: shown ? 1 : 0)
                     .foregroundStyle(Palette.ink)
+                    .scaleEffect(shown ? 1 : WelcomeSerif.puffFrom,
+                                 anchor: UnitPoint(x: box.midX / max(line.size.width, 1), y: box.midY / max(line.size.height, 1)))
+                    .animation(reduceMotion ? nil : WelcomeSerif.puff.delay(Self.delay(index)), value: shown)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown ? 0 : 10)
                     .blur(radius: shown ? 0 : 6)

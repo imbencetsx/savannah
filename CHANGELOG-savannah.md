@@ -11,8 +11,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - The welcome's headings are set in Instrument Serif, inflated: drawn from
   the font's outlines with a round stroke under the fill and set tight, so
-  the letters are heavy and soft. The title keeps its letter-by-letter
-  entrance. The font (SIL Open Font License) is carried in the app.
+  the letters are heavy and soft. Each heading puffs up as it comes in,
+  from the plain serif to its full weight, swelling a little past it and
+  settling; the title does it letter by letter. Not with Reduce Motion. The font (SIL Open Font License) is carried in the app.
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.

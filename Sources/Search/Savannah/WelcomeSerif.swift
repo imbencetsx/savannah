@@ -20,6 +20,12 @@ enum WelcomeSerif {
     static let titleSize: CGFloat = 60
     static let headingSize: CGFloat = 38
 
+    /// Coming in, a heading puffs up: from the plain serif, a little
+    /// smaller, the letters swell past their weight and settle back.
+    static let puff = Animation.spring(response: 0.62, dampingFraction: 0.52)
+    /// The size it starts at, a share of its own.
+    static let puffFrom: CGFloat = 0.84
+
     private static var registered = false
 
     /// Instrument Serif made known to the app, once.
@@ -82,30 +88,48 @@ private struct Outline: Shape {
     func path(in rect: CGRect) -> Path { path }
 }
 
-/// An outline inflated: the round stroke under the fill.
-struct InflatedOutline: View {
+/// An outline inflated: the round stroke under the fill. `puff` is how far:
+/// none is the plain serif, one its full weight, past one swollen (a
+/// spring going over on its way in).
+struct InflatedOutline: View, Animatable {
     let path: Path
     let size: CGFloat
+    var puff: CGFloat = 1
+
+    var animatableData: CGFloat {
+        get { puff }
+        set { puff = newValue }
+    }
 
     var body: some View {
         ZStack {
             Outline(path: path)
-                .stroke(style: StrokeStyle(lineWidth: WelcomeSerif.inflate * size, lineCap: .round, lineJoin: .round))
+                .stroke(style: StrokeStyle(lineWidth: max(0, WelcomeSerif.inflate * size * puff), lineCap: .round, lineJoin: .round))
             Outline(path: path).fill()
         }
+        // Stroke and fill as one, so a letter fading shows no outline.
+        .compositingGroup()
     }
 }
 
-/// A welcome heading in the inflated serif.
+/// A welcome heading in the inflated serif, puffing up as it comes in.
 struct SerifHeading: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     var size: CGFloat = WelcomeSerif.headingSize
+    /// Where it grows from: a heading from its start, the title, centred,
+    /// from its middle.
+    var from: UnitPoint = .leading
+    @State private var puffed = false
 
     var body: some View {
         let line = WelcomeSerif.line(text, size: size)
-        InflatedOutline(path: line.path, size: size)
+        InflatedOutline(path: line.path, size: size, puff: puffed ? 1 : 0)
             .foregroundStyle(Palette.ink)
             .frame(width: line.size.width, height: line.size.height, alignment: .topLeading)
+            .scaleEffect(puffed ? 1 : WelcomeSerif.puffFrom, anchor: from)
+            .animation(reduceMotion ? nil : WelcomeSerif.puff.delay(0.08), value: puffed)
+            .onAppear { puffed = true }
             // The stroke's room at the start, so the letters line up with
             // the text under them.
             .padding(.leading, -(ceil(WelcomeSerif.inflate * size / 2) + 1))

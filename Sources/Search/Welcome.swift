@@ -99,7 +99,7 @@ struct WelcomePanel: View {
             VStack(spacing: 10) {
                 // [savannah] begin: the inflated serif (WelcomeSerif), letter by letter on the stage; Search: its name at 34, medium
                 if WelcomeStyle.plain {
-                    SerifHeading(text: BrowserBrand.name, size: WelcomeSerif.titleSize)
+                    SerifHeading(text: BrowserBrand.name, size: WelcomeSerif.titleSize, from: .center)
                 } else {
                     WelcomeTitle(text: BrowserBrand.name)
                 }
