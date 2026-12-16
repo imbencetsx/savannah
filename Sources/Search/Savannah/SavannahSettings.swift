@@ -163,7 +163,13 @@ enum SavannahSettings {
     ]
 
     /// One line under Glass tuning for each knob, its colour and its reset.
-    private static let tuning: [SettingsItem] = GlassKnob.allCases.map { knob in
+    private static let tuning: [SettingsItem] = [
+        SettingsItem(id: GlassLook.settingsID, group: "window", icon: "sparkles.rectangle.stack",
+                     title: "Looks", detail: "Mac, Smoky (as Ardia's sidebar), Frosted or Clear, with one click",
+                     keys: [GlassTune.settingsKey],
+                     words: ["glass tuning", "glass", "preset", "look", "ardia", "smoky", "dark", "frosted", "clear", "arc", "dia"],
+                     within: "window.glass.tuning"),
+    ] + GlassKnob.allCases.map { knob in
         SettingsItem(id: knob.id, group: "window", icon: "slider.horizontal.3",
                      title: knob.title, detail: knob.detail, keys: [GlassTune.settingsKey], words: ["glass tuning", "glass"],
                      within: "window.glass.tuning")
@@ -352,6 +358,12 @@ enum SavannahSettings {
         case "sidebar.size.reset":
             guard value as? Bool == true else { return false }
             prefs.resetSidebarSizes()
+        case "window.glass.tuning":
+            guard let on = value as? Bool else { return false }
+            prefs.glassTuning = on
+        case GlassLook.settingsID:
+            guard let name = value as? String, let look = GlassLook(rawValue: name) else { return false }
+            prefs.glassTune = look.tune
         case GlassTune.resetID:
             guard value as? Bool == true else { return false }
             prefs.glassTune = .standard

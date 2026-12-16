@@ -27,6 +27,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
   act on any page in Chromium, since only Chrome's own toolbar grants a
   page on the press. `swift test --filter ChromiumExtensionsTests`,
   `Tests/savannah/chromium_extensions.py`
+- Looks for Glass tuning, one click each, in Settings and in a space's own
+  tuning: Mac (the glass untouched), Smoky (dark, frosted and almost solid,
+  as Ardia's sidebar), Frosted and Clear. A look only sets the knobs; move
+  one after and it's your own. `swift test --filter GlassLooksTests`
+
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.
