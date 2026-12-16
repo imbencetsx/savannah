@@ -189,6 +189,7 @@ private struct SplitTabHalf: View {
 
     @Environment(\.greys) private var greys
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
+    @Environment(\.liquidTabs) private var liquid // [savannah] the focused half on Liquid Glass
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
@@ -334,7 +335,7 @@ private struct SplitTabHalf: View {
     private var ground: some View {
         if focused {
             ZStack(alignment: .leading) {
-                Rectangle().fill(greys.washOnTile)
+                Rectangle().fill(liquid ? Color.clear : greys.washOnTile) // [savannah] under the pane of Liquid Glass, the glass is its ground
                 if prefs.showsReading, !narrow {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)
@@ -342,8 +343,10 @@ private struct SplitTabHalf: View {
                 }
             }
             .clipShape(shape)
-            .overlay { ArcLiveEdge(shape: shape) } // [savannah] Arc mode's lifted row, as an ordinary one's
-            .matchedGeometryEffect(id: "live", in: pill)
+            .overlay { if !liquid { ArcLiveEdge(shape: shape) } } // [savannah] Arc mode's lifted row, as an ordinary one's; the glass is its own
+            // [savannah] The focused half as the live tab's ground, the pane of Liquid Glass gliding to it
+            // as to any row (LiquidTab.swift); in the column, the column's own glide. Search: matched "live".
+            .modifier(LiveMatch(id: stacked ? LivePill.id(browser) : "live", in: pill, tab: tab.id))
         } else if browser.selectedTabIDs.contains(tab.id) {
             shape.fill(greys.washOnTile)
         } else if hovering {

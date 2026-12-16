@@ -9,6 +9,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Split tabs on Liquid Glass: with Liquid Glass tabs on, the page in
+  front in a split wears the same pane of glass as any tab you're on, and
+  the glass glides between a split and the rows around it.
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.
