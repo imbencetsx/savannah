@@ -441,8 +441,30 @@ enum ChromiumTransfer {
         let sameSite: CefProfile.Cookie.SameSite =
             policy == "strict" ? .strict : policy == "lax" ? .lax
             : cookie.isSecure ? .none : .unspecified
-        return CefProfile.Cookie(name: cookie.name, value: cookie.value, domain: cookie.domain,
+        // A host cookie (WebKit writes its host without a leading dot) is
+        // set with no domain, for its URL: given a domain, Chromium makes a
+        // domain cookie of it, sent to subdomains, a second cookie of the
+        // same name beside the site's own (Google then says cookies are
+        // off), and refuses a `__Host-` one outright.
+        return CefProfile.Cookie(name: cookie.name, value: cookie.value,
+                                 domain: isHostCookie(cookie.domain) ? "" : cookie.domain,
                                  path: cookie.path.isEmpty ? "/" : cookie.path, isSecure: cookie.isSecure,
                                  isHTTPOnly: cookie.isHTTPOnly, expirationDate: cookie.expiresDate, sameSite: sameSite)
+    }
+
+    /// Whether a cookie's domain, as WebKit or Chromium write it, is a
+    /// host's own: no leading dot.
+    nonisolated static func isHostCookie(_ domain: String) -> Bool { !domain.hasPrefix(".") }
+
+    /// The URL Chromium sets a WebKit cookie for: its host (or domain), by
+    /// HTTPS when it is secure, and its path.
+    nonisolated static func url(for cookie: HTTPCookie) -> URL? {
+        let host = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+        guard !host.isEmpty else { return nil }
+        var parts = URLComponents()
+        parts.scheme = cookie.isSecure ? "https" : "http"
+        parts.host = host
+        parts.path = cookie.path.isEmpty ? "/" : (cookie.path.hasPrefix("/") ? cookie.path : "/" + cookie.path)
+        return parts.url
     }
 }

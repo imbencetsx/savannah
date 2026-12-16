@@ -31,6 +31,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
   tuning: Mac (the glass untouched), Smoky (dark, frosted and almost solid,
   as Ardia's sidebar), Frosted and Clear. A look only sets the knobs; move
   one after and it's your own. `swift test --filter GlassLooksTests`
+- Google no longer says cookies are off after signing in with Chromium:
+  a site's own (host) cookie carried from WebKit is set in Chromium as a
+  host cookie, not as a second cookie of the same name for every
+  subdomain, and `__Host-` cookies are carried too. The doubles an earlier
+  build made are taken away from both WebKit and Chromium once.
+  `python3 Tests/savannah/chromium_cookies.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot

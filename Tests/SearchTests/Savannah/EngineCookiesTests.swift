@@ -66,3 +66,40 @@ final class EngineCookiesTests: XCTestCase {
         XCTAssertTrue(session.isSessionOnly)
     }
 }
+
+@MainActor
+final class EngineCookiesHostTests: XCTestCase {
+    func testHostCookieGoesToChromiumWithoutADomain() throws {
+        let host = try XCTUnwrap(HTTPCookie(properties: [.name: "__Host-GAPS", .value: "1", .domain: "accounts.google.com",
+                                                         .path: "/", .secure: "TRUE"]))
+        let made = try XCTUnwrap(ChromiumTransfer.chromium(host))
+        XCTAssertEqual(made.domain, "", "a host cookie set with a domain becomes a domain cookie")
+        XCTAssertEqual(ChromiumTransfer.url(for: host)?.absoluteString, "https://accounts.google.com/")
+    }
+
+    func testDomainCookieKeepsItsDomain() throws {
+        let shared = try XCTUnwrap(HTTPCookie(properties: [.name: "SID", .value: "1", .domain: ".google.com", .path: "/"]))
+        XCTAssertEqual(ChromiumTransfer.chromium(shared)?.domain, ".google.com")
+        XCTAssertEqual(ChromiumTransfer.url(for: shared)?.absoluteString, "http://google.com/")
+    }
+
+    func testStraysAreTheDomainDoublesOfHostCookies() {
+        let strays = EngineCookies.strays([
+            ("NID", "accounts.google.com", "/", "1"), ("NID", ".accounts.google.com", "/", "1"),
+            ("SID", ".google.com", "/", "2"),
+            ("a", "example.com", "/", "3"), ("a", ".example.com", "/x", "3"),
+            ("__Host-GAPS", "accounts.google.com", "/", "new"), ("__Host-GAPS", ".accounts.google.com", "/", "old"),
+        ])
+        XCTAssertEqual(strays, [EngineCookies.same("NID", ".accounts.google.com", "/"),
+                                EngineCookies.same("__Host-GAPS", ".accounts.google.com", "/")])
+    }
+
+    /// A site's own domain cookie beside its host cookie, with a value of
+    /// its own (a sign-in shared with its subdomains), stays.
+    func testASitesOwnDomainCookieStays() {
+        let strays = EngineCookies.strays([
+            ("session", "example.com", "/", "host"), ("session", ".example.com", "/", "shared"),
+        ])
+        XCTAssertTrue(strays.isEmpty)
+    }
+}
