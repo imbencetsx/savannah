@@ -172,25 +172,40 @@ final class EngineCookies {
         let inWebKit = await store.httpCookieStore.allCookies()
         guard let inChromium = try? await profile.cookies() else { return }
         // The site's own (the host cookie) on either side stands for both.
-        let strays = Self.strays(inWebKit.map { ($0.name, $0.domain, $0.path) }
-                                 + inChromium.map { ($0.name, $0.domain, $0.path) })
+        let strays = Self.strays(inWebKit.map { ($0.name, $0.domain, $0.path, $0.value) }
+                                 + inChromium.map { ($0.name, $0.domain, $0.path, $0.value) })
+        var deleted = false
         for cookie in inWebKit where strays.contains(Self.same(cookie.name, cookie.domain, cookie.path)) {
             await store.httpCookieStore.deleteCookie(cookie)
+            deleted = true
         }
+        // A store made by identifier says nothing of what was taken from it.
+        if deleted { SessionCookies.copied(into: store) }
         if inChromium.contains(where: { strays.contains(Self.same($0.name, $0.domain, $0.path)) }) {
-            _ = try? await profile.deleteCookies { strays.contains(Self.same($0.name, $0.domain, $0.path)) }
-            try? await profile.flushCookies()
+            // Not done until Chromium's are gone too: tried again next time,
+            // or the next comparison would carry them back into WebKit.
+            do {
+                _ = try await profile.deleteCookies { strays.contains(Self.same($0.name, $0.domain, $0.path)) }
+                try await profile.flushCookies()
+            } catch { return }
         }
         Store.settings.set(true, forKey: repairKey)
     }
 
-    /// The domain cookies `.host` with a host cookie `host` of the same
-    /// name and path beside them: the doubles to take away.
-    nonisolated static func strays(_ cookies: [(name: String, domain: String, path: String)]) -> Set<String> {
-        let hosts = Set(cookies.filter { !$0.domain.hasPrefix(".") }.map { same($0.name, $0.domain, $0.path) })
+    /// The domain cookies `.host` that are doubles of a host cookie `host`
+    /// of the same name and path beside them: the same value (a copy), or
+    /// a `__Host-` name, which a site can't give a domain at all. A domain
+    /// cookie a site set beside its host cookie, with a value of its own,
+    /// is the site's and stays.
+    nonisolated static func strays(_ cookies: [(name: String, domain: String, path: String, value: String)]) -> Set<String> {
+        var hostValues: [String: Set<String>] = [:]
+        for cookie in cookies where !cookie.domain.hasPrefix(".") {
+            hostValues[same(cookie.name, cookie.domain, cookie.path), default: []].insert(cookie.value)
+        }
         return Set(cookies.compactMap { cookie -> String? in
             guard cookie.domain.hasPrefix("."),
-                  hosts.contains(same(cookie.name, String(cookie.domain.dropFirst()), cookie.path)) else { return nil }
+                  let values = hostValues[same(cookie.name, String(cookie.domain.dropFirst()), cookie.path)],
+                  cookie.name.hasPrefix("__Host-") || values.contains(cookie.value) else { return nil }
             return same(cookie.name, cookie.domain, cookie.path)
         })
     }

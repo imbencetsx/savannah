@@ -85,10 +85,21 @@ final class EngineCookiesHostTests: XCTestCase {
 
     func testStraysAreTheDomainDoublesOfHostCookies() {
         let strays = EngineCookies.strays([
-            ("NID", "accounts.google.com", "/"), ("NID", ".accounts.google.com", "/"),
-            ("SID", ".google.com", "/"),
-            ("a", "example.com", "/"), ("a", ".example.com", "/x"),
+            ("NID", "accounts.google.com", "/", "1"), ("NID", ".accounts.google.com", "/", "1"),
+            ("SID", ".google.com", "/", "2"),
+            ("a", "example.com", "/", "3"), ("a", ".example.com", "/x", "3"),
+            ("__Host-GAPS", "accounts.google.com", "/", "new"), ("__Host-GAPS", ".accounts.google.com", "/", "old"),
         ])
-        XCTAssertEqual(strays, [EngineCookies.same("NID", ".accounts.google.com", "/")])
+        XCTAssertEqual(strays, [EngineCookies.same("NID", ".accounts.google.com", "/"),
+                                EngineCookies.same("__Host-GAPS", ".accounts.google.com", "/")])
+    }
+
+    /// A site's own domain cookie beside its host cookie, with a value of
+    /// its own (a sign-in shared with its subdomains), stays.
+    func testASitesOwnDomainCookieStays() {
+        let strays = EngineCookies.strays([
+            ("session", "example.com", "/", "host"), ("session", ".example.com", "/", "shared"),
+        ])
+        XCTAssertTrue(strays.isEmpty)
     }
 }
