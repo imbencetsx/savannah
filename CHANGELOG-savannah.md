@@ -37,6 +37,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
   subdomain, and `__Host-` cookies are carried too. The doubles an earlier
   build made are taken away from both WebKit and Chromium once.
   `python3 Tests/savannah/chromium_cookies.py`
+- The Search button over selected words stays away from a page with its
+  own popup over a selection, as Claude's and Medium's: one the page puts up
+  beside the words while they are chosen, at once or a moment later, or
+  shows by a class on its container, and the button doesn't come, or goes. `python3 Tests/savannah/selection_popup.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
