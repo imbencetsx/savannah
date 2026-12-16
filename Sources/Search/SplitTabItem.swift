@@ -344,9 +344,10 @@ private struct SplitTabHalf: View {
             }
             .clipShape(shape)
             .overlay { if !liquid { ArcLiveEdge(shape: shape) } } // [savannah] Arc mode's lifted row, as an ordinary one's; the glass is its own
-            // [savannah] The focused half as the live tab's ground, the pane of Liquid Glass gliding to it
-            // as to any row (LiquidTab.swift); in the column, the column's own glide. Search: matched "live".
+            // [savannah] begin: the focused half as the live tab's ground, the pane of Liquid Glass gliding
+            // to it as to any row (LiquidTab.swift); in the column, the column's own glide. Search: matched "live".
             .modifier(LiveMatch(id: stacked ? LivePill.id(browser) : "live", in: pill, tab: tab.id))
+            // [savannah] end
         } else if browser.selectedTabIDs.contains(tab.id) {
             shape.fill(greys.washOnTile)
         } else if hovering {
