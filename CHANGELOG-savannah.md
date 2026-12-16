@@ -11,8 +11,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - The welcome's headings are set in Instrument Serif, inflated: drawn from
   the font's outlines with a round stroke under the fill and set tight, so
-  the letters are heavy and soft. The title keeps its letter-by-letter
-  entrance. The font (SIL Open Font License) is carried in the app.
+  the letters are heavy and soft. Each heading puffs up as it comes in,
+  from the plain serif to its full weight, swelling a little past it and
+  settling; the title does it letter by letter. Not with Reduce Motion.
+  The font (SIL Open Font License) is carried in the app.
 - Split tabs on Liquid Glass: with Liquid Glass tabs on, the page in
   front in a split wears the same pane of glass as any tab you're on, and
   the glass glides between a split and the rows around it.
