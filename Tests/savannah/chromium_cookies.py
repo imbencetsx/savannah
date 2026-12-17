@@ -13,12 +13,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import split_view as sv
 
 sv.use("chromium-cookies")
+requests = []
 
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
+        requests.append((self.path, self.headers.get("Cookie", "")))
         body = b"<!doctype html><title>Page</title><p>cookies</p><script>document.title = (window.chrome ? 'Chromium' : 'WebKit') + location.pathname;</script>"
         self.send_response(200)
+        if self.path == "/rotate":
+            self.send_header("Set-Cookie", "login=rotated; HttpOnly; Path=/; Max-Age=600")
+            self.send_header("Set-Cookie", "logout=; Path=/; Max-Age=0")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -98,8 +104,48 @@ def main():
             opened(base)
             wait("the session cookie over a relaunch", lambda: jar("chromium").get("session") == "s1" and jar("webkit").get("session") == "s1")
             assert "fromChromium" not in jar("webkit") and "fromWebKit" not in jar("chromium"), "a sign-out came back"
-            print(f"Passed: cookies made, changed and taken away carried both ways ({took:.0f}s for six), "
-                  "and a session cookie kept in Chromium over a relaunch.")
+            # Switch off without waiting for the four-second poll. WebKit
+            # should receive the last change before it sends a request.
+            page("document.cookie='login=original; path=/; max-age=86400'; document.cookie='logout=yes; path=/; max-age=86400'; 1")
+            sv.cmd({"do": "settings", "set": "general.engine", "value": False})
+            sv.quit()
+            sv.launch()
+            sv.sp("open", url=base + "/rotate")
+            wait("WebKit rotation", lambda: jar("webkit").get("login") == "rotated")
+            first = next(header for path, header in requests if path == "/rotate")
+            assert "login=original" in first and "logout=yes" in first, first
+            sv.cmd({"do": "settings", "set": "general.engine", "value": True})
+            sv.quit()
+            sv.launch()
+            sv.sp("open", url=base + "/after")
+            wait("Chromium first request", lambda: any(path == "/after" for path, _ in requests))
+            first = next(header for path, header in requests if path == "/after")
+            assert "login=rotated" in first and "logout=" not in first, first
+            assert "login=original" not in first and first.count("login=") == 1, first
+            assert "rotated" not in page("document.cookie"), "HttpOnly lost"
+            # A later navigation in the same run must sync too.
+            engine("setwebkitcookie", name="now", value="fresh", domain="127.0.0.1")
+            sv.sp("open", url=base + "/next")
+            wait("next request", lambda: any(path == "/next" for path, _ in requests))
+            assert "now=fresh" in next(header for path, header in requests if path == "/next")
+            assert engine("clearsites")["cleared"]
+            assert not jar("webkit") and not jar("chromium"), "Sign out left live cookies"
+            page("document.cookie='offline=before; path=/; max-age=86400'; 1")
+            sv.cmd({"do": "settings", "set": "general.engine", "value": False})
+            sv.quit()
+            sv.launch()
+            sv.sp("open", url=base + "/offline")
+            wait("last cookie in WebKit", lambda: jar("webkit").get("offline") == "before")
+            assert engine("clearsites")["cleared"]
+            sv.cmd({"do": "settings", "set": "general.engine", "value": True})
+            sv.quit()
+            sv.launch()
+            sv.sp("open", url=base + "/clean")
+            wait("request after offline clear", lambda: any(path == "/clean" for path, _ in requests))
+            assert not next(header for path, header in requests if path == "/clean")
+            assert not jar("webkit") and not jar("chromium"), "Signed-out cookies came back"
+            print(f"Passed bidirectional sync ({took:.0f}s), host scope, session restore, immediate switches, "
+                  "HttpOnly rotation, offline logout, and full clears with Chromium on and off.")
         finally:
             sv.quit()
             sv.wipe()

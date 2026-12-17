@@ -1,5 +1,6 @@
 import AppKit
 import CefKit
+import CryptoKit
 import Foundation
 import WebKit
 
@@ -13,15 +14,12 @@ import WebKit
 // video, Spoof Mode, Open Copy in WebKit) is still signed in, and so is
 // WebKit when Chromium is turned off again.
 //
-// What each side last agreed on (`base`, this launch only) says which side
-// changed: a cookie changed on one side and not the other goes over; gone
-// from one side and unchanged on the other, it goes from the other too.
-// Changed on both, or met for the first time on both with different values,
-// the one that lasts longer wins, Chromium's when they last alike (it is
-// the one being used). A cookie never agreed on this launch is never
-// deleted: at launch either side may not have all of its own back yet.
+// Only a value actually observed in both jars can later be signed out.
+// Keep salted fingerprints across launches so switching back after using
+// WebKit alone can distinguish a rotated sign-in from Chromium's stale one.
+// Never infer a deletion from a missing session cookie during startup.
 //
-// Compared by name, domain and path; only the value counts as a change.
+// Compared by name, domain and path. Renewals can change just the expiry.
 // Polled, because WebKit announces no change in a store made by identifier
 // (SessionCookies.swift) and Chromium announces none at all.
 
@@ -49,20 +47,86 @@ final class EngineCookies {
         return pair
     }
 
-    /// Compares `store`'s pair now (before a tab changes engine): done once
-    /// that is over, or at once for a store with none.
     static func syncNow(_ store: WKWebsiteDataStore) async {
-        guard let pair = pairs[key(store)] else { return }
-        _ = await pair.first.value
-        await pair.sync()
+        await pairs[key(store)]?.sync()
+    }
+
+    static func canNavigate(_ store: WKWebsiteDataStore) -> Bool {
+        guard let pair = pairs[key(store)] else { return false }
+        return pair.active && !pair.opening && !Store.settings.bool(forKey: clearKey(key(store)))
+    }
+
+    /// Wait for WebKit's restore before reading either jar.
+    static func beforeWebKitLoad(in store: WKWebsiteDataStore, _ go: @escaping @MainActor () -> Void) {
+        SharedSignIns.beforeLoad(in: store) {
+            guard let pair = pairs[key(store)] else { return go() }
+            Task {
+                await pair.sync()
+                go()
+            }
+        }
+    }
+
+    static func webKitOpened(_ store: WKWebsiteDataStore) {
+        guard store.isPersistent, !SavannahEngine.running else { return }
+        Store.settings.set(true, forKey: "savannah.cookies.webKitOnly." + key(store))
     }
 
     static func syncAll() {
-        // Once a quit is under way Chromium is closing: nothing more is
-        // written to it, or read from it.
         guard !Browsers.quitting else { return }
+        for pair in pairs.values where pair.running == nil { Task { await pair.sync() } }
+    }
+
+    /// CefApplication shuts Chromium down before the AppKit quit delegate.
+    /// Start while both engines still run, even if a poll is in flight.
+    static func leavingChromium() {
+        guard SavannahEngine.running else { return }
         for pair in pairs.values { Task { await pair.sync() } }
     }
+
+    static func quit() {
+        guard SavannahEngine.running, !pairs.isEmpty else { return NSApp.terminate(nil) }
+        var finished = false
+        let finish: @MainActor () -> Void = {
+            guard !finished else { return }
+            finished = true
+            NSApp.terminate(nil)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + SessionCookies.quitLimit) { finish() }
+        Task {
+            for pair in Array(pairs.values) where !finished { await pair.sync() }
+            finish()
+        }
+    }
+
+    /// Sign out even when Chromium is off or this profile has no open tabs.
+    /// The marker survives a shutdown or failed delete until a flush succeeds.
+    static func clear(_ store: WKWebsiteDataStore, then done: @escaping @MainActor () -> Void) {
+        guard store.isPersistent else { return done() }
+        let id = key(store)
+        Store.settings.set(true, forKey: clearKey(id))
+        try? FileManager.default.removeItem(at: ledger(id))
+        guard SavannahEngine.running else { return done() }
+        let profile = store.identifier.map { CefProfile.persistent(id: $0.uuidString.lowercased()) } ?? .default
+        guard let pair = pair(store, profile) else { return done() }
+        pair.clearing += 1
+        Task {
+            await pair.running?.value
+            pair.base = [:]
+            pair.lifetimes = [:]
+            try? FileManager.default.removeItem(at: ledger(id))
+            await pair.clearChromiumIfNeeded()
+            done()
+        }
+    }
+
+    static func cleared(_ store: WKWebsiteDataStore) {
+        guard let pair = pairs[key(store)], pair.clearing > 0 else { return }
+        pair.clearing -= 1
+    }
+
+    private static func clearKey(_ id: String) -> String { "savannah.cookies.clear." + id }
+    private static func ledger(_ id: String) -> URL { Store.file("engine-agreement-" + id + ".json") }
 
     private static func watch() {
         guard !watching else { return }
@@ -83,131 +147,207 @@ final class EngineCookies {
     let profile: CefProfile
     /// Each cookie's value as both sides last had it, this launch.
     private(set) var base: [String: String] = [:]
-    private var running: Task<Int, Never>?
-    /// The first comparison, once WebKit's session cookies of the last run
-    /// are back: what it carried into Chromium, for its first page.
-    private(set) var first: Task<Int, Never>!
+    private var lifetimes: [String: Lifetime] = [:]
+    private var running: Task<Void, Never>?
+    private var queued: Task<Void, Never>?
+    private var clearing = 0
+    private var opening = true
 
     private init(store: WKWebsiteDataStore, profile: CefProfile) {
         self.store = store
         self.profile = profile
-        first = Task { @MainActor [weak self] in
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                SessionCookies.beforeLoad(in: store) { done.resume() }
-            }
-            return await self?.sync() ?? 0
-        }
+        SessionCookies.keep(store)
     }
 
-    /// One comparison; one at a time, a second asked for while one runs
-    /// waits for it and runs after. Answers how many went into Chromium.
+    /// Concurrent navigations share a pass queued after any current read.
+    func sync() async {
+        if let queued { return await queued.value }
+        let previous = running
+        let next = Task { @MainActor in
+            await previous?.value
+            queued = nil
+            await compare()
+            if queued == nil { running = nil }
+        }
+        queued = next
+        running = next
+        await next.value
+    }
+
     @discardableResult
-    func sync() async -> Int {
-        let before = running
-        let run = Task { @MainActor () -> Int in
-            _ = await before?.value
-            return await compare()
-        }
-        running = run
-        return await run.value
+    private func clearChromiumIfNeeded() async -> Bool {
+        let marker = Self.clearKey(Self.key(store))
+        guard Store.settings.bool(forKey: marker) else { return true }
+        do {
+            try await profile.deleteCookies()
+            try await profile.flushCookies()
+            Store.settings.removeObject(forKey: marker)
+            return true
+        } catch { return false }
     }
 
-    private func compare() async -> Int {
-        guard !Browsers.quitting else { return 0 }
-        await repairOnce()
-        let webkit = Dictionary(
-            (await store.httpCookieStore.allCookies()).compactMap { cookie in
-                Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
-            }, uniquingKeysWith: { a, _ in a })
-        guard let listed = try? await profile.cookies() else { return 0 }
-        let chromium = Dictionary(
-            listed.compactMap { cookie in
-                Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
-            }, uniquingKeysWith: { a, _ in a })
-        let plan = Self.plan(webkit: webkit.mapValues { Side(value: $0.value, expires: $0.expiresDate) },
-                             chromium: chromium.mapValues { Side(value: $0.value, expires: $0.expirationDate) },
-                             base: base)
-        var toChromium = 0, toWebKit = 0
-        // A quit that began while both sides were read leaves them be.
-        guard !Browsers.quitting else { return 0 }
+    private func webKitJar() async -> [String: HTTPCookie] {
+        Dictionary((await store.httpCookieStore.allCookies()).compactMap { cookie in
+            Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
+        }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func chromiumJar() async throws -> [String: CefProfile.Cookie] {
+        Dictionary((try await profile.cookies()).compactMap { cookie in
+            Self.usable(cookie).map { (Self.same(cookie.name, cookie.domain, cookie.path), $0) }
+        }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private var active: Bool { SavannahEngine.running && !Browsers.quitting && clearing == 0 }
+
+    private func compare() async {
+        guard active, await clearChromiumIfNeeded() else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            SessionCookies.beforeLoad(in: store) { done.resume() }
+        }
+        guard active, !SessionCookies.restoring(store) else { return }
+        guard await repairOnce() else { return }
+        let webkit = await webKitJar()
+        guard let chromium = try? await chromiumJar(), active else { return }
+        let w = webkit.mapValues { Side(value: $0.value, expires: $0.expiresDate) }
+        let c = chromium.mapValues { Side(value: $0.value, expires: $0.expirationDate) }
+        let id = Self.key(store)
+        let file = Self.ledger(id)
+        let marker = "savannah.cookies.webKitOnly." + id
+        if opening {
+            let previous = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Agreement.self, from: $0) }
+            base = previous?.restore(webkit: w, chromium: c, webKitOnly: Store.settings.bool(forKey: marker)) ?? [:]
+        }
+        let plan = Self.plan(webkit: w, chromium: c, base: base, lifetimes: lifetimes)
+        let changedChromium = !plan.toChromium.isEmpty || !plan.deleteInChromium.isEmpty
+        let changedWebKit = !plan.toWebKit.isEmpty || !plan.deleteInWebKit.isEmpty
+        if !opening && !changedChromium && !changedWebKit && base == plan.base { return }
         for key in plan.toChromium {
-            guard let cookie = webkit[key], let made = ChromiumTransfer.chromium(cookie),
+            guard active, let cookie = webkit[key], let made = ChromiumTransfer.chromium(cookie),
                   let url = ChromiumTransfer.url(for: cookie) else { continue }
-            if (try? await profile.setCookie(made, for: url)) != nil { toChromium += 1 }
+            try? await profile.setCookie(made, for: url)
         }
-        for key in plan.toWebKit {
-            guard let cookie = chromium[key].flatMap(Self.webkit) else { continue }
-            await store.httpCookieStore.setCookie(cookie)
-            toWebKit += 1
+        if !plan.deleteInChromium.isEmpty, active {
+            // One enumeration, matching only the values we actually saw.
+            let gone = chromium.filter { plan.deleteInChromium.contains($0.key) }
+            _ = try? await profile.deleteCookies {
+                gone[Self.same($0.name, $0.domain, $0.path)]?.value == $0.value
+            }
         }
-        for key in plan.deleteInChromium {
-            guard let gone = chromium[key] else { continue }
-            _ = try? await profile.deleteCookies { $0.name == gone.name && $0.domain == gone.domain && $0.path == gone.path }
+        if changedWebKit, active {
+            // Chromium writes can take a while. Don't overwrite a cookie
+            // that WebKit renewed while those writes were in flight.
+            let current = await webKitJar()
+            for key in plan.toWebKit {
+                guard active, current[key]?.value == webkit[key]?.value,
+                      let cookie = chromium[key].flatMap(Self.webkit) else { continue }
+                await store.httpCookieStore.setCookie(cookie)
+            }
+            for key in plan.deleteInWebKit {
+                guard active, let gone = current[key], gone.value == webkit[key]?.value else { continue }
+                await store.httpCookieStore.deleteCookie(gone)
+            }
+            if active { SessionCookies.copied(into: store) }
         }
-        for key in plan.deleteInWebKit {
-            guard let gone = webkit[key] else { continue }
-            await store.httpCookieStore.deleteCookie(gone)
-            toWebKit += 1
+        if changedChromium, active { try? await profile.flushCookies() }
+        // A rejected set is not a subsequent sign-out. A rejected delete
+        // must be retried instead of copying the old cookie back.
+        guard active else { return }
+        let afterW = changedWebKit ? await webKitJar() : webkit
+        guard let afterC = changedChromium ? try? await chromiumJar() : chromium, active else { return }
+        let confirmed = Self.confirmed(webkit: afterW.mapValues(\.value), chromium: afterC.mapValues(\.value), base: base)
+        if opening || confirmed != base {
+            if confirmed.isEmpty {
+                try? FileManager.default.removeItem(at: file)
+            } else if let data = try? JSONEncoder().encode(Agreement(confirmed)) {
+                try? data.write(to: file, options: .atomic)
+            }
         }
-        base = plan.base
-        // A store made by identifier says nothing of what was set in it:
-        // its session cookies are kept as a page finishing would have them.
-        if toWebKit > 0 { SessionCookies.copied(into: store) }
-        if toChromium > 0 || !plan.deleteInChromium.isEmpty { try? await profile.flushCookies() }
-        return toChromium
+        lifetimes = Dictionary(uniqueKeysWithValues: confirmed.compactMap { key, value -> (String, Lifetime)? in
+            guard let w = afterW[key], let c = afterC[key], w.value == value, c.value == value else { return nil }
+            return (key, Lifetime(webkit: w.expiresDate, chromium: c.expirationDate))
+        })
+        base = confirmed
+        if opening { Store.settings.removeObject(forKey: marker) }
+        opening = false
+    }
+
+    nonisolated static func confirmed(webkit: [String: String], chromium: [String: String],
+                                      base: [String: String]) -> [String: String] {
+        var result = base.filter { webkit[$0.key] != nil || chromium[$0.key] != nil }
+        for (key, value) in webkit where chromium[key] == value { result[key] = value }
+        return result
+    }
+
+    /// No cookie names, sites or values are saved. Matching an old value
+    /// tells us which side rotated, even when its new expiry is shorter.
+    struct Agreement: Codable {
+        private let salt: UUID
+        private let digests: Set<Data>
+
+        init(_ values: [String: String]) {
+            let salt = UUID()
+            self.salt = salt
+            digests = Set(values.map { Self.digest(salt, $0.key, $0.value) })
+        }
+
+        private static func digest(_ salt: UUID, _ key: String, _ value: String) -> Data {
+            Data(SHA256.hash(data: Data((salt.uuidString + key + "\0" + value).utf8)))
+        }
+
+        func restore(webkit: [String: Side], chromium: [String: Side], webKitOnly: Bool) -> [String: String] {
+            var result: [String: String] = [:]
+            for (key, c) in chromium {
+                guard let w = webkit[key] else {
+                    // Only a known, persistent cookie missing after a
+                    // WebKit-only run is evidence of an offline sign-out.
+                    if webKitOnly, c.expires != nil, digests.contains(Self.digest(salt, key, c.value)) {
+                        result[key] = c.value
+                    }
+                    continue
+                }
+                guard w.value != c.value else { continue }
+                if digests.contains(Self.digest(salt, key, c.value)) { result[key] = c.value }
+                else if digests.contains(Self.digest(salt, key, w.value)) { result[key] = w.value }
+            }
+            return result
+        }
     }
 
     // MARK: Repairing
 
-    /// Where the doubles an earlier savannah made are taken away, once a
-    /// store: it set WebKit's host cookies in Chromium with their host as
-    /// a domain, which made each a domain cookie, `.accounts.google.com`
-    /// beside the site's own `accounts.google.com`, and carried that back
-    /// into WebKit too. Two of a name with different values is what Google
-    /// reads as cookies turned off.
-    private var repairKey: String { "savannah.cookies.hostRepair.\(Self.key(store))" }
+    /// Earlier builds could turn a host cookie into a domain cookie.
+    /// Only remove invalid __Host- domain cookies. For other names, a
+    /// matching host cookie gives no proof the site didn't set both.
+    private var repairKey: String { "savannah.cookies.invalidHostRepair.\(Self.key(store))" }
 
-    private func repairOnce() async {
-        guard !Store.settings.bool(forKey: repairKey) else { return }
-        let inWebKit = await store.httpCookieStore.allCookies()
-        guard let inChromium = try? await profile.cookies() else { return }
-        // The site's own (the host cookie) on either side stands for both.
-        let strays = Self.strays(inWebKit.map { ($0.name, $0.domain, $0.path, $0.value) }
-                                 + inChromium.map { ($0.name, $0.domain, $0.path, $0.value) })
-        var deleted = false
-        for cookie in inWebKit where strays.contains(Self.same(cookie.name, cookie.domain, cookie.path)) {
-            await store.httpCookieStore.deleteCookie(cookie)
-            deleted = true
-        }
-        // A store made by identifier says nothing of what was taken from it.
-        if deleted { SessionCookies.copied(into: store) }
-        if inChromium.contains(where: { strays.contains(Self.same($0.name, $0.domain, $0.path)) }) {
-            // Not done until Chromium's are gone too: tried again next time,
-            // or the next comparison would carry them back into WebKit.
-            do {
-                _ = try await profile.deleteCookies { strays.contains(Self.same($0.name, $0.domain, $0.path)) }
-                try await profile.flushCookies()
-            } catch { return }
+    private func repairOnce() async -> Bool {
+        guard !Store.settings.bool(forKey: repairKey) else { return true }
+        do {
+            let chromium = try await profile.cookies()
+            if chromium.contains(where: { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }) {
+                _ = try await profile.deleteCookies { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }
+                let remaining = try await profile.cookies()
+                guard !remaining.contains(where: { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }) else { return false }
+            }
+            // Flush even on retry if a prior delete succeeded but its flush failed.
+            try await profile.flushCookies()
+        } catch { return false }
+
+        let jar = store.httpCookieStore
+        let invalid = await jar.allCookies().filter { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }
+        if !invalid.isEmpty {
+            for cookie in invalid { await jar.deleteCookie(cookie) }
+            SessionCookies.copied(into: store)
+            guard await jar.allCookies().allSatisfy({ !Self.invalidHostCookie(name: $0.name, domain: $0.domain) })
+            else { return false }
         }
         Store.settings.set(true, forKey: repairKey)
+        return true
     }
 
-    /// The domain cookies `.host` that are doubles of a host cookie `host`
-    /// of the same name and path beside them: the same value (a copy), or
-    /// a `__Host-` name, which a site can't give a domain at all. A domain
-    /// cookie a site set beside its host cookie, with a value of its own,
-    /// is the site's and stays.
-    nonisolated static func strays(_ cookies: [(name: String, domain: String, path: String, value: String)]) -> Set<String> {
-        var hostValues: [String: Set<String>] = [:]
-        for cookie in cookies where !cookie.domain.hasPrefix(".") {
-            hostValues[same(cookie.name, cookie.domain, cookie.path), default: []].insert(cookie.value)
-        }
-        return Set(cookies.compactMap { cookie -> String? in
-            guard cookie.domain.hasPrefix("."),
-                  let values = hostValues[same(cookie.name, String(cookie.domain.dropFirst()), cookie.path)],
-                  cookie.name.hasPrefix("__Host-") || values.contains(cookie.value) else { return nil }
-            return same(cookie.name, cookie.domain, cookie.path)
-        })
+    nonisolated static func invalidHostCookie(name: String, domain: String) -> Bool {
+        name.hasPrefix("__Host-") && domain.hasPrefix(".")
     }
 
     // MARK: Deciding
@@ -215,6 +355,13 @@ final class EngineCookies {
     struct Side: Equatable {
         var value: String
         var expires: Date?
+    }
+
+    /// Remember the expiry each engine actually accepted. Rounding and
+    /// lifetime caps can differ even after a successful write.
+    struct Lifetime: Equatable {
+        var webkit: Date?
+        var chromium: Date?
     }
 
     struct Plan: Equatable {
@@ -228,15 +375,21 @@ final class EngineCookies {
 
     /// What goes which way, from what each side has and what they last
     /// agreed on.
-    nonisolated static func plan(webkit: [String: Side], chromium: [String: Side], base: [String: String]) -> Plan {
+    nonisolated static func plan(webkit: [String: Side], chromium: [String: Side], base: [String: String],
+                                 lifetimes: [String: Lifetime] = [:]) -> Plan {
         var plan = Plan()
         for key in Set(webkit.keys).union(chromium.keys).union(base.keys) {
             let w = webkit[key], c = chromium[key], agreed = base[key]
+            let wRenewed = lifetimes[key].map { $0.webkit != w?.expires } ?? false
+            let cRenewed = lifetimes[key].map { $0.chromium != c?.expires } ?? false
             switch (w, c) {
             case let (w?, c?) where w.value == c.value:
+                if w.expires != c.expires, wRenewed != cRenewed {
+                    if wRenewed { plan.toChromium.insert(key) } else { plan.toWebKit.insert(key) }
+                }
                 plan.base[key] = w.value
             case let (w?, nil):
-                if agreed == w.value {
+                if agreed == w.value && !wRenewed {
                     // Unchanged here, gone there: signed out there.
                     plan.deleteInWebKit.insert(key)
                 } else {
@@ -244,7 +397,7 @@ final class EngineCookies {
                     plan.base[key] = w.value
                 }
             case let (nil, c?):
-                if agreed == c.value {
+                if agreed == c.value && !cRenewed {
                     plan.deleteInChromium.insert(key)
                 } else {
                     plan.toWebKit.insert(key)
@@ -288,14 +441,16 @@ final class EngineCookies {
     /// A cookie worth carrying: named, not expired, and not partitioned to
     /// one embedding site (WebKit's own; Chromium lists those unmarked).
     nonisolated static func usable(_ cookie: HTTPCookie) -> HTTPCookie? {
-        guard !cookie.name.isEmpty, cookie.expiresDate.map({ $0 > Date() }) ?? true,
+        guard !cookie.name.isEmpty, !invalidHostCookie(name: cookie.name, domain: cookie.domain),
+              cookie.expiresDate.map({ $0 > Date() }) ?? true,
               cookie.properties?[HTTPCookiePropertyKey("StoragePartition")] == nil,
               cookie.properties?[HTTPCookiePropertyKey("Partitioned")] == nil else { return nil }
         return cookie
     }
 
     nonisolated static func usable(_ cookie: CefProfile.Cookie) -> CefProfile.Cookie? {
-        guard !cookie.name.isEmpty, cookie.expirationDate.map({ $0 > Date() }) ?? true else { return nil }
+        guard !cookie.name.isEmpty, !invalidHostCookie(name: cookie.name, domain: cookie.domain),
+              cookie.expirationDate.map({ $0 > Date() }) ?? true else { return nil }
         return cookie
     }
 

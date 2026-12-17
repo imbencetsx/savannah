@@ -12,8 +12,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - Google no longer says cookies are off after signing in with Chromium:
   a site's own (host) cookie carried from WebKit is set in Chromium as a
   host cookie, not as a second cookie of the same name for every
-  subdomain, and `__Host-` cookies are carried too. The doubles an earlier
-  build made are taken away from both WebKit and Chromium once.
+  subdomain, and `__Host-` cookies are carried too. Invalid `__Host-` domain cookies from earlier
+  builds are removed from both engines.
   `python3 Tests/savannah/chromium_cookies.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
@@ -296,6 +296,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
+- Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under
   a row stacks its control under its words. ⌘T's floating field over a

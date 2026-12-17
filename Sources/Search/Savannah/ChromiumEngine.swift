@@ -147,6 +147,9 @@ struct SavannahEnginePicker: View {
                 Text("Chromium (Beta)").tag(true).disabled(!SavannahEngine.bundled)
             }
             .labelsHidden().pickerStyle(.menu).fixedSize()
+            .onChange(of: chromium) { _, on in
+                if !on { EngineCookies.leavingChromium() }
+            }
             if !SavannahEngine.bundled {
                 Text("Chromium unavailable").font(.caption)
             } else if chromium, let error = SavannahEngine.startupError {
@@ -194,20 +197,12 @@ final class ChromiumPage: CefPageDelegate {
         let media = CefBridge(name: SavannahEngine.mediaBridgeName)
         config.userScripts.append(CefUserScript(source: SavannahEngine.mediaScript, injectionTime: .documentStart, frames: .mainFrame))
         config.bridges.append(media)
-        page = CefPage(url: url, configuration: config)
+        page = CefPage(configuration: config)
         view = CefWindowedPageView(page: page)
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
-        // Sign-ins kept alike in WebKit and Chromium from now on
-        // (EngineCookies): a page that started loading before the first
-        // comparison brought WebKit's in loads again once they are.
-        if let pair = EngineCookies.pair(tab.store, page.profile) {
-            Task { @MainActor [weak self] in
-                let copied = await pair.first.value
-                guard copied > 0, let self, !self.isClosing, self.page.state == .live else { return }
-                self.page.reload(ignoringCache: false)
-            }
-        }
+        EngineCookies.pair(tab.store, page.profile)
+        load(url)
         media.handle("unsupported") { [weak self] (_: [String: String]) in
             guard let self, !self.isClosing, let tab = self.tab, let url = self.page.url,
                   SavannahEngine.supports(url) else { return }
@@ -248,6 +243,39 @@ final class ChromiumPage: CefPageDelegate {
             }
             return body
         }
+    }
+
+    /// Don't let an unauthenticated first request redirect the tab or
+    /// replace a sign-in before the jars agree. A later address wins.
+    private var pendingLoad: Task<Void, Never>?
+
+    func load(_ url: URL) {
+        pendingLoad?.cancel()
+        guard let store = tab?.store else { return }
+        pendingLoad = Task { @MainActor [weak self] in
+            await EngineCookies.syncNow(store)
+            guard !Task.isCancelled, let self, !self.isClosing, !Browsers.quitting else { return }
+            self.pendingLoad = nil
+            guard EngineCookies.canNavigate(store) else {
+                self.tab?.showConnectionFailure("Cookies are still being prepared. Reload to try again.")
+                return
+            }
+            self.page.load(url)
+        }
+    }
+
+    func reload(fromOrigin: Bool) {
+        if let tab, let url = tab.address, !EngineCookies.canNavigate(tab.store) || page.url == nil {
+            load(url)
+        } else {
+            page.reload(ignoringCache: fromOrigin)
+        }
+    }
+
+    func stop() {
+        pendingLoad?.cancel()
+        pendingLoad = nil
+        page.stopLoading()
     }
 
     func find(_ text: String, forward: Bool, matchCase: Bool) {
@@ -308,6 +336,7 @@ final class ChromiumPage: CefPageDelegate {
     func close() {
         guard !isClosing else { return }
         isClosing = true
+        pendingLoad?.cancel()
         tab = nil
         Self.closing.append(self)
         if page.state != .closed {

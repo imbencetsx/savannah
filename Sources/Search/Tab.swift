@@ -401,7 +401,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
             return false
         }
         if let chromium {
-            chromium.page.load(url)
+            chromium.load(url)
         } else {
             if built != nil { discard() }
             committed = nil
@@ -2650,7 +2650,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
                     return true
                 }
             }
-            SharedSignIns.beforeLoad(in: tab.store) { ready() }
+            EngineCookies.beforeWebKitLoad(in: tab.store) { ready() } // [savannah]
             Shield.shared.whenReady { ready() }
         }
     }
@@ -2995,10 +2995,10 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         let store = view.configuration.websiteDataStore
         if waking {
             whenExternalReady(for: url, token: token) { tab in
-                SharedSignIns.beforeLoad(in: store) { [weak tab] in tab.map(load) }
+                EngineCookies.beforeWebKitLoad(in: store) { [weak tab] in tab.map(load) } // [savannah]
             }
         } else {
-            SharedSignIns.beforeLoad(in: store) { [weak self] in self.map(load) }
+            EngineCookies.beforeWebKitLoad(in: store) { [weak self] in self.map(load) } // [savannah]
         }
     }
 
@@ -3200,7 +3200,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
         // [savannah] begin: Chromium
         if let chromium {
             failure = nil
-            chromium.page.reload(ignoringCache: fromOrigin)
+            chromium.reload(fromOrigin: fromOrigin)
             return
         }
         // [savannah] end
@@ -3277,7 +3277,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
 
     func stop() {
         connection.reset() // [savannah]
-        if let chromium { chromium.page.stopLoading(); return } // [savannah]
+        if let chromium { chromium.stop(); return } // [savannah]
         loadGeneration &+= 1
         if showsMarkdown {
             if loading { loading = false; failure = "Opening the document was cancelled." }
