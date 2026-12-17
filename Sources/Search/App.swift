@@ -2539,6 +2539,8 @@ struct ContentView: View {
             return browser.submitToShiftEngine()
         }
 
+        if event.keyCode == 25, ClipboardTyping.shared.takeNine(event, in: browser) { return true } // [savannah] Oasis typing
+
         // ⌃1–⌃9 pick a tab while ⌘1–⌘9 switch spaces (Settings › Spaces &
         // Pins), as in Arc: by the key, as ⌘1–⌘9 below, and before any
         // command a ⌃ digit was given while it was free.

@@ -32,10 +32,33 @@ final class ClipboardTyping: ObservableObject {
     private weak var typingWebView: WKWebView?
     private var focusToken: String?
 
-    func toggle(spoofModeEnabled: Bool) {
+    /// Match the physical number row even on layouts where 9 requires Shift.
+    static func oasisKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, ContentView.digits[event.keyCode] == 9,
+              let key = KeyCombo(event: event) else { return false }
+        return key == KeyCombo("9") || key == KeyCombo("9", control: true)
+    }
+
+    /// The number row still switches tabs or spaces outside a page editor.
+    func takeNine(_ event: NSEvent, in browser: Browser, board: NSPasteboard = .general) -> Bool {
+        guard Self.oasisKey(event), !ShortcutStore.shared.isChanged("edit.typeClipboard"),
+              let window = event.window, window === browser.window, window.isKeyWindow,
+              !browser.peekInFront, browser.spoofed, let tab = browser.active,
+              let web = tab.built, let responder = window.firstResponder as? NSView,
+              responder === web || responder.isDescendant(of: web),
+              tab.typing || web.inputContext != nil else { return false }
+        if event.modifierFlags.contains(.control),
+           ShortcutStore.shared.owner(of: KeyCombo("9", control: true), except: "edit.typeClipboard") != nil {
+            return false
+        }
+        if !event.isARepeat { toggle(spoofModeEnabled: true, board: board) }
+        return true
+    }
+
+    func toggle(spoofModeEnabled: Bool, board: NSPasteboard = .general) {
         if isTyping { stop(); return }
         guard spoofModeEnabled,
-              let text = NSPasteboard.general.string(forType: .string),
+              let text = board.string(forType: .string),
               let window = NSApp.keyWindow else { return }
         start(text: text, in: window, spoofModeEnabled: spoofModeEnabled)
     }
@@ -72,6 +95,9 @@ final class ClipboardTyping: ObservableObject {
         // shortcut reach the menu action so it can stop an active run.
         let shortcut = ShortcutStore.shared.key(for: "edit.typeClipboard")
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            // The cancellation monitor may run before the window shortcut.
+            // Let either 9 reach it so a stop cannot immediately restart.
+            if Self.oasisKey(event), !ShortcutStore.shared.isChanged("edit.typeClipboard") { return event }
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let isShortcut = event.type == .keyDown && shortcut.map { combo in
                 event.charactersIgnoringModifiers?.lowercased() == combo.key && flags.contains(.command) == combo.command &&
@@ -87,8 +113,16 @@ final class ClipboardTyping: ObservableObject {
             }
             guard !Task.isCancelled else { return }
             if let webView {
-                guard (try? await webView.callAsyncJavaScript(Self.captureFocus,
-                    arguments: ["token": token], in: nil, contentWorld: .defaultClient)) as? Bool == true else { return }
+                guard let mode = (try? await webView.callAsyncJavaScript(Self.captureFocus,
+                    arguments: ["token": token], in: nil, contentWorld: .defaultClient)) as? String else { return }
+                // OneNote can restore its own caret between native input events.
+                // Commit the text together so the editor cannot reorder it.
+                if mode == "oneNote" {
+                    guard !Task.isCancelled, let window, window.isKeyWindow,
+                          window.firstResponder === responder, let client = responder as? NSTextInputClient else { return }
+                    client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+                    return
+                }
             }
             // Iterate grapheme clusters so emoji and combining marks stay intact.
             for character in text {
@@ -150,8 +184,18 @@ final class ClipboardTyping: ObservableObject {
           ((target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') && !target.disabled && !target.readOnly);
         // Cross-origin frames still receive native text input, with click/key cancellation.
         if (!editable && target.tagName !== 'IFRAME' && target.tagName !== 'FRAME') return false;
+        // Office may host the editor in a cross-origin frame inside SharePoint.
+        const oneNote = url => {
+          if (!url) return false;
+          const { hostname, pathname } = new URL(url, document.baseURI);
+          if (/(^|[.])onenote[.](com|live[.]com|officeapps[.]live[.]com)$/.test(hostname)) return true;
+          return /(^|[.])(sharepoint[.]com|office[.]com|officeapps[.]live[.]com|microsoft365[.]com|cloud[.]microsoft|onedrive[.]live[.]com)$/.test(hostname)
+            && (/onenote/i.test(pathname) || /\\bOneNote\\b/i.test(document.title));
+        };
         globalThis.__oasisClipboardTyping = { token, path };
-        return true;
+        return path.some(({ document: doc, element }) => oneNote(doc.URL) ||
+          ((element.tagName === 'IFRAME' || element.tagName === 'FRAME') && oneNote(element.src)))
+          ? "oneNote" : "typing";
         """
 
     private static let checkFocus = """
