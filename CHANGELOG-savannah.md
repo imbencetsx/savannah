@@ -9,6 +9,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- A double-click in the sidebar's empty space no longer opens a new tab.
+- The address bar's loading glow is the space's accent colour, whitened
+  and softened so even a deep colour shows: a gradient glows in the colour
+  at its middle. `swift test --filter AddressGlow`
 - Google no longer says cookies are off after signing in with Chromium:
   a site's own (host) cookie carried from WebKit is set in Chromium as a
   host cookie, not as a second cookie of the same name for every

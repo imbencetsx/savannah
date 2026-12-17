@@ -50,8 +50,9 @@ struct AddressGlow: View {
                 ZStack(alignment: .bottom) {
                     line(height: Self.thickness * 4, span: span, phase: phase)
                         .blur(radius: 6)
-                        .opacity(0.85)
+                        .opacity(0.55)
                     line(height: Self.thickness, span: span, phase: phase)
+                        .opacity(0.9)
                 }
                 .frame(width: span, alignment: .bottom)
                 .padding(Self.spill)
@@ -116,17 +117,47 @@ struct AddressGlow: View {
         .clipped()
     }
 
-    /// The colours to flow between. A space's colours each with a lighter,
-    /// whitened tint of itself and a white glint, so the line is seen to
-    /// move. None, the window's own ink: white and greys in a dark window,
-    /// a soft dark line in a light one, where white wouldn't show.
+    /// The colours to flow between: the space's accent, one colour even
+    /// for a gradient (the middle of it), made vivid enough to read on the
+    /// window, with a lighter and a deeper turn of itself so the line is
+    /// seen to move. None, the window's own ink: white and greys in a dark
+    /// window, a soft dark line in a light one, where white wouldn't show.
     static func tones(_ colours: [Color], dark: Bool) -> [Color] {
-        guard colours.isEmpty else {
-            return colours.flatMap { [$0, whitened($0)] } + [.white.opacity(0.9)]
+        if let accent = accent(colours, dark: dark) {
+            return [accent.base, accent.light, accent.base, accent.deep]
         }
         return dark ? [.white.opacity(0.95), Color(white: 0.62), .white.opacity(0.85), Color(white: 0.45)]
                     : [.black.opacity(0.25), .black.opacity(0.6)]
     }
+
+    /// The accent: the colours' middle in OKLab, in its own hue, whitened
+    /// and softened so it shows on the window however deep the colour is:
+    /// light, never loud. Nil for no colours, or a grey with no hue.
+    static func accent(_ colours: [Color], dark: Bool) -> (base: Color, light: Color, deep: Color)? {
+        let labs = colours.compactMap { colour -> OKLab? in
+            guard let c = NSColor(colour).usingColorSpace(.sRGB) else { return nil }
+            return OKLab(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
+        }
+        guard !labs.isEmpty else { return nil }
+        let middle = labs.count == 1 ? labs[0] : OKLab.along(labs, at: 0.5)
+        let chroma = hypot(middle.a, middle.b)
+        guard chroma > 0.02 else { return nil }
+        let hue = atan2(middle.b, middle.a) * 180 / .pi
+        // Its own colour, as much as it has, within a soft range.
+        let c = min(max(chroma, leastChroma), mostChroma)
+        // Whitened: light in a dark window; in a light one light enough to
+        // be washed, dark enough to still show on white.
+        let l = dark ? max(middle.L, 0.84) : min(max(middle.L, 0.70), 0.76)
+        func colour(_ l: Double, _ c: Double) -> Color {
+            let (r, g, b) = OKLab(lightness: l, chroma: c, hue: hue).srgb
+            return Color(.sRGB, red: r, green: g, blue: b)
+        }
+        return (colour(l, c), colour(min(l + 0.08, 0.96), c * 0.55), colour(l - 0.08, c * 1.15))
+    }
+
+    /// The accent's chroma: plainly its colour, and no louder than washed.
+    static let leastChroma = 0.06
+    static let mostChroma = 0.11
 
     /// A colour halfway to white.
     static func whitened(_ colour: Color) -> Color {
