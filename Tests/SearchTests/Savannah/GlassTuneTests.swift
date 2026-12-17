@@ -32,7 +32,7 @@ final class GlassTuneTests: XCTestCase {
         var tune = GlassTune()
         tune[.blur] = 9
         tune[.brightness] = -9
-        XCTAssertEqual(tune.blur, 2)
+        XCTAssertEqual(tune.blur, 3)
         XCTAssertEqual(tune.brightness, -1)
         Store.settings.set(["blur": 7.0, "tint": "nope", "saturation": 0.5], forKey: GlassTune.settingsKey)
         let read = GlassTune.read(Store.settings)

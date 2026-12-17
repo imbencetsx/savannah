@@ -125,6 +125,7 @@ struct TitleAtRest: View {
                     .font(.system(size: size))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .modifier(ArdiaLook.FadingTitle(on: roomy))
                     .foregroundStyle(colour)
                     .modifier(TidyGlint(tidy: tidy == label ? tidy : nil))
                     .modifier(RecordsTitle(key: record.map { "\($0.uuidString.prefix(8).lowercased())/title" },

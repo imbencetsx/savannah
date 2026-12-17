@@ -2629,7 +2629,7 @@ struct Give: ViewModifier {
     let pressed: Bool
 
     func body(content: Content) -> some View {
-        content.animation(pressed ? nil : Motion.settle) { // [savannah] respond on mouse down
+        content.animation(ArdiaMotion.press(pressed) ?? (pressed ? nil : Motion.settle)) { // [savannah] Ardia’s spring and immediate standard press
             $0.scaleEffect(pressed && !Motion.reduced ? Motion.give : 1)
         }
     }

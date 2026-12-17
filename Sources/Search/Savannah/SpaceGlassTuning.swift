@@ -15,7 +15,7 @@ struct SpaceGlassTuning: View {
     @State private var open = false
 
     static let symbols: [GlassKnob: String] = [
-        .blur: "aqi.medium", .saturation: "paintpalette", .brightness: "sun.max", .tintAmount: "drop.fill",
+        .saturation: "paintpalette", .brightness: "sun.max", .tintAmount: "drop.fill",
     ]
 
     private var own: Bool { spaceGlass.hasOwnTune(id) }
@@ -53,7 +53,11 @@ struct SpaceGlassTuning: View {
                 }
             }
             if open {
-                ForEach(GlassKnob.allCases) { knob in
+                GlassLookPicker(current: spaceGlass.tune(id, browser.prefs), compact: true) { look in
+                    spaceGlass.setTune(look.tune, for: id)
+                }
+                .transition(.opacity)
+                ForEach(GlassKnob.allCases.filter { $0 != .blur }) { knob in
                     HStack(spacing: 6) {
                         WaveSlider(value: spaceGlass.tuneBinding(knob, id, browser.prefs),
                                    symbol: Self.symbols[knob] ?? "circle", name: knob.title, wavy: false)

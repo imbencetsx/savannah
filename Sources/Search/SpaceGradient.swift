@@ -190,7 +190,7 @@ enum SpaceStrength: String, CaseIterable, Codable, Hashable {
             case .rich: return (1.15, dark ? 0...0.72 : 0...1)
             case .vivid: return (1.3, dark ? 0.48...0.58 : 0.62...1)
             // Light enough for black ink in a light window, deep enough for white in a dark one.
-            case .bold: return (1.6, dark ? 0.40...0.52 : 0.66...0.82)
+            case .bold: return (1, dark ? 0.12...0.62 : 0.6...0.95) // [savannah] the colour as picked, as far as the ink still reads (Search: (1.6, dark ? 0.40...0.52 : 0.66...0.82))
             }
         }()
         // No more chroma than the band allows a colour, however strong: a
@@ -382,8 +382,8 @@ struct GradientWash: View {
             let ends = gradient.points(frame: geo.frame(in: .global), room: room)
             let dark = scheme == .dark
             ZStack {
-                LinearGradient(stops: gradient.stops(strength: strength, dark: dark), startPoint: ends.start, endPoint: ends.end)
-                    .opacity(strength.opacity(dark: dark) * weight)
+                LinearGradient(stops: gradient.exactStops(), startPoint: ends.start, endPoint: ends.end) // [savannah] exactly as picked (Search: gradient.stops(strength: strength, dark: dark))
+                    .opacity(weight) // [savannah] whole (Search: strength.opacity(dark: dark) * weight)
                 if gradient.grain {
                     Image(nsImage: Grain.tile)
                         .resizable(resizingMode: .tile)
@@ -846,15 +846,15 @@ private struct PickerGlassTint: View {
         Group {
             switch look {
             case .colour(let colour)?:
-                Spaces.toned(colour, strength, dark: dark)
+                Spaces.colours[colour] // [savannah] exactly as picked
             case .gradient(let gradient)?:
                 let ends = gradient.points(frame: CGRect(x: 0, y: 0, width: 1, height: 1), room: .zero)
-                LinearGradient(stops: gradient.stops(strength: strength, dark: dark), startPoint: ends.start, endPoint: ends.end)
+                LinearGradient(stops: gradient.exactStops(), startPoint: ends.start, endPoint: ends.end) // [savannah] exactly as picked
             case nil:
                 Color.clear
             }
         }
-        .opacity(GlassGround.tintOpacity(clear: clear, style: style)) // [savannah]
+        .opacity(look == nil ? GlassGround.tintOpacity(clear: clear, style: style, strength: strength) : ExactColour.tint(clear: clear)) // [savannah] as the glass lays it
     }
 }
 

@@ -159,6 +159,12 @@ enum SavannahBench {
             browser.announce(request["text"] as? String ?? "Image copied")
             answer([:])
 
+        case "hovercard":
+            // Ardia's tab hover card up for a tab at once (test runs only).
+            guard Store.testing else { answer(["error": "hovercard is for test runs"]); return true }
+            guard let tab = find(request, browser) else { answer(missing(request)); return true }
+            TabHoverCard.benchShow(tab, in: browser, answer: answer)
+
         case "popmenu":
             // A right-click's menu at X Y of the window (from its top left),
             // shown on the screen as a click shows it, for a run asked to be

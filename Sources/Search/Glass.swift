@@ -147,8 +147,17 @@ struct GlassGround: View {
     /// How much of the colour lies on the glass. The clear half of the
     /// slider is as it always was, the default at its middle unchanged; the
     /// other half goes on from there to all but solid.
-    static func tintOpacity(clear: Double, style: GlassStyle) -> Double {
-        if style.usesLiquidGlass { return mostTint }
+    static func tintOpacity(clear: Double, style: GlassStyle, strength: SpaceStrength = .subtle) -> Double {
+        // Liquid Glass: the strength says how much of the colour shows, up
+        // to all but the colour itself at Bold.
+        if style.usesLiquidGlass {
+            switch strength {
+            case .subtle: return mostTint
+            case .rich: return 0.46
+            case .vivid: return 0.64
+            case .bold: return 0.86
+            }
+        }
         let clear = min(1, max(0, clear))
         if clear >= 0.5 { return (1 - clear) * mostTint }
         let half = 0.5 * mostTint
@@ -172,22 +181,15 @@ struct GlassGround: View {
             // [savannah] begin: the backing, Transparency's range and Glass
             // tuning (Search: material, then the tint at (1 - clear) * mostTint)
             material
-            if prefs.glassStyle.usesLiquidGlass {
+            if prefs.glassStyle.usesLiquidGlass, look == nil { // [savannah] no grey under a colour
                 Palette.frame.opacity(backingOpacity)
             }
+            // With a colour, the tuning tunes the glass under it, and the
+            // colour lies on top as picked.
+            if look != nil { tuning }
             WashCrossfade(mix: mix, look: look) { tint($0).opacity($1) } // [savannah] the same layer shape throughout the transition
-            .opacity(Self.tintOpacity(clear: clear, style: prefs.glassStyle)) // [savannah] the space's own
-            // Glass tuning (experimental, GlassTune.swift): your colour,
-            // then lighter or darker, over the tint and under the grain.
-            let tune = spaceGlass.tune(space, prefs) // the space's own
-            if tune.tintAmount > 0 {
-                tune.tintColour.opacity(tune.tintAmount * GlassTune.mostTint)
-            }
-            if tune.brightness > 0 {
-                Color.white.opacity(tune.brightness * GlassTune.mostLight)
-            } else if tune.brightness < 0 {
-                Color.black.opacity(-tune.brightness * GlassTune.mostDark)
-            }
+            .opacity(look == nil ? Self.tintOpacity(clear: clear, style: prefs.glassStyle, strength: strength) : ExactColour.tint(clear: clear)) // [savannah] the colour as picked, as much as Transparency says
+            if look == nil { tuning }
             // [savannah] end
             if grain > 0 { // [savannah] the space's own
                 Image(nsImage: Grain.tile)
@@ -198,6 +200,22 @@ struct GlassGround: View {
         .allowsHitTesting(false)
         .animation(Motion.quick, value: look)
     }
+
+    // [savannah] begin
+    /// Glass tuning (experimental, GlassTune.swift): your colour, then
+    /// lighter or darker, over the tint and under the grain.
+    @ViewBuilder private var tuning: some View {
+        let tune = spaceGlass.tune(space, prefs) // the space's own
+        if tune.tintAmount > 0 {
+            tune.tintColour.opacity(tune.tintAmount * GlassTune.mostTint)
+        }
+        if tune.brightness > 0 {
+            Color.white.opacity(tune.brightness * GlassTune.mostLight)
+        } else if tune.brightness < 0 {
+            Color.black.opacity(-tune.brightness * GlassTune.mostDark)
+        }
+    }
+    // [savannah] end
 
     @ViewBuilder private var material: some View {
         if !frosted, prefs.glassStyle == .liquid, #available(macOS 26, *) {
@@ -218,11 +236,11 @@ struct GlassGround: View {
         let dark = scheme == .dark
         switch look {
         case .colour(let colour)? where Spaces.wash(colour, dark: dark) != nil:
-            Spaces.toned(colour, strength, dark: dark)
+            Spaces.colours[colour] // [savannah] exactly as picked (Search: Spaces.toned(colour, strength, dark: dark))
         case .gradient(let gradient)?:
             GeometryReader { geo in
                 let ends = gradient.points(frame: geo.frame(in: .global), room: room)
-                LinearGradient(stops: gradient.stops(strength: strength, dark: dark), startPoint: ends.start, endPoint: ends.end)
+                LinearGradient(stops: gradient.exactStops(), startPoint: ends.start, endPoint: ends.end) // [savannah] exactly as picked (Search: gradient.stops(strength: strength, dark: dark))
             }
             .id(gradient)
             .transition(.opacity)
