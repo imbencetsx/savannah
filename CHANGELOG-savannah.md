@@ -9,6 +9,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Press ⌘9 or ⌃⌘9 in a focused field on a Spoof Mode site to start or stop typing the clipboard, as in Oasis. OneNote receives the text in one edit to prevent reversed letters.
 - The Search button over selected words stays away from a page with its
   own popup over a selection, as Claude's and Medium's: one the page puts up
   beside the words while they are chosen, at once or a moment later, or
