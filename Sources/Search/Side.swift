@@ -635,7 +635,7 @@ struct SideBar: View {
         }
         .animation(Motion.quick, value: landing)
         .animation(Motion.quick, value: browser.players.map(\.id))
-        .animation(Motion.glide, value: browser.activeID)
+        .animation(nil, value: browser.activeID) // [savannah] show selection with the page
         .animation(Motion.glide, value: browser.editingTab)
         .animation(Motion.settle, value: browser.tabs.map(\.id))
         .animation(Motion.settle, value: browser.pinnedCount)
@@ -2901,7 +2901,7 @@ private struct PinSquare: View, Equatable {
                               hovering ? greys.tileHover : greys.tile)
                 }
             }
-            .animation(Motion.quick, value: live)
+            .animation(nil, value: live) // [savannah] immediate selection
         }
         .overlay {
             if selected {
@@ -3340,7 +3340,7 @@ private struct SideRow: View, Equatable {
         .animation(Motion.quick, value: tab.blockedPopups.isEmpty)
         .animation(Motion.quick, value: tab.translation == nil)
         .animation(Motion.quick, value: peeking)
-        .background { ground.animation(Motion.quick, value: live) }
+        .background { ground.animation(nil, value: live) } // [savannah] immediate selection
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)

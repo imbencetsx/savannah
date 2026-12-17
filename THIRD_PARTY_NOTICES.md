@@ -36,6 +36,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+<!-- [savannah] begin -->
+## savannah: Instrument Serif
+
+The welcome's headings use [Instrument Serif](https://github.com/Instrument/instrument-serif),
+unmodified, in `Fonts/InstrumentSerif-Regular.ttf` and the app's
+Contents/Resources/Fonts. Copyright 2022 The Instrument Serif Project
+Authors, under the SIL Open Font License 1.1, whose full text is beside it
+in `Fonts/OFL.txt`.
+<!-- [savannah] end -->
+
 ## Developer Tools Lite (Sources/DevToolsLite)
 
 ### Lighthouse

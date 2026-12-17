@@ -45,6 +45,31 @@ a patch listed in [PATCHES.md](PATCHES.md).
   tuning: Mac (the glass untouched), Smoky (dark, frosted and almost solid,
   as Ardia's sidebar), Frosted and Clear. A look only sets the knobs; move
   one after and it's your own. `swift test --filter GlassLooksTests`
+- Your extensions work in Chromium tabs too. Chromium gets its own copy of
+  each, made from the Chrome Web Store's package under the same id, so
+  content scripts, blocking rules (uBlock Origin Lite), popups (Dark
+  Reader) and buttons that act on the page (WhatFont) work as in Chrome.
+  A popup's or click's "active tab" is the Chromium tab you're on. An
+  extension added, turned off or on, or removed in Settings › Extensions
+  is so in Chromium at once. A side panel opens beside the tab as a tall
+  popover. A button that acts on the page it's pressed on (activeTab) may
+  act on any page in Chromium, since only Chrome's own toolbar grants a
+  page on the press. `swift test --filter ChromiumExtensionsTests`,
+  `Tests/savannah/chromium_extensions.py`
+- The welcome's headings are set in Instrument Serif, inflated: drawn from
+  the font's outlines with a round stroke under the fill and set tight, so
+  the letters are heavy and soft. Each heading puffs up as it comes in,
+  from the plain serif to its full weight, swelling a little past it and
+  settling; the title does it letter by letter. Not with Reduce Motion.
+  The font (SIL Open Font License) is carried in the app.
+- Split tabs on Liquid Glass: with Liquid Glass tabs on, the page in
+  front in a split wears the same pane of glass as any tab you're on, and
+  the glass glides between a split and the rows around it.
+- Press ⌘9 or ⌃⌘9 in a focused field on a Spoof Mode site to start or stop typing the clipboard, as in Oasis. OneNote receives the text in one edit to prevent reversed letters.
+- The Search button over selected words stays away from a page with its
+  own popup over a selection, as Claude's and Medium's: one the page puts up
+  beside the words while they are chosen, at once or a moment later, or
+  shows by a class on its container, and the button doesn't come, or goes. `python3 Tests/savannah/selection_popup.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
@@ -325,6 +350,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
   (`⌃⌘V`); oasis's ⌘T field over the page. See SAVANNAH.md.
 
 ### Fixed
+
+- Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.
+- Concurrent extension downloads reuse the same network session when they start together.
+
+- Chromium extension popups now draw directly inside the macOS popover and grow to fit their content, fixing the blank white panel.
 
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under

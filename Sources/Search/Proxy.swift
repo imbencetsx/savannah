@@ -231,6 +231,19 @@ enum ProxyNetwork {
         // builds its own session.
         let session = make()
         lock.lock()
+        // [savannah] begin: overlapping extension downloads can both miss
+        // the cache. Never invalidate the session another caller just won.
+        if let winner = kept[purpose], winner.mark == generation {
+            lock.unlock()
+            if session !== winner.session { session.finishTasksAndInvalidate() }
+            return winner.session
+        }
+        guard mark == generation else {
+            lock.unlock()
+            session.finishTasksAndInvalidate()
+            return kept(purpose, make: make)
+        }
+        // [savannah] end
         let older = kept[purpose]?.session
         kept[purpose] = (mark, session)
         lock.unlock()

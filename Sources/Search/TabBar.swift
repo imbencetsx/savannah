@@ -363,7 +363,7 @@ struct TabBar: View {
             $0.disablesAnimations = true
         }
         .animation(Motion.quick, value: landing)
-        .animation(Motion.glide, value: browser.activeID)
+        .animation(nil, value: browser.activeID) // [savannah] show selection with the page
         // The row makes room for the field on the same spring as everything
         // else. Without this the widths changed between one frame and the next
         // and the tabs appeared to jump aside.
@@ -2629,7 +2629,7 @@ struct Give: ViewModifier {
     let pressed: Bool
 
     func body(content: Content) -> some View {
-        content.animation(ArdiaMotion.press(pressed) ?? (pressed ? Motion.quick : Motion.settle)) { // [savannah] Ardia's press
+        content.animation(ArdiaMotion.press(pressed) ?? (pressed ? nil : Motion.settle)) { // [savannah] Ardia’s spring and immediate standard press
             $0.scaleEffect(pressed && !Motion.reduced ? Motion.give : 1)
         }
     }
