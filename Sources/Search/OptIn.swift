@@ -471,9 +471,7 @@ struct OptInWelcomePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Search for iPhone, early.")
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(Palette.ink)
+                SerifHeading(text: "Search for iPhone, early.") // [savannah] the inflated serif (WelcomeSerif); Search: Text at 26, medium, ink
                 Text("Leave your email and get the iPhone beta before everyone else. After that, rare emails: only useful new features and big updates.")
                     .font(.system(size: 14))
                     .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass

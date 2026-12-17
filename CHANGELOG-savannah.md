@@ -20,6 +20,21 @@ a patch listed in [PATCHES.md](PATCHES.md).
   act on any page in Chromium, since only Chrome's own toolbar grants a
   page on the press. `swift test --filter ChromiumExtensionsTests`,
   `Tests/savannah/chromium_extensions.py`
+- The welcome's headings are set in Instrument Serif, inflated: drawn from
+  the font's outlines with a round stroke under the fill and set tight, so
+  the letters are heavy and soft. Each heading puffs up as it comes in,
+  from the plain serif to its full weight, swelling a little past it and
+  settling; the title does it letter by letter. Not with Reduce Motion.
+  The font (SIL Open Font License) is carried in the app.
+- Split tabs on Liquid Glass: with Liquid Glass tabs on, the page in
+  front in a split wears the same pane of glass as any tab you're on, and
+  the glass glides between a split and the rows around it.
+- Press ⌘9 or ⌃⌘9 in a focused field on a Spoof Mode site to start or stop typing the clipboard, as in Oasis. OneNote receives the text in one edit to prevent reversed letters.
+- The Search button over selected words stays away from a page with its
+  own popup over a selection, as Claude's and Medium's: one the page puts up
+  beside the words while they are chosen, at once or a moment later, or
+  shows by a class on its container, and the button doesn't come, or goes. `python3 Tests/savannah/selection_popup.py`
+
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.
