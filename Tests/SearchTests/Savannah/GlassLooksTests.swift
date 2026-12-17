@@ -26,6 +26,12 @@ final class GlassLooksTests: XCTestCase {
         XCTAssertNil(GlassLook.of(tune))
     }
 
+    func testSmokyMatchesEquivalentTintWithoutHash() {
+        var tune = GlassLook.smoky.tune
+        tune.tint = "2b2925"
+        XCTAssertEqual(GlassLook.of(tune), .smoky)
+    }
+
     func testColourDoesntMatterWithNoneOfIt() {
         var tune = GlassLook.frosted.tune
         tune.tint = "#FF0000"

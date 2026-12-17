@@ -47,7 +47,11 @@ enum GlassLook: String, CaseIterable, Identifiable {
 
     /// The look a tuning is, if it is one.
     static func of(_ tune: GlassTune) -> GlassLook? {
-        allCases.first { $0.tune.sameKnobs(tune) && ($0.tune.tintAmount == 0 || $0.tune.tint.uppercased() == tune.tint.uppercased()) }
+        let tint = GlassTune.colour(hex: tune.tint)
+        return allCases.first { look in
+            let preset = look.tune
+            return preset.sameKnobs(tune) && (preset.tintAmount == 0 || GlassTune.colour(hex: preset.tint) == tint)
+        }
     }
 
     static let settingsID = GlassTune.idPrefix + "looks"
