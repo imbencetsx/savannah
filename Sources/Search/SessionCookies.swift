@@ -268,6 +268,8 @@ final class SessionCookies: NSObject, WKHTTPCookieStoreObserver {
 
     nonisolated private static func file(_ key: String) -> URL { Store.file("session-cookies-\(key).json") }
 
+    static func restoring(_ store: WKWebsiteDataStore) -> Bool { shared.restores.busy(key(store)) } // [savannah]
+
     /// A store of tabs that stay: its session cookies come back now, and are
     /// kept from here on. Called when the store is first told something
     /// (Store.followCookies), which is before anything is loaded into it.
@@ -403,6 +405,7 @@ final class SessionCookies: NSObject, WKHTTPCookieStoreObserver {
         let key = Self.key(store)
         guard watched[key] == nil else { return }
         watched[key] = store
+        EngineCookies.webKitOpened(store) // [savannah]
         Self.clearLeftovers(key)
         if Self.startsFresh { Self.remove(key) }
         let saved = Self.startsFresh ? nil : Self.read(key)

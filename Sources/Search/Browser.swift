@@ -2497,10 +2497,15 @@ final class Browser: NSObject, ObservableObject {
         for store in Spaces.stores(of: profileID) {
             SessionCookies.forget(store)
             cleared.enter()
-            store.removeData(ofTypes: types, modifiedSince: .distantPast) {
-                SessionCookies.forgotten(store)
-                cleared.leave()
+            // [savannah] begin: include the paired Chromium profile
+            EngineCookies.clear(store) {
+                store.removeData(ofTypes: types, modifiedSince: .distantPast) {
+                    SessionCookies.forgotten(store)
+                    EngineCookies.cleared(store)
+                    cleared.leave()
+                }
             }
+            // [savannah] end
         }
         cleared.notify(queue: .main, execute: done)
         // And the tabs Backups kept copies of (see Backups).

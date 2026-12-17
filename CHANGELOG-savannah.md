@@ -296,6 +296,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
+- Spoof Mode keeps a consistent browser identity through Microsoft sign-in. Cookie repair now recognises old duplicate Microsoft login cookies while preserving unrelated sites’ own domain cookies.
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under
   a row stacks its control under its words. ⌘T's floating field over a
