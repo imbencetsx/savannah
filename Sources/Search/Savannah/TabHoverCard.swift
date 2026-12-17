@@ -327,29 +327,40 @@ enum TabHoverCard {
                         .truncationMode(.middle)
                         .padding(.top, 4)
                 }
-                HStack(spacing: 4) {
-                    CardButton(symbol: pinned ? "pin.slash" : "pin", title: pinned ? "Unpin" : "Pin") {
-                        if pinned { browser.unpin(tab) } else { browser.pin(tab) }
-                    }
-                    .disabled(tab.bench)
-                    if tab.address != nil {
-                        CardButton(symbol: kept == nil ? "bookmark" : "bookmark.fill", title: "Bookmark",
-                                   lit: kept != nil) {
-                            if let kept { bookmarks.remove(kept.id) } else { browser.bookmark(tab) }
-                        }
-                    }
-                    if splits {
-                        CardButton(symbol: "rectangle.split.2x1", title: "Split") { browser.openInSplit(tab) }
-                    }
-                }
-                .padding(.top, 8)
+                buttons.padding(.top, 8)
             }
             .padding(TabHoverCard.padding)
             .frame(width: TabHoverCard.width, alignment: .leading)
-            .realGlass(in: shape, tint: (dark ? Color(white: 0.11) : .white).opacity(0.65),
+            .realGlass(in: shape, tint: DarkGlass.tint(with: ToastTint.colour(for: browser), dark: dark).opacity(0.65),
                        otherwise: dark ? Color(white: 0.16) : Color(white: 0.97))
-            .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.12) : Color.black.opacity(0.10), lineWidth: 0.5))
             .shadow(color: .black.opacity(dark ? 0.5 : 0.18), radius: 10, y: 6)
+        }
+
+        @ViewBuilder
+        private var buttons: some View {
+            if #available(macOS 26, *) {
+                GlassEffectContainer(spacing: 4) { actions }
+            } else {
+                actions
+            }
+        }
+
+        private var actions: some View {
+            HStack(spacing: 4) {
+                CardButton(symbol: pinned ? "pin.slash" : "pin", title: pinned ? "Unpin" : "Pin") {
+                    if pinned { browser.unpin(tab) } else { browser.pin(tab) }
+                }
+                .disabled(tab.bench)
+                if tab.address != nil {
+                    CardButton(symbol: kept == nil ? "bookmark" : "bookmark.fill", title: "Bookmark",
+                               lit: kept != nil) {
+                        if let kept { bookmarks.remove(kept.id) } else { browser.bookmark(tab) }
+                    }
+                }
+                if splits {
+                    CardButton(symbol: "rectangle.split.2x1", title: "Split") { browser.openInSplit(tab) }
+                }
+            }
         }
     }
 
@@ -370,7 +381,6 @@ enum TabHoverCard {
             if over { return dark ? .white.opacity(0.16) : .white.opacity(0.55) }
             return dark ? .white.opacity(0.10) : .black.opacity(0.06)
         }
-        private var stroke: Color { dark ? .white.opacity(0.14) : .black.opacity(0.20) }
         private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
 
         var body: some View {
@@ -388,8 +398,8 @@ enum TabHoverCard {
             .opacity(enabled ? 1 : 0.4)
             .frame(maxWidth: .infinity)
             .frame(height: 44)
-            .background(fill, in: shape)
-            .overlay(shape.strokeBorder(stroke, lineWidth: 0.5))
+            .realGlass(in: shape, tint: lit ? Color.accentColor.opacity(0.2) : nil,
+                       interactive: enabled, otherwise: fill)
             .scaleEffect(down && !Motion.reduced ? Motion.give : 1)
             .animation(down ? ArdiaMotion.pressIn : ArdiaMotion.release, value: down)
             .contentShape(shape)

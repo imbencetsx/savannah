@@ -6,19 +6,19 @@ import SwiftUI
 // line in SpaceLookPopover.show. Everything that one sets, laid out the way
 // the newest browsers lay theirs:
 //
-// - A field of the colours themselves, hue across and how much colour
-//   down, at the lightness a space's wash is held to (OKLab.held), so what
-//   is under a dot is near what the window wears. One dot a colour; drag
-//   one, or click to bring the nearest there.
+// - A wheel of every colour: hue round it, from white at its middle to the
+//   full colour at its rim. One dot a colour; drag one, or click to bring
+//   the nearest there.
+// - Under it, each colour's own shade: from black up to the colour itself.
 // - + and − for a second and third colour: a gradient. None takes the
 //   colour away.
-// - How strongly it shows, above the field: Subtle, Rich, Vivid.
-// - The colours and ready-made gradients in a row, to start from.
+// - A hand-picked palette and gradients in a row, to start from.
 // - Grain on a wave that grows with it, and the gradient's way on a dial.
 // - With the window as glass, its transparency, and its own Glass tuning
 //   folded under them (SpaceGlassTuning).
 //
-// Every change is made to the space at once, as Search's picker makes it,
+// The window draws the colour exactly as picked (ExactColour.swift), and
+// every change is made to the space at once, as Search's picker makes it,
 // so the window is the preview; Escape still puts back what was there.
 
 struct SpaceColourPicker: View {
@@ -26,22 +26,22 @@ struct SpaceColourPicker: View {
     let id: UUID
 
     static let width: CGFloat = 304
-    static let fieldHeight: CGFloat = 220
-    /// Where the dots may go inside the field: clear of its edges, and of
-    /// the strength buttons above and the colour buttons below.
-    static let inset = EdgeInsets(top: 50, leading: 22, bottom: 50, trailing: 22)
-    /// The lightness every colour of the field is at: the swatches' own.
+    static let wheelSize: CGFloat = 210
+    /// The lightness the palette's colours are at.
     static let lightness = 0.70
-    /// The most colour the field reaches, at its top.
-    static let chroma = 0.18
+    /// The darkest the shade goes: black, near enough, with its hue kept.
+    static let leastShade = 0.04
 
     @State private var dragging: Int?
+    /// Where each dot was on the wheel, for a shade so deep its hue and
+    /// colour no longer show in its hex.
+    @State private var wheelPlaces: [Int: CGPoint] = [:]
     /// Its Transparency and Grain are the space's own.
     @ObservedObject private var spaceGlass = SpaceGlass.shared
 
     private var space: Space { browser.spaces.first { $0.id == id } ?? browser.space }
 
-    /// The colours the field shows as dots: one for a plain colour, two or
+    /// The colours the wheel shows as dots: one for a plain colour, two or
     /// three for a gradient, none without a colour.
     private var dots: [String] {
         switch space.lookChoice {
@@ -56,9 +56,28 @@ struct SpaceColourPicker: View {
 
     private var gradient: SpaceGradient? { space.gradient.flatMap { $0.usable && dots.count > 1 ? $0 : nil } }
 
+    /// The colour last dragged or shaded: the wheel is drawn at its shade.
+    @State private var focus = 0
+
+    /// Dot INDEX's shade, or the full colour for one not there yet.
+    private func shade(_ index: Int) -> Double {
+        dots.indices.contains(index) ? Self.shade(of: dots[index]) : 1
+    }
+
+    /// The shade the wheel is drawn at: the colour in hand's.
+    private var shade: Double { shade(min(focus, max(dots.count - 1, 0))) }
+
     var body: some View {
         VStack(spacing: 12) {
-            field
+            wheel
+            shadeSliders
+            HStack {
+                Text(dots.isEmpty ? "No colour" : dots.count == 1 ? dots[0] : "\(dots.count) colours")
+                    .font(.system(size: 11, weight: .medium).monospaced())
+                    .foregroundStyle(.white.opacity(0.6))
+                Spacer()
+                dotButtons
+            }
             swatchRow
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -76,6 +95,14 @@ struct SpaceColourPicker: View {
                     .help(gradient == nil ? "Add a second colour for a gradient" : "Which way the gradient runs")
             }
             if browser.prefs.glass {
+                GlassSlider(name: "Backdrop blur", value: spaceGlass.tuneBinding(.blur, id, browser.prefs))
+                    .help("How much detail shows through this space's glass background")
+            }
+            if SideGlass.on(browser.prefs) {
+                GlassSlider(name: "Glass opacity", value: spaceGlass.controlOpacityBinding(id))
+                    .help("How opaque the sidebar's address bar and tab tiles look in this space")
+            }
+            if browser.prefs.glass {
                 SpaceGlassTuning(browser: browser, id: id)
             }
         }
@@ -86,104 +113,106 @@ struct SpaceColourPicker: View {
         .environment(\.colorScheme, .dark)
     }
 
-    // MARK: the field
+    // MARK: the wheel
 
-    private var field: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return GeometryReader { box in
-            let size = box.size
-            ZStack {
-                Self.spectrum(in: size)
-                DotGrid()
-                if dots.isEmpty {
-                    Text("Click to give this space a colour")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(color: .black.opacity(0.4), radius: 3)
-                }
-                ForEach(Array(dots.enumerated()), id: \.offset) { index, hex in
-                    Dot(colour: Self.colour(hex), first: index == 0, held: dragging == index)
-                        .position(Self.point(Self.place(of: hex), in: size))
-                        .allowsHitTesting(false)
-                        // Each colour on its own without the pointer: its
-                        // hue round in steps, its colour more or less.
-                        .accessibilityElement()
-                        .accessibilityLabel("Colour \(index + 1)")
-                        .accessibilityValue(Self.describe(hex))
-                        .accessibilityAdjustableAction { step in
-                            nudge(index, hue: step == .increment ? 1 / 24 : -1 / 24)
-                        }
-                        .accessibilityAction(named: "More Colour") { nudge(index, colour: 0.1) }
-                        .accessibilityAction(named: "Less Colour") { nudge(index, colour: -0.1) }
-                }
+    private var wheel: some View {
+        let size = Self.wheelSize
+        return ZStack {
+            Self.wheelColours(shade: shade)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.14), lineWidth: 1))
+            if dots.isEmpty {
+                Text("Click to give this space a colour")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.black.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                    .frame(width: size * 0.6)
+                    .allowsHitTesting(false)
             }
-            .contentShape(shape)
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { drag in
-                    let unit = Self.unit(drag.location, in: size)
-                    if dragging == nil { dragging = nearest(to: unit, in: size) }
-                    move(dragging ?? 0, to: unit)
-                }
-                .onEnded { _ in dragging = nil })
+            ForEach(Array(dots.enumerated()), id: \.offset) { index, hex in
+                Dot(colour: Self.colour(hex), first: index == 0, held: dragging == index)
+                    .position(Self.point(place(index, hex), size: size))
+                    .allowsHitTesting(false)
+                    // Each colour on its own without the pointer: its hue
+                    // round in steps, its colour more or less.
+                    .accessibilityElement()
+                    .accessibilityLabel("Colour \(index + 1)")
+                    .accessibilityValue(Self.describe(hex))
+                    .accessibilityAdjustableAction { step in
+                        nudge(index, hue: step == .increment ? 1 / 24 : -1 / 24)
+                    }
+                    .accessibilityAction(named: "More Colour") { nudge(index, colour: 0.1) }
+                    .accessibilityAction(named: "Less Colour") { nudge(index, colour: -0.1) }
+            }
         }
-        .frame(height: Self.fieldHeight)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
-        .overlay(alignment: .top) { strengths.padding(.top, 8) }
-        .overlay(alignment: .bottom) { dotButtons.padding(.bottom, 8) }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+                let at = Self.place(at: drag.location, size: size)
+                if dragging == nil { dragging = nearest(to: drag.location, size: size); focus = dragging ?? 0 }
+                move(dragging ?? 0, to: at)
+            }
+            .onEnded { _ in dragging = nil })
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Colours of \(space.name)")
     }
 
-    /// Hue across, colour down, over the dots' room, so what is under a
-    /// dot is its colour; past the room, the colours at its edges.
-    static func spectrum(in size: CGSize) -> some View {
-        let start = unitPoint(point(.zero, in: size), in: size), end = unitPoint(point(CGPoint(x: 1, y: 1), in: size), in: size)
-        return ZStack {
-            LinearGradient(stops: hues, startPoint: UnitPoint(x: start.x, y: 0.5), endPoint: UnitPoint(x: end.x, y: 0.5))
-            LinearGradient(colors: [.clear, colour(OKLab(lightness: lightness, chroma: 0, hue: 0))],
-                           startPoint: UnitPoint(x: 0.5, y: start.y), endPoint: UnitPoint(x: 0.5, y: end.y))
+    /// Hue round, white at the middle to the full colour at the rim, at
+    /// the shade: what is under a dot is its colour.
+    static func wheelColours(shade: Double) -> some View {
+        ZStack {
+            AngularGradient(stops: hues, center: .center)
+            RadialGradient(colors: [.white, .white.opacity(0)], center: .center, startRadius: 0, endRadius: wheelSize / 2)
+            Color.black.opacity(1 - shade)
         }
     }
 
-    private static let hues: [Gradient.Stop] = stride(from: 0.0, through: 360, by: 20).map { hue in
-        Gradient.Stop(color: colour(OKLab(lightness: lightness, chroma: chroma, hue: hue)), location: hue / 360)
+    private static let hues: [Gradient.Stop] = stride(from: 0.0, through: 360, by: 15).map { hue in
+        Gradient.Stop(color: Color(hue: hue / 360, saturation: 1, brightness: 1), location: hue / 360)
     }
 
-    private static func unitPoint(_ point: CGPoint, in size: CGSize) -> CGPoint {
-        CGPoint(x: point.x / max(size.width, 1), y: point.y / max(size.height, 1))
+    /// A dot's place, (hue, colour), from what the wheel last knew of it
+    /// when its shade hides them.
+    private func place(_ index: Int, _ hex: String) -> CGPoint {
+        if Self.shade(of: hex) < 0.12, let known = wheelPlaces[index] { return known }
+        return Self.place(of: hex)
     }
 
     /// The dot nearest a click, or a new one where there are none.
-    private func nearest(to unit: CGPoint, in size: CGSize) -> Int {
+    private func nearest(to point: CGPoint, size: CGFloat) -> Int {
         guard !dots.isEmpty else { return 0 }
-        func distance(_ hex: String) -> CGFloat {
-            let at = Self.point(Self.place(of: hex), in: size), to = Self.point(unit, in: size)
-            return hypot(at.x - to.x, at.y - to.y)
+        func distance(_ index: Int) -> CGFloat {
+            let at = Self.point(place(index, dots[index]), size: size)
+            return hypot(at.x - point.x, at.y - point.y)
         }
-        return dots.indices.min { distance(dots[$0]) < distance(dots[$1]) } ?? 0
+        return dots.indices.min { distance($0) < distance($1) } ?? 0
     }
 
-    /// A dot moved round the hues (a share of the circle) or up and down
-    /// the field's colour, as a drag would move it.
+    /// A dot moved round the hues (a share of the circle) or in and out
+    /// in colour, as a drag would move it.
     private func nudge(_ index: Int, hue: CGFloat = 0, colour: CGFloat = 0) {
         guard dots.indices.contains(index) else { return }
-        let at = Self.place(of: dots[index])
+        let at = place(index, dots[index])
         var x = (at.x + hue).truncatingRemainder(dividingBy: 1)
         if x < 0 { x += 1 }
-        move(index, to: CGPoint(x: x, y: min(max(at.y - colour, 0), 1)))
+        move(index, to: CGPoint(x: x, y: min(max(at.y + colour, 0), 1)))
     }
 
-    /// What VoiceOver says of a dot: where it is round the hues, and how
-    /// much colour it has.
+    /// What VoiceOver says of a dot: where it is round the hues, how much
+    /// colour it has and how deep it is.
     static func describe(_ hex: String) -> String {
         let at = place(of: hex)
-        return "hue \(Int((at.x * 360).rounded())) degrees, \(Int(((1 - at.y) * 100).rounded())) percent colour"
+        return "hue \(Int((at.x * 360).rounded())) degrees, \(Int((at.y * 100).rounded())) percent colour, "
+            + "\(Int((shade(of: hex) * 100).rounded())) percent shade"
     }
 
-    private func move(_ index: Int, to unit: CGPoint) {
+    /// Dot INDEX to (hue, colour) on the wheel, at its own shade.
+    private func move(_ index: Int, to at: CGPoint) {
         var colours = dots
-        let hex = Self.hex(at: unit)
+        wheelPlaces[index] = at
+        let hex = Self.hex(hue: at.x, colour: at.y, shade: shade(index))
         if colours.indices.contains(index) { colours[index] = hex } else { colours.append(hex) }
         set(colours)
     }
@@ -201,26 +230,47 @@ struct SpaceColourPicker: View {
     private var dotButtons: some View {
         HStack(spacing: 6) {
             GlassButton(symbol: "plus", name: "Add a Colour", enabled: dots.count < SpaceGradient.most) {
-                guard let last = dots.last.flatMap(OKLab.init(hex:)) else { return set([Self.hex(at: CGPoint(x: 0.6, y: 0.3))]) }
-                let hue = (Self.hue(of: last) + 60).truncatingRemainder(dividingBy: 360)
-                set(dots + [OKLab(lightness: Self.lightness, chroma: max(last.chroma, 0.1), hue: hue).hex])
+                guard let last = dots.last else { return set([Self.hex(hue: 0.6, colour: 0.7, shade: 1)]) }
+                let at = place(dots.count - 1, last)
+                let next = CGPoint(x: (at.x + 1 / 6).truncatingRemainder(dividingBy: 1), y: at.y)
+                wheelPlaces[dots.count] = next
+                focus = dots.count
+                set(dots + [Self.hex(hue: next.x, colour: next.y, shade: shade(dots.count - 1))])
             }
-            GlassButton(symbol: "minus", name: "Remove a Colour", enabled: dots.count > 1) { set(Array(dots.dropLast())) }
-            GlassButton(symbol: "circle.slash", name: "No Colour", enabled: !dots.isEmpty) { set([]) }
+            GlassButton(symbol: "minus", name: "Remove a Colour", enabled: dots.count > 1) {
+                focus = 0
+                set(Array(dots.dropLast()))
+            }
+            GlassButton(symbol: "circle.slash", name: "No Colour", enabled: !dots.isEmpty) {
+                wheelPlaces = [:]
+                set([])
+            }
         }
     }
 
-    // MARK: strength
+    // MARK: the shade
 
-    private var strengths: some View {
-        let current = space.washStrength
-        let symbols: [SpaceStrength: String] = [.subtle: "drop", .rich: "drop.halffull", .vivid: "drop.fill", .bold: "paintbrush.fill"]
-        return HStack(spacing: 4) {
-            ForEach(SpaceStrength.allCases, id: \.self) { strength in
-                GlassButton(symbol: symbols[strength] ?? "drop", name: strength.name, enabled: !dots.isEmpty,
-                            on: current == strength) {
-                    browser.setSpaceStrength(id, to: strength)
-                }
+    /// Each colour's own shade, from black up to the colour itself, over a
+    /// track of that colour's shades; with no colour, one slider, idle.
+    private var shadeSliders: some View {
+        VStack(spacing: 6) {
+            if dots.isEmpty {
+                ShadeSlider(value: .constant(1), top: Color(hue: 0.6, saturation: 0.7, brightness: 1), mark: nil)
+                    .disabled(true)
+                    .opacity(0.4)
+            }
+            ForEach(Array(dots.enumerated()), id: \.offset) { index, hex in
+                let at = place(index, hex)
+                ShadeSlider(value: Binding(get: { shade(index) }, set: { value in
+                    guard dots.indices.contains(index) else { return }
+                    focus = index
+                    wheelPlaces[index] = at
+                    var colours = dots
+                    colours[index] = Self.hex(hue: at.x, colour: at.y, shade: max(Self.leastShade, value))
+                    set(colours)
+                }), top: Color(hue: at.x, saturation: at.y, brightness: 1),
+                mark: dots.count > 1 ? Self.colour(hex) : nil,
+                name: dots.count > 1 ? "Shade of colour \(index + 1)" : "Shade")
             }
         }
     }
@@ -238,17 +288,15 @@ struct SpaceColourPicker: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         Color.clear.frame(width: 0).id("start")
-                        ForEach(Spaces.colours.indices.dropFirst(), id: \.self) { index in
-                            swatch(name: Spaces.colourNames[index], on: space.lookChoice == .colour(index)) {
-                                Circle().fill(Spaces.colours[index])
-                            } choose: { browser.chooseLook(id, .colour(index)) }
-                        }
-                        ForEach(SpaceGradient.presets.indices, id: \.self) { at in
-                            let preset = SpaceGradient.presets[at]
-                            swatch(name: preset.name, on: space.lookChoice == .preset(at)) {
-                                Circle().fill(LinearGradient(stops: preset.gradient.stops(count: 8),
-                                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                            } choose: { browser.chooseLook(id, .preset(at)) }
+                        ForEach(Self.palette, id: \.name) { pick in
+                            swatch(name: pick.name, on: dots == pick.colours) {
+                                if pick.colours.count == 1 {
+                                    Circle().fill(Self.colour(pick.colours[0]))
+                                } else {
+                                    Circle().fill(LinearGradient(colors: pick.colours.map(Self.colour),
+                                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                                }
+                            } choose: { set(pick.colours) }
                         }
                         Color.clear.frame(width: 0).id("end")
                     }
@@ -279,6 +327,27 @@ struct SpaceColourPicker: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    // MARK: palette
+
+    /// The colours to start from: each hue at the most colour it holds
+    /// well at the wash's lightness, two quiet ones, then gradients of
+    /// neighbours that wash well together.
+    static let palette: [(name: String, colours: [String])] = {
+        func c(_ hue: Double, _ chroma: Double) -> String { OKLab(lightness: lightness, chroma: chroma, hue: hue).hex }
+        let coral = c(32, 0.15), tangerine = c(58, 0.15), marigold = c(85, 0.14), sage = c(135, 0.07),
+            emerald = c(155, 0.14), mint = c(172, 0.10), teal = c(195, 0.11), sky = c(228, 0.12),
+            cobalt = c(258, 0.16), iris = c(285, 0.16), orchid = c(318, 0.15), rose = c(352, 0.15),
+            slate = c(255, 0.03), sand = c(75, 0.05)
+        return [
+            ("Coral", [coral]), ("Tangerine", [tangerine]), ("Marigold", [marigold]), ("Sage", [sage]),
+            ("Emerald", [emerald]), ("Mint", [mint]), ("Teal", [teal]), ("Sky", [sky]), ("Cobalt", [cobalt]),
+            ("Iris", [iris]), ("Orchid", [orchid]), ("Rose", [rose]), ("Slate", [slate]), ("Sand", [sand]),
+            ("Sunset", [rose, tangerine, marigold]), ("Aurora", [emerald, teal, iris]), ("Lagoon", [teal, cobalt]),
+            ("Peach", [coral, marigold]), ("Lavender", [iris, orchid]), ("Ocean", [sky, cobalt, iris]),
+            ("Forest", [sage, emerald]), ("Berry", [orchid, rose]),
+        ]
+    }()
+
     // MARK: grain
 
     /// The space's own grain on the glass with the window as glass
@@ -308,32 +377,34 @@ struct SpaceColourPicker: View {
 
     // MARK: colour and place
 
-    /// A place in the dots' room (0…1 each way) as a point in the field.
-    static func point(_ unit: CGPoint, in size: CGSize) -> CGPoint {
-        CGPoint(x: inset.leading + unit.x * max(0, size.width - inset.leading - inset.trailing),
-                y: inset.top + unit.y * max(0, size.height - inset.top - inset.bottom))
+    /// A place on the wheel, (hue, colour) each 0…1, as a point in it.
+    static func point(_ at: CGPoint, size: CGFloat) -> CGPoint {
+        let radius = size / 2, angle = at.x * 2 * .pi, out = min(max(at.y, 0), 1) * radius
+        return CGPoint(x: radius + cos(angle) * out, y: radius + sin(angle) * out)
     }
 
-    /// A point in the field as a place in the dots' room, held inside it.
-    static func unit(_ point: CGPoint, in size: CGSize) -> CGPoint {
-        let width = max(1, size.width - inset.leading - inset.trailing)
-        let height = max(1, size.height - inset.top - inset.bottom)
-        return CGPoint(x: min(max((point.x - inset.leading) / width, 0), 1),
-                       y: min(max((point.y - inset.top) / height, 0), 1))
+    /// A point in the wheel as (hue, colour), held inside it.
+    static func place(at point: CGPoint, size: CGFloat) -> CGPoint {
+        let radius = size / 2, x = point.x - radius, y = point.y - radius
+        var hue = atan2(y, x) / (2 * .pi)
+        if hue < 0 { hue += 1 }
+        return CGPoint(x: hue, y: min(hypot(x, y) / radius, 1))
     }
 
+    /// Where a colour is on the wheel: (hue, colour).
     static func place(of hex: String) -> CGPoint {
-        guard let lab = OKLab(hex: hex) else { return CGPoint(x: 0.5, y: 0.5) }
-        return CGPoint(x: hue(of: lab) / 360, y: 1 - min(lab.chroma / chroma, 1))
+        guard let rgb = NSColor(colour(hex)).usingColorSpace(.sRGB) else { return CGPoint(x: 0.5, y: 0) }
+        return CGPoint(x: rgb.hueComponent, y: rgb.saturationComponent)
     }
 
-    static func hex(at unit: CGPoint) -> String {
-        OKLab(lightness: lightness, chroma: (1 - unit.y) * chroma, hue: unit.x * 360).hex
+    /// How deep a colour is: 1 the colour itself, 0 black.
+    static func shade(of hex: String) -> Double {
+        (NSColor(colour(hex)).usingColorSpace(.sRGB)?.brightnessComponent).map(Double.init) ?? 1
     }
 
-    static func hue(of lab: OKLab) -> Double {
-        let degrees = atan2(lab.b, lab.a) * 180 / .pi
-        return degrees < 0 ? degrees + 360 : degrees
+    static func hex(hue: Double, colour: Double, shade: Double) -> String {
+        hex(of: Color(hue: min(max(hue, 0), 0.9999), saturation: min(max(colour, 0), 1),
+                      brightness: min(max(shade, 0), 1)))
     }
 
     static func colour(_ hex: String) -> Color { OKLab(hex: hex).map(colour) ?? .gray }
@@ -360,7 +431,7 @@ struct SpaceColourPicker: View {
 
 // MARK: - pieces
 
-/// A colour on the field: white-ringed, the first a little larger.
+/// A colour on the wheel: white-ringed, the first a little larger.
 private struct Dot: View {
     let colour: Color
     let first: Bool
@@ -374,27 +445,6 @@ private struct Dot: View {
             .overlay(Circle().strokeBorder(.white, lineWidth: 3))
             .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
             .animation(Motion.quick, value: held)
-    }
-}
-
-/// The field's faint grid of dots, for its depth.
-private struct DotGrid: View {
-    var body: some View {
-        Canvas { context, size in
-            let step: CGFloat = 12
-            var dots = Path()
-            var y = step / 2
-            while y < size.height {
-                var x = step / 2
-                while x < size.width {
-                    dots.addEllipse(in: CGRect(x: x - 0.6, y: y - 0.6, width: 1.2, height: 1.2))
-                    x += step
-                }
-                y += step
-            }
-            context.fill(dots, with: .color(.white.opacity(0.16)))
-        }
-        .allowsHitTesting(false)
     }
 }
 
@@ -421,6 +471,62 @@ private struct GlassButton: View {
         .help(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The shade: a track from black up to the colour itself, its knob a ring.
+private struct ShadeSlider: View {
+    @Binding var value: Double
+    let top: Color
+    /// With more than one colour, which one this is: a dot of it before
+    /// the track.
+    var mark: Color?
+    var name = "Shade"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let mark {
+                Circle().fill(mark)
+                    .frame(width: 12, height: 12)
+                    .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+            }
+            track
+        }
+    }
+
+    private var track: some View {
+        GeometryReader { box in
+            let width = box.size.width, height = box.size.height
+            let knob: CGFloat = 20
+            let at = knob / 2 + CGFloat(min(max(value, 0), 1)) * (width - knob)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(LinearGradient(colors: [.black, top], startPoint: .leading, endPoint: .trailing))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1))
+                    .frame(height: 12)
+                Circle()
+                    .strokeBorder(.white, lineWidth: 3)
+                    .frame(width: knob, height: knob)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .position(x: at, y: height / 2)
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                value = Double(min(max((drag.location.x - knob / 2) / max(width - knob, 1), 0), 1))
+            })
+        }
+        .frame(height: 22)
+        .accessibilityElement()
+        .accessibilityLabel(name)
+        .accessibilityValue("\(Int((value * 100).rounded())) percent")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value = min(1, value + 0.1)
+            case .decrement: value = max(0, value - 0.1)
+            @unknown default: break
+            }
+        }
+        .help("Shade")
     }
 }
 

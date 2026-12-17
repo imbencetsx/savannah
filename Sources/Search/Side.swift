@@ -2394,11 +2394,11 @@ struct SideBar: View {
     private var newTabButton: some View {
         Group {
             if icons {
-                Quiet(icon: "plus", title: "", height: rowHeight, size: prefs.sideTitle, centred: true) { browser.launch() }
+                Quiet(icon: "plus", title: "", prefs: prefs, height: rowHeight, size: prefs.sideTitle, centred: true) { browser.launch() } // [savannah] shared tab ink
             } else if CleanLook.on(prefs) { // [savannah] begin: Clean look's, with its menu
-                CleanNewTab(browser: browser, height: rowHeight, size: prefs.sideTitle)
+                CleanNewTab(browser: browser, prefs: prefs, height: rowHeight, size: prefs.sideTitle) // [savannah] shared tab ink
             } else { // [savannah] end
-                Quiet(icon: "plus", title: "New tab", height: rowHeight, size: prefs.sideTitle) { browser.launch() }
+                Quiet(icon: "plus", title: "New tab", prefs: prefs, height: rowHeight, size: prefs.sideTitle) { browser.launch() } // [savannah] shared tab ink
             }
         }
         // Opened over the page from the icons, the plus stays in their
@@ -3432,19 +3432,18 @@ private struct SideRow: View, Equatable {
     /// as a fade of its own (TitleAtRest.dim), as a sleeping title does,
     /// since the ink changes at once under the pointer.
     private var ink: Color {
-        if let ardia = ArdiaLook.ink(live: live, hovering: hovering, prefs: prefs) { return ardia } // [savannah] Ardia's softer titles
-        if live || prefs.highContrastText { return Palette.ink }
-        return hovering ? Palette.ink.opacity(0.7) : greys.muted
+        SidebarTabInk.colour(prefs, greys: greys, hovering: hovering, live: live) // [savannah] shared with New Tab
     }
 
     private var colour: Color { putAway ? ink.opacity(0.45) : ink }
 }
 
-/// A row that is an action rather than a page. Quiet until the pointer is on it.
+/// The New Tab action row. // [savannah]
 struct Quiet: View {
     @Environment(\.greys) private var greys
     let icon: String
     let title: String
+    @ObservedObject var prefs: Preferences // [savannah] shared tab ink
     var height: CGFloat = 28
     var size: CGFloat = 12.5
     /// The icon alone, in the middle: the column of icons' new tab.
@@ -3466,7 +3465,7 @@ struct Quiet: View {
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : greys.faint)
+            .foregroundStyle(SidebarTabInk.colour(prefs, greys: greys, hovering: hovering)) // [savannah]
             .padding(.leading, centred ? 0 : 10)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)

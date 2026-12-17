@@ -112,6 +112,7 @@ struct CleanDashes: View {
 struct CleanNewTab: View {
     @Environment(\.greys) private var greys
     let browser: Browser
+    @ObservedObject var prefs: Preferences
     let height: CGFloat
     let size: CGFloat
 
@@ -145,7 +146,7 @@ struct CleanNewTab: View {
             .help("More Ways to Open a Tab")
             .padding(.trailing, 4)
         }
-        .foregroundStyle(hovering ? Palette.ink.opacity(0.75) : greys.faint)
+        .foregroundStyle(SidebarTabInk.colour(prefs, greys: greys, hovering: hovering))
         .frame(height: height)
         .frame(maxWidth: .infinity)
         .background(
@@ -162,6 +163,16 @@ struct CleanNewTab: View {
         guard let event = NSApp.currentEvent, let window = event.window else { return }
         let click = window.convertPoint(toScreen: event.locationInWindow)
         CleanNewTabMenu.pop(browser, under: NSPoint(x: click.x + 14, y: click.y - height / 2 - 4))
+    }
+}
+
+/// Regular sidebar tabs and the New Tab row share the same foreground.
+@MainActor
+enum SidebarTabInk {
+    static func colour(_ prefs: Preferences, greys: Greys, hovering: Bool, live: Bool = false) -> Color {
+        if let ardia = ArdiaLook.ink(live: live, hovering: hovering, prefs: prefs) { return ardia }
+        if live || prefs.highContrastText { return Palette.ink }
+        return hovering ? Palette.ink.opacity(0.7) : greys.muted
     }
 }
 

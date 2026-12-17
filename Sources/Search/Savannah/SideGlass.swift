@@ -83,9 +83,19 @@ enum SideGlass {
 extension EnvironmentValues {
     /// Whether the column's panes are glass (SideGlass).
     @Entry var sideGlass = false
+    @Entry var sideGlassOpacity = 0.0
     /// The tab you're on, for the gliding pane to take its favicon's colour
     /// when it is a pinned square (SideGlassLens).
     @Entry var sideGlassTab: Tab? = nil
+}
+
+struct SideGlassOpacity: ViewModifier {
+    let space: UUID
+    @ObservedObject private var settings = SpaceGlass.shared
+
+    func body(content: Content) -> some View {
+        content.environment(\.sideGlassOpacity, settings.controlOpacity(space))
+    }
 }
 
 /// A pane of the Mac's Liquid Glass: clear or regular, as its role takes.
@@ -95,12 +105,18 @@ private struct SideGlassEffect<S: Shape>: ViewModifier {
     var interactive = true
     var favicon: Color? = nil
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.sideGlassOpacity) private var opacity
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
             let glass = SideGlass.clear(role) ? Glass.clear
                 : Glass.regular.tint(SideGlass.tint(role, favicon: favicon, dark: scheme == .dark))
-            content.glassEffect(interactive ? glass.interactive() : glass, in: shape)
+            let shade: Color = scheme == .dark ? .black : .white
+            content
+                // The fill increases the pane's opacity while the native
+                // glass still draws its rim and responds to the pointer.
+                .background(shade.opacity(0.5 * opacity), in: shape)
+                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             content
         }

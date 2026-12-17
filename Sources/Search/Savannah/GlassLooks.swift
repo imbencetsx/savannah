@@ -35,7 +35,7 @@ enum GlassLook: String, CaseIterable, Identifiable {
         case .mac:
             return .standard
         case .ardia:
-            return GlassTune(blur: 2, saturation: 0.8, brightness: -0.3, tintAmount: 0.35, tint: "#1E1F1B")
+            return GlassTune(blur: 2.7, saturation: 0.72, brightness: -0.36, tintAmount: 0.35, tint: "#252A37")
         case .smoky:
             return GlassTune(blur: 2, saturation: 0.4, brightness: 0, tintAmount: 1, tint: "#2B2925")
         case .frosted:
