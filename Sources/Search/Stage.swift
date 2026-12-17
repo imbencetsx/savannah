@@ -354,6 +354,7 @@ final class StageView: NSView {
     /// Now there is one fact and one rule: show `wanted`, and put that right on
     /// every layout. Nothing to fall out of step with.
     private weak var wanted: NSView?
+    private weak var previousChromium: NSView? // [savannah] one hidden return page per slot
 
     /// A page on its way out to the floating window (Browser.lift), kept
     /// here unseen under the one on show until the little window takes it,
@@ -630,6 +631,12 @@ final class StageView: NSView {
             awayFromHere = leaving
         }
         if leftFullScreen?.fullscreenState == .notInFullscreen { leftFullScreen = nil }
+        // [savannah] begin: keep only the last Chromium surface attached.
+        // Hiding it suspends painting and excludes it from hits and focus.
+        if chosen {
+            previousChromium = ChromiumPage.canKeep(wanted, behind: page) ? wanted : nil
+        }
+        // [savannah] end
         wanted = page
         if chosen { bringHome() }
         settle()
@@ -758,6 +765,16 @@ final class StageView: NSView {
             if let page = view as? WKWebView, page.fullscreenState != .notInFullscreen { continue }
             // Unseen, and still drawn: WebKit asks whether its view is in a
             // window and not hidden, not whether anything shows of it.
+            // [savannah] begin: switching back avoids detaching the native renderer.
+            if view === previousChromium {
+                if !view.isHidden {
+                    SecureInput.resign(view)
+                    view.isHidden = true
+                    SecureInput.scheduleRelease()
+                }
+                continue
+            }
+            // [savannah] end
             if view === parting {
                 SecureInput.resign(view)
                 view.alphaValue = 0
@@ -797,6 +814,7 @@ final class StageView: NSView {
 
     private func placeWanted() {
         guard let wanted, window != nil else { return }
+        ChromiumPage.reveal(wanted) // [savannah] also when moved to another slot
         let docked = inspecting
         if wanted.superview === self, wanted.alphaValue == 0, wanted !== parting,
            (wanted as? PageView)?.unpainted != true {
