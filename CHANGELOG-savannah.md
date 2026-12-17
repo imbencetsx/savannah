@@ -9,6 +9,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Press ⌘9 or ⌃⌘9 in a focused field on a Spoof Mode site to start or stop typing the clipboard, as in Oasis. OneNote receives the text in one edit to prevent reversed letters.
+
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
   you point at magnified as the Dock does, its neighbours a little less.

@@ -113,7 +113,9 @@ struct SpoofSettingsPage: View {
                 Card {
                     SettingRow(icon: "text.cursor", title: "Typing speed",
                                detail: "Edit › Type Clipboard (\(ShortcutStore.shared.key(for: "edit.typeClipboard")?.display ?? "")) types the clipboard into the focused field on a spoofed site",
-                               more: "Characters go in one at a time through the Mac's own text input, at a human pace with small pauses. Any key or click stops it.",
+                               more: ShortcutStore.shared.isChanged("edit.typeClipboard")
+                                   ? "Any key or click stops typing."
+                                   : "Press ⌘9 or ⌃⌘9 in a page field to start or stop typing. Any other key or click stops it too.",
                                wide: true) {
                         Segmented(options: [(0.5, "Slow"), (1.0, "Normal"), (2.0, "Fast"), (4.0, "Faster")],
                                   selection: $typingSpeed, wide: true)
