@@ -144,37 +144,17 @@ final class EngineCookiesHostTests: XCTestCase {
         XCTAssertEqual(ChromiumTransfer.url(for: shared)?.absoluteString, "http://google.com/")
     }
 
-    func testStraysAreTheDomainDoublesOfHostCookies() {
-        let strays = EngineCookies.strays([
-            ("NID", "accounts.google.com", "/", "1", nil), ("NID", ".accounts.google.com", "/", "1", nil),
-            ("SID", ".google.com", "/", "2", nil),
-            ("a", "example.com", "/", "3", nil), ("a", ".example.com", "/x", "3", nil),
-            ("__Host-GAPS", "accounts.google.com", "/", "new", nil), ("__Host-GAPS", ".accounts.google.com", "/", "old", nil),
-        ])
-        XCTAssertEqual(strays, [EngineCookies.same("NID", ".accounts.google.com", "/"),
-                                EngineCookies.same("__Host-GAPS", ".accounts.google.com", "/")])
+    func testRepairOnlyRemovesInvalidHostPrefixedDomainCookies() {
+        XCTAssertTrue(EngineCookies.invalidHostCookie(name: "__Host-GAPS", domain: ".accounts.google.com"))
+        XCTAssertFalse(EngineCookies.invalidHostCookie(name: "__Host-GAPS", domain: "accounts.google.com"))
+        XCTAssertFalse(EngineCookies.invalidHostCookie(name: "NID", domain: ".accounts.google.com"))
+        XCTAssertFalse(EngineCookies.invalidHostCookie(name: "buid", domain: ".login.microsoftonline.com"))
     }
 
-    /// A site's own domain cookie beside its host cookie, with a value of
-    /// its own (a sign-in shared with its subdomains), stays.
-    func testASitesOwnDomainCookieStays() {
-        let strays = EngineCookies.strays([
-            ("session", "example.com", "/", "host", nil),
-            ("session", ".example.com", "/", "shared", EngineCookies.doublesEnded.addingTimeInterval(60)),
-        ])
-        XCTAssertTrue(strays.isEmpty)
-    }
-
-    /// A double savannah made before the fix, which the site renewed its
-    /// own cookie beside since (Microsoft's `buid`), goes though the values
-    /// now differ: sent first, being older, it restarts the sign-in.
-    func testAnOldDoubleGoesThoughTheSiteRenewedItsOwn() {
-        let old = EngineCookies.doublesEnded.addingTimeInterval(-86_400)
-        let strays = EngineCookies.strays([
-            ("buid", "login.microsoftonline.com", "/", "fresh", Date()), ("buid", ".login.microsoftonline.com", "/", "stale", old),
-            ("ESTSAUTH", ".login.microsoftonline.com", "/", "mine", old),
-            ("sid", "example.com", "/", "host", old), ("sid", ".example.com", "/", "shared", old),
-        ])
-        XCTAssertEqual(strays, [EngineCookies.same("buid", ".login.microsoftonline.com", "/")])
+    func testOldSessionSnapshotCannotRestoreInvalidHostPrefixedDomainCookies() throws {
+        let c = try XCTUnwrap(HTTPCookie(properties: [.name: "__Host-GAPS", .value: "test",
+                                                    .domain: ".accounts.google.com", .path: "/", .secure: "TRUE"]))
+        let saved = try XCTUnwrap(SavedCookie(c))
+        XCTAssertTrue(SavedCookies(saved: Date(), cookies: [saved]).fresh().isEmpty)
     }
 }

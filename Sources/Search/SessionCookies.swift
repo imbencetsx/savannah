@@ -80,7 +80,7 @@ struct SavedCookies: Codable, Equatable {
     func fresh(at date: Date = Date()) -> [HTTPCookie] {
         let age = date.timeIntervalSince(saved)
         guard age >= -60, age <= SavedCookies.keepFor else { return [] }
-        return cookies.compactMap(\.cookie)
+        return cookies.filter { !EngineCookies.invalidHostCookie(name: $0.name, domain: $0.domain) }.compactMap(\.cookie) // [savannah]
     }
 
     func same(as other: SavedCookies) -> Bool { cookies == other.cookies }

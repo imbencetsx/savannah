@@ -206,7 +206,7 @@ final class EngineCookies {
             SessionCookies.beforeLoad(in: store) { done.resume() }
         }
         guard active, !SessionCookies.restoring(store) else { return }
-        await repairOnce()
+        guard await repairOnce() else { return }
         let webkit = await webKitJar()
         guard let chromium = try? await chromiumJar(), active else { return }
         let w = webkit.mapValues { Side(value: $0.value, expires: $0.expiresDate) }
@@ -316,77 +316,38 @@ final class EngineCookies {
 
     // MARK: Repairing
 
-    /// Where the doubles an earlier savannah made are taken away, once a
-    /// store: it set WebKit's host cookies in Chromium with their host as
-    /// a domain, which made each a domain cookie, `.accounts.google.com`
-    /// beside the site's own `accounts.google.com`, and carried that back
-    /// into WebKit too. Two of a name with different values is what Google
-    /// reads as cookies turned off.
-    ///
-    /// The second key runs it again for the doubles the first left because
-    /// the site had renewed its own cookie since (a value of their own):
-    /// Microsoft's `buid` and `fpc`, sent stale before the site's own, sent
-    /// its sign-in back to the start.
-    private var repairKey: String { "savannah.cookies.hostRepair2.\(Self.key(store))" }
+    /// Earlier builds could turn a host cookie into a domain cookie.
+    /// Only remove invalid __Host- domain cookies. For other names, a
+    /// matching host cookie gives no proof the site didn't set both.
+    private var repairKey: String { "savannah.cookies.invalidHostRepair.\(Self.key(store))" }
 
-    private func repairOnce() async {
-        guard !Store.settings.bool(forKey: repairKey) else { return }
-        let inWebKit = await store.httpCookieStore.allCookies()
-        guard let inChromium = try? await profile.cookies() else { return }
-        // The site's own (the host cookie) on either side stands for both.
-        let strays = Self.strays(inWebKit.map { ($0.name, $0.domain, $0.path, $0.value, Self.created($0)) }
-                                 + inChromium.map { ($0.name, $0.domain, $0.path, $0.value, $0.creationDate) })
-        var deleted = false
-        for cookie in inWebKit where strays.contains(Self.same(cookie.name, cookie.domain, cookie.path)) {
-            await store.httpCookieStore.deleteCookie(cookie)
-            deleted = true
-        }
-        // A store made by identifier says nothing of what was taken from it.
-        if deleted { SessionCookies.copied(into: store) }
-        if inChromium.contains(where: { strays.contains(Self.same($0.name, $0.domain, $0.path)) }) {
-            // Not done until Chromium's are gone too: tried again next time,
-            // or the next comparison would carry them back into WebKit.
-            do {
-                _ = try await profile.deleteCookies { strays.contains(Self.same($0.name, $0.domain, $0.path)) }
-                try await profile.flushCookies()
-            } catch { return }
+    private func repairOnce() async -> Bool {
+        guard !Store.settings.bool(forKey: repairKey) else { return true }
+        do {
+            let chromium = try await profile.cookies()
+            if chromium.contains(where: { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }) {
+                _ = try await profile.deleteCookies { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }
+                let remaining = try await profile.cookies()
+                guard !remaining.contains(where: { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }) else { return false }
+            }
+            // Flush even on retry if a prior delete succeeded but its flush failed.
+            try await profile.flushCookies()
+        } catch { return false }
+
+        let jar = store.httpCookieStore
+        let invalid = await jar.allCookies().filter { Self.invalidHostCookie(name: $0.name, domain: $0.domain) }
+        if !invalid.isEmpty {
+            for cookie in invalid { await jar.deleteCookie(cookie) }
+            SessionCookies.copied(into: store)
+            guard await jar.allCookies().allSatisfy({ !Self.invalidHostCookie(name: $0.name, domain: $0.domain) })
+            else { return false }
         }
         Store.settings.set(true, forKey: repairKey)
+        return true
     }
 
-    /// Cutoff for known Microsoft sign-in duplicates. Age alone cannot
-    /// distinguish other sites' legitimate host and domain cookies.
-    nonisolated static let doublesEnded = Date(timeIntervalSince1970: 1_797_422_400) // 2026-12-16 12:00 UTC
-
-    /// The domain cookies `.host` that are doubles of a host cookie `host`
-    /// of the same name and path beside them: the same value (a copy), a
-    /// `__Host-` name, which a site can't give a domain at all, or one made
-    /// for Microsoft's affected sign-in keys before `doublesEnded`.
-    /// A domain cookie a site set beside its host cookie later, with a
-    /// value of its own, is the site's and stays.
-    nonisolated static func strays(_ cookies: [(name: String, domain: String, path: String, value: String, created: Date?)]) -> Set<String> {
-        var hostValues: [String: Set<String>] = [:]
-        for cookie in cookies where !cookie.domain.hasPrefix(".") {
-            hostValues[same(cookie.name, cookie.domain, cookie.path), default: []].insert(cookie.value)
-        }
-        return Set(cookies.compactMap { cookie -> String? in
-            guard cookie.domain.hasPrefix("."),
-                  let values = hostValues[same(cookie.name, String(cookie.domain.dropFirst()), cookie.path)],
-                  cookie.name.hasPrefix("__Host-") || values.contains(cookie.value)
-                    || (cookie.domain.lowercased() == ".login.microsoftonline.com"
-                        && ["buid", "fpc"].contains(cookie.name)
-                        && (cookie.created.map { $0 < doublesEnded } ?? false)) else { return nil }
-            return same(cookie.name, cookie.domain, cookie.path)
-        })
-    }
-
-    /// When WebKit stored a cookie, if it says.
-    nonisolated static func created(_ cookie: HTTPCookie) -> Date? {
-        switch cookie.properties?[HTTPCookiePropertyKey("Created")] {
-        case let date as Date: return date
-        case let seconds as NSNumber: return Date(timeIntervalSinceReferenceDate: seconds.doubleValue)
-        default: return nil
-        }
+    nonisolated static func invalidHostCookie(name: String, domain: String) -> Bool {
+        name.hasPrefix("__Host-") && domain.hasPrefix(".")
     }
 
     // MARK: Deciding
@@ -480,14 +441,16 @@ final class EngineCookies {
     /// A cookie worth carrying: named, not expired, and not partitioned to
     /// one embedding site (WebKit's own; Chromium lists those unmarked).
     nonisolated static func usable(_ cookie: HTTPCookie) -> HTTPCookie? {
-        guard !cookie.name.isEmpty, cookie.expiresDate.map({ $0 > Date() }) ?? true,
+        guard !cookie.name.isEmpty, !invalidHostCookie(name: cookie.name, domain: cookie.domain),
+              cookie.expiresDate.map({ $0 > Date() }) ?? true,
               cookie.properties?[HTTPCookiePropertyKey("StoragePartition")] == nil,
               cookie.properties?[HTTPCookiePropertyKey("Partitioned")] == nil else { return nil }
         return cookie
     }
 
     nonisolated static func usable(_ cookie: CefProfile.Cookie) -> CefProfile.Cookie? {
-        guard !cookie.name.isEmpty, cookie.expirationDate.map({ $0 > Date() }) ?? true else { return nil }
+        guard !cookie.name.isEmpty, !invalidHostCookie(name: cookie.name, domain: cookie.domain),
+              cookie.expirationDate.map({ $0 > Date() }) ?? true else { return nil }
         return cookie
     }
 
