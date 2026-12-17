@@ -923,6 +923,13 @@ final class PaneStage: NSView {
         // The usual way in, so a move under way is cut short as any change of
         // pages cuts it: one page to another is never a move.
         show([tab], split: nil, focused: tab.id)
+        // [savannah] begin: a single visible slot already has its frame.
+        // Mount the page on the press, before laying out the rest of the window.
+        if let slot = slots.first, !slot.isHidden, slot.frame == bounds, !bounds.isEmpty {
+            feed()
+            return
+        }
+        // [savannah] end
         layoutSubtreeIfNeeded()
     }
 

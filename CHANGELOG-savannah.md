@@ -300,6 +300,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.
+- Concurrent extension downloads reuse the same network session when they start together.
+
+- Chromium extension popups now draw directly inside the macOS popover and grow to fit their content, fixing the blank white panel.
+
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under
   a row stacks its control under its words. ⌘T's floating field over a
