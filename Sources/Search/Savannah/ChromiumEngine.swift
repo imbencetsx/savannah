@@ -31,6 +31,9 @@ enum SavannahEngine {
         // Session cookies (many sites' sign-ins) kept over a relaunch, as
         // SessionCookies keeps WebKit's: off in CefKit's embedded defaults.
         configuration.persistsSessionCookies = true
+        // The extensions you installed, in Chromium too (ChromiumExtensions).
+        configuration.isOffscreenRenderingEnabled = true // Extension popovers only.
+        ChromiumExtensions.start(&configuration)
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
         } catch {
@@ -198,6 +201,7 @@ final class ChromiumPage: CefPageDelegate {
         view = CefWindowedPageView(page: page)
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
+        ChromiumExtensions.saw(page.profile)
         // Sign-ins kept alike in WebKit and Chromium from now on
         // (EngineCookies): a page that started loading before the first
         // comparison brought WebKit's in loads again once they are.
@@ -284,6 +288,15 @@ final class ChromiumPage: CefPageDelegate {
 
     /// Pages asked to close and not yet closed by Chromium.
     private static var closing: [ChromiumPage] = []
+    static func canKeep(_ old: NSView?, behind next: NSView?) -> Bool {
+        guard let old = old as? CefWindowedPageView, next is CefWindowedPageView else { return false }
+        return old.page?.state == .live && old.window != nil
+    }
+
+    static func reveal(_ view: NSView) {
+        if view is CefWindowedPageView, view.isHidden { view.isHidden = false }
+    }
+
     private var isClosing = false
 
     /// Where a page's view waits while Chromium closes the page: a window
@@ -297,7 +310,7 @@ final class ChromiumPage: CefPageDelegate {
     /// ours is asked instead. Holding Chromium's view instead kept the page
     /// from ever closing, and a quit waits for every page: the app never
     /// quit.
-    private static let closingWindow: NSWindow = {
+    static let closingWindow: NSWindow = {
         let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 400, height: 300),
                               styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false

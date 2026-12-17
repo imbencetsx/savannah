@@ -9,6 +9,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Your extensions work in Chromium tabs too. Chromium gets its own copy of
+  each, made from the Chrome Web Store's package under the same id, so
+  content scripts, blocking rules (uBlock Origin Lite), popups (Dark
+  Reader) and buttons that act on the page (WhatFont) work as in Chrome.
+  A popup's or click's "active tab" is the Chromium tab you're on. An
+  extension added, turned off or on, or removed in Settings › Extensions
+  is so in Chromium at once. A side panel opens beside the tab as a tall
+  popover. A button that acts on the page it's pressed on (activeTab) may
+  act on any page in Chromium, since only Chrome's own toolbar grants a
+  page on the press. `swift test --filter ChromiumExtensionsTests`,
+  `Tests/savannah/chromium_extensions.py`
 - The welcome's headings are set in Instrument Serif, inflated: drawn from
   the font's outlines with a round stroke under the fill and set tight, so
   the letters are heavy and soft. Each heading puffs up as it comes in,
@@ -303,6 +314,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
   (`⌃⌘V`); oasis's ⌘T field over the page. See SAVANNAH.md.
 
 ### Fixed
+
+- Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.
+- Concurrent extension downloads reuse the same network session when they start together.
+
+- Chromium extension popups now draw directly inside the macOS popover and grow to fit their content, fixing the blank white panel.
 
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under

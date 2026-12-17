@@ -43,7 +43,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "Search",
-            dependencies: ["SearchPluginAPI", .product(name: "CefKit", package: "CefSwift")], // [savannah]
+            dependencies: ["SearchPluginAPI", .product(name: "CefKit", package: "CefSwift"), .product(name: "CefChromium", package: "CefSwift")], // [savannah]
             path: "Sources/Search",
             // Same reasoning as the canvas app next door: the whole interface is
             // main-thread by nature, and Swift 6's strict isolation buys nothing

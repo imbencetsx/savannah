@@ -110,6 +110,14 @@ def main():
             sv.sp("enabled", on=True)
             other = sv.sp("open", url=base + "/split")["resultID"]
             wait_for("Chromium/split")
+            # A live page should be on stage immediately after each pick,
+            # including when the previous page becomes a split pane.
+            requests = len(visits)
+            for target in (first, other) * 5:
+                sv.sp("select", id=target)
+                host = engine()
+                assert host["mounted"] and host["hiddenHosts"] == 1 and active()["id"] == target, host
+            assert len(visits) == requests, visits
             sv.sp("pair", id=other, **{"with": first}, side="right")
             for tab in (other, first):
                 state = sv.sp("focus", id=tab)
