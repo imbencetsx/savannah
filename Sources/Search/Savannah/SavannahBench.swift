@@ -163,6 +163,20 @@ enum SavannahBench {
                 }
             }
 
+        case "windowshot":
+            // The window in front, as its views draw it, to a PNG at "path"
+            // (test runs only): for a look at what can't be filmed.
+            guard Store.testing, let path = request["path"] as? String,
+                  let view = browser.window?.contentView?.superview ?? browser.window?.contentView,
+                  let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                answer(["error": "windowshot needs a test run, a path and a window"]); return true
+            }
+            view.cacheDisplay(in: view.bounds, to: picture)
+            do {
+                try picture.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                answer(["path": path])
+            } catch { answer(["error": "\(error)"]) }
+            return true
         case "welcomepage":
             // The welcome shown at page N, for a run asked to be seen to
             // picture it; "close": put away.

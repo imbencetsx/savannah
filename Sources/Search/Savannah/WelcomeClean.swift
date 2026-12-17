@@ -72,9 +72,7 @@ struct WelcomeLooks: View {
         let look = WindowLook.current(prefs)
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Make it yours.")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
+                SerifHeading(text: "Make it yours.")
                 Text("Pick how the window looks. All of it can be changed any time in Settings › Appearance.")
                     .font(.system(size: 13.5))
                     .foregroundStyle(WelcomeContrast.detail)
