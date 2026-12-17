@@ -9,6 +9,23 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Ardia's tab hover card: rest the pointer on a sidebar tab for 0.8 s and a
+  card beside the sidebar shows its icon, title and site, with Pin, Bookmark
+  and Split (Split left off the tab you're on and off pins, as Ardia does).
+  It fades in over a tenth of a second, follows the pointer down the rows
+  while up, and goes 0.16 s after the pointer leaves it and the row. Settings
+  › Tab hover card; it takes the place of Preview every tab on hover for
+  rows. `Tests/savannah/hover_card.py` checks it.
+- Ardia look (Settings › Appearance, on): Ardia's glass, a new Ardia look in
+  Glass tuning (blurred hard, toned down and smoky, the desktop's colours
+  soft through it); Ardia's row sizes in Sidebar sizing (rows 34 tall, 3
+  apart, 16-point icons, 41-point tiles, 9-point margins); titles not in
+  front at 78 % ink; long titles fading out over 24 points instead of an
+  ellipsis; and Ardia's press springs on tabs. Its glass and sizes go in
+  once and stay yours to change.
+- Glass tint for the Liquid Glass sidebar, as Ardia's: how much tint lies on
+  its panes of glass, off to 100 %, 80 % as it comes.
+
 - Looks for Glass tuning, one click each, in Settings and in a space's own
   tuning: Mac (the glass untouched), Smoky (dark, frosted and almost solid,
   as Ardia's sidebar), Frosted and Clear. A look only sets the knobs; move
