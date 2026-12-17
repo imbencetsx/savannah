@@ -64,24 +64,97 @@ final class SelectionSearch: NSObject, WKScriptMessageHandler {
         var el = node && (node.nodeType === 1 ? node : node.parentElement);
         return !!(el && el.isContentEditable);
       }
+      // The page's own popup over a selection (Claude's, Medium's, a
+      // translator's): something it shows by the words as they are chosen.
+      // Elements added or changed from the mouse going down (some pages put
+      // theirs up while the words are still being dragged over) until a
+      // moment after it goes up are watched, and what is inside them (a
+      // popup shown by a class on its container); one in sight beside the
+      // words means the page has its own, and the button stays away, or
+      // goes as soon as it comes.
+      var changed = [];
+      var watching = false;
+      var stopping = null;
+      var rechecking = null;
+      new MutationObserver(function (list) {
+        if (!watching) return;
+        if (shown && !rechecking) rechecking = setTimeout(function () { rechecking = null; check(0); }, 40);
+        for (var i = 0; i < list.length; i++) {
+          var m = list[i];
+          if (m.type === 'attributes') { if (m.target.nodeType === 1) changed.push(m.target); }
+          else for (var j = 0; j < m.addedNodes.length; j++) {
+            var n = m.addedNodes[j];
+            if (n.nodeType === 1) changed.push(n);
+          }
+        }
+      }).observe(document, { subtree: true, childList: true, attributes: true,
+                             attributeFilter: ['style', 'class', 'hidden', 'open', 'data-state', 'aria-hidden'] });
+      function pagePopup(box, range) {
+        var vw = window.innerWidth, vh = window.innerHeight;
+        var seen = new Set(), all = [];
+        for (var c = 0; c < changed.length && all.length < 600; c++) {
+          var root = changed[c];
+          if (seen.has(root)) continue;
+          seen.add(root); all.push(root);
+          var inner = root.querySelectorAll ? root.querySelectorAll('*') : [];
+          for (var k = 0; k < inner.length && k < 150; k++) if (!seen.has(inner[k])) { seen.add(inner[k]); all.push(inner[k]); }
+        }
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          // Not the words' own (a highlight round them, the paragraph they are in).
+          if (!el.isConnected || range.intersectsNode(el)) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width < 12 || r.height < 12 || r.width > vw * 0.8 || r.height > vh * 0.5) continue;
+          var cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.1) continue;
+          var near = r.right > box.left - 120 && r.left < box.right + 120
+                  && r.bottom > box.top - 140 && r.top < box.bottom + 140;
+          if (near) return true;
+        }
+        return false;
+      }
+      function check(delay) {
+        setTimeout(function () {
+          if (!shown) return;
+          var s = document.getSelection();
+          if (!s || s.rangeCount === 0) return;
+          var range = s.getRangeAt(0);
+          if (pagePopup(range.getBoundingClientRect(), range)) hide();
+        }, delay);
+      }
       function show() {
         var s = document.getSelection();
         if (!s || s.isCollapsed || s.rangeCount === 0) { hide(); return; }
         var text = s.toString().replace(/\\s+/g, ' ').trim();
         if (!text || text.length > \(longest) || typing(s.anchorNode)) { hide(); return; }
-        var box = s.getRangeAt(0).getBoundingClientRect();
+        var range = s.getRangeAt(0);
+        var box = range.getBoundingClientRect();
         if (!box || (box.width === 0 && box.height === 0)) { hide(); return; }
+        if (pagePopup(box, range)) { hide(); return; }
         var r = relay();
         if (!r) return;
         shown = true;
         r.postMessage({ text: text, x: box.left, y: box.top, w: box.width, h: box.height,
                         vw: window.innerWidth, vh: window.innerHeight });
+        // A page slow to put its own up: looked for again, and the button
+        // taken away once it is there.
+        check(250); check(700); check(1200);
       }
       document.addEventListener('mouseup', function (e) {
         if (!e.isTrusted || e.button !== 0) return;
-        setTimeout(show, 0);
+        watching = true;
+        clearTimeout(stopping);
+        stopping = setTimeout(function () { watching = false; changed = []; }, 1500);
+        // A moment for the page's own popup to come first.
+        setTimeout(show, 150);
       }, true);
-      document.addEventListener('mousedown', function (e) { if (e.isTrusted) hide(); }, true);
+      document.addEventListener('mousedown', function (e) {
+        if (!e.isTrusted) return;
+        hide();
+        if (e.button !== 0) return;
+        clearTimeout(stopping);
+        changed = []; watching = true;
+      }, true);
       document.addEventListener('keydown', function (e) { if (e.isTrusted) hide(); }, true);
       document.addEventListener('scroll', hide, { capture: true, passive: true });
       document.addEventListener('selectionchange', function () {

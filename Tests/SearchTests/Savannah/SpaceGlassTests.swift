@@ -46,6 +46,16 @@ final class SpaceGlassTests: XCTestCase {
         XCTAssertNil(again.levels[a]?.grain)
     }
 
+    func testControlOpacityIsSavedPerSpaceAndDefaultsToClear() {
+        let glass = SpaceGlass(store: store)
+        let a = UUID(), b = UUID()
+        XCTAssertEqual(glass.controlOpacity(a), 0)
+        glass.controlOpacityBinding(a).wrappedValue = 1.4
+        let again = SpaceGlass(store: store)
+        XCTAssertEqual(again.controlOpacity(a), 1)
+        XCTAssertEqual(again.controlOpacity(b), 0)
+    }
+
     func testAGoneSpaceTakesItsSettingsWithIt() {
         let glass = SpaceGlass(store: store)
         let a = UUID()
@@ -88,12 +98,12 @@ final class SpaceGlassTests: XCTestCase {
         let prefs = Shared.prefs
         let a = UUID(), b = UUID()
         XCTAssertEqual(glass.tune(a, prefs), prefs.activeGlassTune, "Settings' until it has its own")
-        // The blur slider at three quarters: 1.5 times the Mac's blur.
+        // The blur slider at three quarters: 2.25 times the Mac's blur.
         glass.tuneBinding(.blur, a, prefs).wrappedValue = 0.75
         glass.tintBinding(a, prefs).wrappedValue = Color(nsColor: GlassTune.colour(hex: "#FF0000")!)
         let again = SpaceGlass(store: store)
         XCTAssertTrue(again.hasOwnTune(a))
-        XCTAssertEqual(again.tune(a, prefs).blur, 1.5, accuracy: 1e-9)
+        XCTAssertEqual(again.tune(a, prefs).blur, 2.25, accuracy: 1e-9)
         XCTAssertEqual(again.tune(a, prefs).tint, "#FF0000")
         XCTAssertEqual(again.tune(a, prefs).tintAmount, 0.5, "a colour picked shows")
         XCTAssertEqual(again.tune(b, prefs), prefs.activeGlassTune, "the others keep Settings'")

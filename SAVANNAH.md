@@ -98,8 +98,11 @@ HTTPS page. Spoof Mode is best effort.
 ### Type Clipboard
 
 **Edit › Type Clipboard** (`⌃⌘V`) types the clipboard into the focused field one
-character at a time, on a website Spoof Mode is on for. Any key or click stops
-it; the speed is in Settings › Spoof Mode.
+character at a time on a website with Spoof Mode enabled. With the default
+shortcut, press `⌘9` or `⌃⌘9` in a page field to start or stop typing. Outside
+the field, `⌘9` keeps its tab or space action. Any other key or click stops
+typing. Adjust the speed in Settings › Spoof Mode. In OneNote the text goes
+in all at once to keep it in order when the editor resets its caret.
 
 ### New tab
 

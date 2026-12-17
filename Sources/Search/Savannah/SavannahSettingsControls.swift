@@ -12,6 +12,7 @@ struct SavannahSettingsControl: View {
     static func draws(_ id: String) -> Bool {
         id == ArcMode.key || id == CleanLook.key || id == MenuIcons.key || id == GreyLights.key || id == FloatingAddress.key || id == SideGlass.key || id == "sidebar.sizing" || id == "window.glass.tuning" || id == CleanCopy.key || id == SelectionSearch.key || id == GroupsAmongTabs.key
             || id == QuitAgain.key
+            || id == ArdiaLook.key || id == SideGlass.tintKey || id == TabHoverCard.key
             || id == AddressGlow.key || id == WelcomeStyle.key
             || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
             || spoofFeatures[id] != nil
@@ -67,6 +68,28 @@ struct SavannahSettingsControl: View {
         case QuitAgain.key:
             Switch(on: Binding(get: { QuitAgain.wanted },
                                set: { _ = SavannahSettings.apply(id, $0, to: prefs) }))
+        case ArdiaLook.key:
+            Switch(on: Binding(get: { ArdiaLook.wanted },
+                               set: { on in withAnimation(Motion.glide) { _ = SavannahSettings.apply(id, on, to: prefs) } }))
+        case TabHoverCard.key:
+            Switch(on: Binding(get: { TabHoverCard.wanted },
+                               set: { _ = SavannahSettings.apply(id, $0, to: prefs) }))
+        case SideGlass.tintKey:
+            HStack(spacing: 10) {
+                Slider(value: Binding(get: { SideGlass.tintAmount },
+                                      set: { SideGlass.tintAmount = $0; prefs.objectWillChange.send() }),
+                       in: 0...1) {
+                    Text("Glass tint")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .frame(width: 145)
+                Text(SideGlass.tintAmount < 0.005 ? "Off" : "\(Int((SideGlass.tintAmount * 100).rounded())) %")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 40, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
         case MenuIcons.key:
             Switch(on: Binding(
                 get: { MenuIcons.on },
@@ -111,6 +134,8 @@ struct SavannahSettingsControl: View {
             ))
         case GlassTune.resetID:
             Pill("Reset") { prefs.glassTune = .standard }
+        case GlassLook.settingsID:
+            GlassLookPicker(current: prefs.glassTune) { prefs.glassTune = $0.tune }
         case GlassTune.tintID:
             ColorPicker("Glass colour", selection: Binding(
                 get: { prefs.glassTune.tintColour },

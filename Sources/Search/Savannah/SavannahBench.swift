@@ -1,6 +1,7 @@
 import AppKit
 import WebKit
 import CefKit
+import CefChromium
 
 // [savannah] Savannah's own bench commands, for its probes (Tests/savannah):
 // Spoof Mode, Unload Tab, a connection warning and Glass tuning. Bench's
@@ -58,6 +59,59 @@ enum SavannahBench {
                     catch { answer(["result": "error: \(error)"]) }
                 }
                 return true
+            case "exthost":
+                // A script in the extensions helper's page for this tab's profile.
+                guard let host = browser.active?.chromium, let page = ChromiumExtensions.hostPage(for: host) else { answer(["error": "no helper"]); return true }
+                let script = request["script"] as? String ?? "location.href"
+                Task { @MainActor in
+                    let result: String
+                    do { result = String(describing: try await page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    answer(["result": result])
+                }
+                return true
+            case "extpopup":
+                // The extension popup or side panel up over a Chromium tab:
+                // its address, and what a script there says.
+                guard let popup = ChromiumExtensionPopup.current else { answer(["open": false]); return true }
+                let script = request["script"] as? String ?? "location.href"
+                Task { @MainActor in
+                    let result: String
+                    do { result = String(describing: try await popup.page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    answer(["open": true, "url": popup.page.url?.absoluteString ?? "", "result": result,
+                            "painted": popup.view.offscreenSnapshot() != nil])
+                }
+                return true
+            case "extpage":
+                // An extension's page (its popup) opened in Chromium beside
+                // the page in front, as its toolbar button opens it: what a
+                // script there says once it has loaded.
+                guard let host = browser.active?.chromium, let url = (request["url"] as? String).flatMap(URL.init(string:)),
+                      let script = request["script"] as? String else { break }
+                Task { @MainActor in
+                    let popup = ChromiumExtensionPopup(url: url, for: host)
+                    popup.show(in: browser)
+                    try? await Task.sleep(for: .seconds(request["wait"] as? Double ?? 2))
+                    let result: String
+                    do { result = String(describing: try await popup.page.evaluateJavaScript(script)) }
+                    catch { result = "error: \(error)" }
+                    popup.close()
+                    answer(["result": result])
+                }
+                return true
+            case "extensions":
+                // Chromium's extensions in the page in front's profile.
+                guard let page = browser.active?.chromium?.page else { break }
+                Task { @MainActor in
+                    do {
+                        let list = try await page.profile.extensions.refresh()
+                        answer(["extensions": list.map { ["id": $0.id.rawValue, "name": $0.name, "enabled": $0.isEnabled,
+                                                          "popup": $0.action?.popupURL?.absoluteString ?? ""] },
+                                "pending": page.profile.extensions.pendingInstallations.map(\.rawValue)])
+                    } catch { answer(["error": "\(error)"]) }
+                }
+                return true
             case "cookies":
                 // Chromium's cookies for the page in front's profile.
                 guard let page = browser.active?.chromium?.page else { break }
@@ -94,7 +148,9 @@ enum SavannahBench {
             let button = tab?.chromium?.view.subviews.lazy.compactMap { $0 as? SelectionSearch.ButtonHost }.first
             answer(["running": SavannahEngine.running, "chromium": tab?.chromium != nil,
                     "selectionButton": button != nil, "selectionText": button?.rootView.text ?? "",
-                    "mounted": tab?.chromium?.view.window != nil, "zoom": tab?.zoom ?? 1,
+                    "mounted": tab?.chromium?.view.window != nil && tab?.chromium?.view.isHiddenOrHasHiddenAncestor == false,
+                    "hiddenHosts": browser.tabs.compactMap { $0.chromium?.view }.filter { $0.window != nil && $0.isHidden }.count,
+                    "zoom": tab?.zoom ?? 1,
                     "canGoBack": tab?.canGoBack ?? false, "canGoForward": tab?.canGoForward ?? false,
                     // Every page Chromium still has: a quit waits for all to close.
                     "pages": CefRuntime.shared.pages.map { "\($0.state) \($0.isDiscarded ? "discarded " : "")\($0.url?.absoluteString ?? "")" }])
@@ -105,6 +161,12 @@ enum SavannahBench {
             guard Store.testing else { answer(["error": "announce only works on a --test run"]); return true }
             browser.announce(request["text"] as? String ?? "Image copied")
             answer([:])
+
+        case "hovercard":
+            // Ardia's tab hover card up for a tab at once (test runs only).
+            guard Store.testing else { answer(["error": "hovercard is for test runs"]); return true }
+            guard let tab = find(request, browser) else { answer(missing(request)); return true }
+            TabHoverCard.benchShow(tab, in: browser, answer: answer)
 
         case "popmenu":
             // A right-click's menu at X Y of the window (from its top left),
@@ -166,6 +228,20 @@ enum SavannahBench {
                 }
             }
 
+        case "windowshot":
+            // The window in front, as its views draw it, to a PNG at "path"
+            // (test runs only): for a look at what can't be filmed.
+            guard Store.testing, let path = request["path"] as? String,
+                  let view = browser.window?.contentView?.superview ?? browser.window?.contentView,
+                  let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                answer(["error": "windowshot needs a test run, a path and a window"]); return true
+            }
+            view.cacheDisplay(in: view.bounds, to: picture)
+            do {
+                try picture.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                answer(["path": path])
+            } catch { answer(["error": "\(error)"]) }
+            return true
         case "welcomepage":
             // The welcome shown at page N, for a run asked to be seen to
             // picture it; "close": put away.

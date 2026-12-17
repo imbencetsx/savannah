@@ -54,7 +54,9 @@ final class SavannahSettingsTests: XCTestCase {
         let sizing = try XCTUnwrap(ids.firstIndex(of: "sidebar.sizing"))
         let glass = try XCTUnwrap(ids.firstIndex(of: SideGlass.key))
         XCTAssertEqual(glass, pins + 1, "Liquid Glass sidebar right after Glass on pinned squares")
-        XCTAssertEqual(sizing, glass + 1, "then Sidebar sizing")
+        let tint = try XCTUnwrap(ids.firstIndex(of: SideGlass.tintKey))
+        XCTAssertEqual(tint, glass + 1, "then its Glass tint")
+        XCTAssertEqual(sizing, tint + 1, "then Sidebar sizing")
         XCTAssertNotNil(SettingsIndex.group("spoof"))
         XCTAssertFalse(SettingsIndex.find("spoof").isEmpty, "the find field reaches Spoof Mode")
     }

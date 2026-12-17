@@ -15,6 +15,67 @@ a patch listed in [PATCHES.md](PATCHES.md).
   subdomain, and `__Host-` cookies are carried too. Invalid `__Host-` domain cookies from earlier
   builds are removed from both engines.
   `python3 Tests/savannah/chromium_cookies.py`
+- The sidebar's New Tab row uses the same text and icon colour as regular tabs.
+
+- Glass opacity in the space colour picker adjusts the address bar and tab tiles independently of the sidebar's background.
+- Backdrop blur is directly adjustable in the space colour picker, with a higher maximum and a softer Ardia-inspired preset.
+
+- The space colour picker is a colour wheel (hue round it, white at its
+  middle) with a Shade slider for each colour, from black to the colour, and a hand-picked row
+  of 14 colours and 8 gradients.
+- A space's colour is drawn exactly as picked, in light or dark: no
+  strength, band or grey backing washes it out. On glass it tints the glass
+  as much as Transparency says (solid at nought, 30% at one), over
+  the space's Glass tuning rather than under it; without
+  glass it is solid. Where the colour is most of the sidebar, its text turns
+  light on a deep colour and dark on a pale one.
+- Ardia's tab hover card: rest the pointer on a sidebar tab for 0.8 s and a
+  card beside the sidebar shows its icon, title and site, with Pin, Bookmark
+  and Split (Split left off the tab you're on and off pins, as Ardia does).
+  It fades in over a tenth of a second, follows the pointer down the rows
+  while up, and goes 0.16 s after the pointer leaves it and the row. Settings
+  › Tab hover card; it takes the place of Preview every tab on hover for
+  rows. The card uses the space's Liquid Glass tint, and its actions use
+  interactive Liquid Glass on macOS 26 and later. `Tests/savannah/hover_card.py` checks it.
+- Ardia look (Settings › Appearance, on): Ardia's glass, a new Ardia look in
+  Glass tuning (blurred hard, toned down and smoky, the desktop's colours
+  soft through it); Ardia's row sizes in Sidebar sizing (rows 34 tall, 3
+  apart, 16-point icons, 41-point tiles, 9-point margins); titles not in
+  front at 78 % ink; long titles fading out over 24 points instead of an
+  ellipsis; and Ardia's press springs on tabs. Its glass and sizes go in
+  once and stay yours to change.
+- Glass tint for the Liquid Glass sidebar, as Ardia's: how much tint lies on
+  its panes of glass, off to 100 %, 80 % as it comes.
+
+- Looks for Glass tuning, one click each, in Settings and in a space's own
+  tuning: Mac (the glass untouched), Smoky (dark, frosted and almost solid,
+  as Ardia's sidebar), Frosted and Clear. A look only sets the knobs; move
+  one after and it's your own. `swift test --filter GlassLooksTests`
+- Your extensions work in Chromium tabs too. Chromium gets its own copy of
+  each, made from the Chrome Web Store's package under the same id, so
+  content scripts, blocking rules (uBlock Origin Lite), popups (Dark
+  Reader) and buttons that act on the page (WhatFont) work as in Chrome.
+  A popup's or click's "active tab" is the Chromium tab you're on. An
+  extension added, turned off or on, or removed in Settings › Extensions
+  is so in Chromium at once. A side panel opens beside the tab as a tall
+  popover. A button that acts on the page it's pressed on (activeTab) may
+  act on any page in Chromium, since only Chrome's own toolbar grants a
+  page on the press. `swift test --filter ChromiumExtensionsTests`,
+  `Tests/savannah/chromium_extensions.py`
+- The welcome's headings are set in Instrument Serif, inflated: drawn from
+  the font's outlines with a round stroke under the fill and set tight, so
+  the letters are heavy and soft. Each heading puffs up as it comes in,
+  from the plain serif to its full weight, swelling a little past it and
+  settling; the title does it letter by letter. Not with Reduce Motion.
+  The font (SIL Open Font License) is carried in the app.
+- Split tabs on Liquid Glass: with Liquid Glass tabs on, the page in
+  front in a split wears the same pane of glass as any tab you're on, and
+  the glass glides between a split and the rows around it.
+- Press ⌘9 or ⌃⌘9 in a focused field on a Spoof Mode site to start or stop typing the clipboard, as in Oasis. OneNote receives the text in one edit to prevent reversed letters.
+- The Search button over selected words stays away from a page with its
+  own popup over a selection, as Claude's and Medium's: one the page puts up
+  beside the words while they are chosen, at once or a moment later, or
+  shows by a class on its container, and the button doesn't come, or goes. `python3 Tests/savannah/selection_popup.py`
 
 - Settings › Spaces › Other spaces as dots is plainer: every dot the same
   grey, the space you're in a small icon without its colour, and the dot
@@ -298,6 +359,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
 - Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
+- Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.
+- Concurrent extension downloads reuse the same network session when they start together.
+
+- Chromium extension popups now draw directly inside the macOS popover and grow to fit their content, fixing the blank white panel.
+
 - Settings in a tab under 500 points wide: the pictures in Appearance wrap
   onto a second line instead of running off the edge, and every line under
   a row stacks its control under its words. ⌘T's floating field over a

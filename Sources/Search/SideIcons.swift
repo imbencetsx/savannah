@@ -299,7 +299,7 @@ struct IconTile: View {
         .overlay(alignment: .bottomTrailing) {
             if speaker { CornerSpeaker(tab: tab) }
         }
-        .background { if !half { ground.animation(Motion.quick, value: live) } }
+        .background { if !half { ground.animation(nil, value: live) } } // [savannah] immediate selection
         .overlay {
             if browser.selectedTabIDs.contains(tab.id) {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -493,7 +493,7 @@ private struct CornerSpeakerStyle: ButtonStyle {
                                       ? Palette.ink.opacity(0.18) : Palette.hairline, lineWidth: 0.5)
             }
             .scaleEffect(configuration.isPressed ? 0.9 : hovering ? 1.12 : 1)
-            .animation(configuration.isPressed ? Motion.quick : Motion.settle, value: configuration.isPressed)
+            .animation(configuration.isPressed ? nil : Motion.settle, value: configuration.isPressed) // [savannah]
             .animation(Motion.quick, value: hovering)
     }
 }
