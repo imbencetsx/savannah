@@ -55,6 +55,12 @@ enum SavannahSettings {
                       keys: [CleanLook.key],
                       words: ["clean", "simple", "minimal", "ardia", "dia", "arc", "glass", "liquid glass", "spacing", "roomy", "chevrons", "theme", "look", "style", "dashed"]),
          after: "look.arc"),
+        (SettingsItem(id: ArdiaLook.key, group: "window", icon: "paintbrush.pointed",
+                      title: "Ardia look", detail: "Ardia's glass and row sizes, softer titles that fade out at their end",
+                      more: "The window's glass as Ardia's sidebar: what is behind the window blurred hard, toned down and a little smoky, so the desktop's colours come through soft. Titles other than the tab you're on are a little softer, and a long one fades out at its end instead of ending in an ellipsis. A press on a tab springs back as Ardia's does. Turning it on sets Glass tuning to its Ardia look and Sidebar sizing to Ardia's sizes (rows 34 points tall and 3 apart, 16-point icons, 41-point pinned tiles); change either after as you like.",
+                      keys: [ArdiaLook.key],
+                      words: ["ardia", "dia", "arc", "glass", "blur", "smoky", "sizes", "fade", "look", "style", "theme"]),
+         after: CleanLook.key),
         (SettingsItem(id: MenuIcons.key, group: "window", icon: "contextualmenu.and.cursorarrow",
                       title: "Icons in right-click menus", detail: "A symbol beside each item, in every menu a right-click brings up",
                       more: "The tabs', the pins', the sidebar's and the page's menus each show a symbol beside every item, so the one you want is found at a glance. The menu bar's menus are left as the Mac draws them.",
@@ -111,6 +117,18 @@ enum SavannahSettings {
                       keys: [SideGlass.key],
                       words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
+        (SettingsItem(id: SideGlass.tintKey, group: "tablook", icon: "drop.halffull",
+                      title: "Glass tint", detail: "How much tint lies on the sidebar's glass, as Ardia's Glass tint",
+                      keys: [SideGlass.tintKey],
+                      words: ["glass", "tint", "amount", "opacity", "ardia", "liquid glass"],
+                      parent: SideGlass.key),
+         after: SideGlass.key),
+        (SettingsItem(id: TabHoverCard.key, group: "pins", icon: "rectangle.and.hand.point.up.left",
+                      title: "Tab hover card", detail: "Rest the pointer on a tab for its site, with Pin, Bookmark and Split",
+                      more: "As Ardia's: after the pointer rests on a tab in the sidebar for a moment, a card beside the sidebar shows its icon, title and site, with buttons to pin it, bookmark it and open it in split view. Move onto the card to use it. It takes the place of Preview every tab on hover for rows; pinned squares keep their preview.",
+                      keys: [TabHoverCard.key],
+                      words: ["hover", "card", "preview", "peek", "ardia", "pin", "bookmark", "split", "tooltip"]),
+         after: "tabs.preview"),
         (SettingsItem(id: GroupsAmongTabs.key, group: "tablook", icon: "square.stack",
                       title: "Tab groups among the tabs", detail: "Under the dashed line, each on a card of its own, not up with the pins",
                       more: "A group lies under the line and over the New Tab row, as Dia and Chrome keep groups with the tabs, set apart by a soft card, a rail down its tabs in its colour and a dot by its name. Folded, it shows its tabs' icons and how many there are. Clear still keeps it. Off, groups stand above the line with the pins.",
@@ -240,6 +258,8 @@ enum SavannahSettings {
         case FloatingAddress.id, AddressGlow.key: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         case SideGlass.key: return SideGlass.available(prefs)
+        case SideGlass.tintKey: return SideGlass.on(prefs)
+        case TabHoverCard.key: return prefs.sidebar && !prefs.sideIcons
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
         // In Settings with spaces on too, not only in a space's Colour…: it is
@@ -282,6 +302,8 @@ enum SavannahSettings {
             CleanCopy.key: CleanCopy.wanted,
             SelectionSearch.key: SelectionSearch.wanted,
             QuitAgain.key: QuitAgain.wanted,
+            ArdiaLook.key: ArdiaLook.wanted,
+            TabHoverCard.key: TabHoverCard.wanted,
             GroupsAmongTabs.key: GroupsAmongTabs.on,
             "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
@@ -341,6 +363,15 @@ enum SavannahSettings {
         case QuitAgain.key:
             guard let on = value as? Bool else { return false }
             QuitAgain.wanted = on
+            prefs.objectWillChange.send()
+        case ArdiaLook.key:
+            guard let on = value as? Bool else { return false }
+            ArdiaLook.wanted = on
+            if on { ArdiaLook.apply(prefs) }
+            prefs.objectWillChange.send()
+        case TabHoverCard.key:
+            guard let on = value as? Bool else { return false }
+            TabHoverCard.wanted = on
             prefs.objectWillChange.send()
         case GroupsAmongTabs.key:
             guard let on = value as? Bool else { return false }

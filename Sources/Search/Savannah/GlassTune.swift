@@ -18,7 +18,7 @@ import SwiftUI
 /// What the glass is tuned to. Each knob at its default leaves the glass
 /// as the Mac draws it.
 struct GlassTune: Equatable, Codable {
-    /// Times the Mac's own blur, 0 to 2.
+    /// Times the Mac's own blur, 0 to 3.
     var blur = 1.0
     /// Times the Mac's own saturation, 0 (grey) to 2.
     var saturation = 1.0
@@ -129,7 +129,14 @@ enum GlassKnob: String, CaseIterable, Identifiable {
         }
     }
 
-    var range: ClosedRange<Double> { self == .brightness ? -1...1 : 0...(self == .tintAmount ? 1 : 2) }
+    var range: ClosedRange<Double> {
+        switch self {
+        case .blur: return 0...3
+        case .saturation: return 0...2
+        case .brightness: return -1...1
+        case .tintAmount: return 0...1
+        }
+    }
 
     /// As the slider says it: a percentage of the Mac's own, or of the most.
     func label(_ value: Double) -> String {

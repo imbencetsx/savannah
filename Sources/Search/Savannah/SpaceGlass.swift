@@ -22,6 +22,7 @@ final class SpaceGlass: ObservableObject {
     struct Levels: Codable, Equatable {
         var clear: Double?
         var grain: Double?
+        var controlOpacity: Double?
         /// Blur, saturation, brightness and a colour of the space's own.
         var tune: GlassTune?
     }
@@ -42,6 +43,10 @@ final class SpaceGlass: ObservableObject {
     /// The space's Grain: its own, or Settings'.
     func grain(_ space: UUID?, _ prefs: Preferences) -> Double {
         space.flatMap { levels[$0]?.grain } ?? prefs.glassGrain
+    }
+
+    func controlOpacity(_ space: UUID) -> Double {
+        min(1, max(0, levels[space]?.controlOpacity ?? 0))
     }
 
     /// The space's Glass tuning: its own, or Settings' (none while
@@ -107,6 +112,13 @@ final class SpaceGlass: ObservableObject {
 
     func grainBinding(_ space: UUID, _ prefs: Preferences) -> Binding<Double> {
         Binding(get: { self.grain(space, prefs) }, set: { self.setGrain($0, for: space) })
+    }
+
+    func controlOpacityBinding(_ space: UUID) -> Binding<Double> {
+        Binding(get: { self.controlOpacity(space) }, set: { value in
+            self.levels[space, default: Levels()].controlOpacity = min(1, max(0, value))
+            self.save()
+        })
     }
 
     private func save() {

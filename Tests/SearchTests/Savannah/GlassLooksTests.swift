@@ -14,7 +14,7 @@ final class GlassLooksTests: XCTestCase {
 
     func testSmokyIsFrostedGreyAndMostlyItsColour() {
         let smoky = GlassLook.smoky.tune
-        XCTAssertEqual(smoky.blur, GlassKnob.blur.range.upperBound)
+        XCTAssertEqual(smoky.blur, 2)
         XCTAssertLessThan(smoky.saturation, 0.5)
         XCTAssertEqual(smoky.tintAmount, 1)
         XCTAssertNotNil(GlassTune.colour(hex: smoky.tint))
@@ -24,6 +24,12 @@ final class GlassLooksTests: XCTestCase {
         var tune = GlassLook.smoky.tune
         tune.blur = 1.2
         XCTAssertNil(GlassLook.of(tune))
+    }
+
+    func testSmokyMatchesEquivalentTintWithoutHash() {
+        var tune = GlassLook.smoky.tune
+        tune.tint = "2b2925"
+        XCTAssertEqual(GlassLook.of(tune), .smoky)
     }
 
     func testColourDoesntMatterWithNoneOfIt() {

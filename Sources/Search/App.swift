@@ -1438,6 +1438,7 @@ struct ContentView: View {
             // The live tab as a pane of Liquid Glass, where the Mac has it.
             .environment(\.liquidTabs, browser.prefs.liquidTabs && LiquidTab.available)
             .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
+            .modifier(SideGlassOpacity(space: browser.space.id)) // [savannah] the space's glass controls
             .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
             .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
             .environment(\.popupTint, ToastTint.colour(for: browser)) // [savannah] popups tinted the space's colour (PopupGlass)

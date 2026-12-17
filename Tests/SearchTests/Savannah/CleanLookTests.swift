@@ -36,6 +36,26 @@ final class CleanLookTests: XCTestCase {
         }
     }
 
+    func testTheWheelGoesFromWhiteToTheColourAndTheShadeToBlack() {
+        XCTAssertEqual(SpaceColourPicker.hex(hue: 0, colour: 0, shade: 1), "#FFFFFF")
+        XCTAssertEqual(SpaceColourPicker.hex(hue: 0, colour: 1, shade: 1), "#FF0000")
+        XCTAssertEqual(SpaceColourPicker.hex(hue: 0, colour: 1, shade: 0), "#000000")
+        // A colour picked is found again where it was picked.
+        for at in [CGPoint(x: 0.6, y: 0.3), CGPoint(x: 0.25, y: 0.8)] {
+            let hex = SpaceColourPicker.hex(hue: at.x, colour: at.y, shade: 0.7)
+            let back = SpaceColourPicker.place(of: hex)
+            XCTAssertEqual(back.x, at.x, accuracy: 0.01)
+            XCTAssertEqual(back.y, at.y, accuracy: 0.01)
+            XCTAssertEqual(SpaceColourPicker.shade(of: hex), 0.7, accuracy: 0.01)
+            // And the wheel's point for it is where a click finds it.
+            let point = SpaceColourPicker.point(at, size: 200)
+            let found = SpaceColourPicker.place(at: point, size: 200)
+            XCTAssertEqual(found.x, at.x, accuracy: 0.001)
+            XCTAssertEqual(found.y, at.y, accuracy: 0.001)
+        }
+        XCTAssertEqual(Set(SpaceColourPicker.palette.map(\.name)).count, SpaceColourPicker.palette.count)
+    }
+
     func testAPlainColourIsItsOwnHex() {
         XCTAssertEqual(SpaceColourPicker.hex(of: Color(red: 1, green: 0, blue: 0)), "#FF0000")
         XCTAssertEqual(SpaceColourPicker.hex(of: Spaces.colours[1]), "#4285F5")

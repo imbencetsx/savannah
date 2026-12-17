@@ -1355,7 +1355,7 @@ struct SpaceWash: View {
             switch look {
             case .colour(let colour)?:
                 if Spaces.wash(colour, dark: scheme == .dark) != nil {
-                    Spaces.toned(colour, strength, dark: scheme == .dark).opacity(strength.opacity(dark: scheme == .dark) * weight)
+                    Spaces.colours[colour].opacity(weight) // [savannah] exactly as picked, whole (Search: Spaces.toned(colour, strength, dark: scheme == .dark).opacity(strength.opacity(dark: scheme == .dark) * weight))
                 }
             case .gradient(let gradient)?:
                 // One gradient for another crossfades, as a colour does.
