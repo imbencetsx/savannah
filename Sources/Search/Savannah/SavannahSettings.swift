@@ -330,6 +330,7 @@ enum SavannahSettings {
         case "general.engine", SavannahEngine.key:
             guard let on = value as? Bool else { return false }
             Store.settings.set(on, forKey: SavannahEngine.key)
+            if !on { EngineCookies.leavingChromium() }
         case ArcMode.key:
             guard let on = value as? Bool else { return false }
             prefs.setArcMode(on)

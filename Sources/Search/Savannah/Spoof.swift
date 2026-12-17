@@ -171,7 +171,10 @@ enum SpoofAgent {
         // A page about to load is never locked: a share ends as its page
         // goes (SpoofSharing), and the lock only lasts while one is on.
         (webView as? PageView)?.spoofDisplay = nil
-        let identity = SpoofStore.shared.applies(to: url) ? SpoofStore.shared.settings.identity : nil
+        let spoofed = SpoofStore.shared.applies(to: url)
+            || carries(from: webView.url, carried: carrying.contains(webView), to: url, isSpoofed: SpoofStore.shared.applies(to:))
+        if spoofed && !SpoofStore.shared.applies(to: url) { carrying.add(webView) } else { carrying.remove(webView) }
+        let identity = spoofed ? SpoofStore.shared.settings.identity : nil
         let setAgent = NSSelectorFromString("_setCustomUserAgent:")
         let setPlatform = NSSelectorFromString("_setCustomNavigatorPlatform:")
         if preferences.responds(to: setAgent) {
@@ -189,6 +192,32 @@ enum SpoofAgent {
         }
         let wanted = identity?.userAgent
         if webView.customUserAgent != wanted { webView.customUserAgent = wanted }
+    }
+
+    /// The pages a spoofed site's sign-in goes through, which report the
+    /// identity the site's page did until the sign-in is over. Reached by a
+    /// redirect, the first of them carries the site's User-Agent anyway (a
+    /// redirect keeps its navigation's); the next, a navigation of its own,
+    /// would carry WebKit's, and Microsoft's sign-in, seeing the browser
+    /// change halfway, starts over: "Let's keep your account secure",
+    /// Next, and back to it, round and round.
+    nonisolated static let signInHosts: Set<String> = [
+        "login.microsoftonline.com", "login.microsoft.com", "login.windows.net", "login.live.com",
+        "account.live.com", "mysignins.microsoft.com", "account.activedirectory.windowsazure.com",
+        "device.login.microsoftonline.com", "autologon.microsoftazuread-sso.com",
+    ]
+
+    /// Views whose sign-in page reports a spoofed site's identity.
+    @MainActor private static let carrying = NSHashTable<WKWebView>.weakObjects()
+
+    /// Whether a page going to `url` keeps the identity of a spoofed site
+    /// it comes from: only a sign-in page, coming from a spoofed site's page
+    /// or from a sign-in page that kept it.
+    nonisolated static func carries(from current: URL?, carried: Bool, to url: URL,
+                                    isSpoofed: (URL?) -> Bool) -> Bool {
+        guard let host = url.host()?.lowercased(), signInHosts.contains(host) else { return false }
+        if let from = current?.host()?.lowercased(), signInHosts.contains(from) { return carried }
+        return isSpoofed(current)
     }
 
     private static func spoofedAgent(_ webView: WKWebView) -> String? {

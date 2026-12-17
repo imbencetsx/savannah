@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Google no longer says cookies are off after signing in with Chromium:
+  a site's own (host) cookie carried from WebKit is set in Chromium as a
+  host cookie, not as a second cookie of the same name for every
+  subdomain, and `__Host-` cookies are carried too. Invalid `__Host-` domain cookies from earlier
+  builds are removed from both engines.
+  `python3 Tests/savannah/chromium_cookies.py`
 - The sidebar's New Tab row uses the same text and icon colour as regular tabs.
 
 - Glass opacity in the space colour picker adjusts the address bar and tab tiles independently of the sidebar's background.
@@ -351,6 +357,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
+- Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
 - Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.
 - Concurrent extension downloads reuse the same network session when they start together.
 

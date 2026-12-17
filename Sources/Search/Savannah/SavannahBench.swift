@@ -31,6 +31,9 @@ enum SavannahBench {
             case "forward": browser.forward()
             case "reload": browser.reload()
             case "webkit": browser.openWebKitCopy()
+            case "clearsites":
+                browser.clearSites { answer(["cleared": true]) }
+                return true
             case "zoom": browser.zoom(by: 1.1)
             case "dblclick":
                 // A double-click at x, y of the page's view, from its top

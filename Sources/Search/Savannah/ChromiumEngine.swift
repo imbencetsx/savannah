@@ -150,6 +150,9 @@ struct SavannahEnginePicker: View {
                 Text("Chromium (Beta)").tag(true).disabled(!SavannahEngine.bundled)
             }
             .labelsHidden().pickerStyle(.menu).fixedSize()
+            .onChange(of: chromium) { _, on in
+                if !on { EngineCookies.leavingChromium() }
+            }
             if !SavannahEngine.bundled {
                 Text("Chromium unavailable").font(.caption)
             } else if chromium, let error = SavannahEngine.startupError {
@@ -197,21 +200,13 @@ final class ChromiumPage: CefPageDelegate {
         let media = CefBridge(name: SavannahEngine.mediaBridgeName)
         config.userScripts.append(CefUserScript(source: SavannahEngine.mediaScript, injectionTime: .documentStart, frames: .mainFrame))
         config.bridges.append(media)
-        page = CefPage(url: url, configuration: config)
+        page = CefPage(configuration: config)
         view = CefWindowedPageView(page: page)
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
         ChromiumExtensions.saw(page.profile)
-        // Sign-ins kept alike in WebKit and Chromium from now on
-        // (EngineCookies): a page that started loading before the first
-        // comparison brought WebKit's in loads again once they are.
-        if let pair = EngineCookies.pair(tab.store, page.profile) {
-            Task { @MainActor [weak self] in
-                let copied = await pair.first.value
-                guard copied > 0, let self, !self.isClosing, self.page.state == .live else { return }
-                self.page.reload(ignoringCache: false)
-            }
-        }
+        EngineCookies.pair(tab.store, page.profile)
+        load(url)
         media.handle("unsupported") { [weak self] (_: [String: String]) in
             guard let self, !self.isClosing, let tab = self.tab, let url = self.page.url,
                   SavannahEngine.supports(url) else { return }
@@ -252,6 +247,39 @@ final class ChromiumPage: CefPageDelegate {
             }
             return body
         }
+    }
+
+    /// Don't let an unauthenticated first request redirect the tab or
+    /// replace a sign-in before the jars agree. A later address wins.
+    private var pendingLoad: Task<Void, Never>?
+
+    func load(_ url: URL) {
+        pendingLoad?.cancel()
+        guard let store = tab?.store else { return }
+        pendingLoad = Task { @MainActor [weak self] in
+            await EngineCookies.syncNow(store)
+            guard !Task.isCancelled, let self, !self.isClosing, !Browsers.quitting else { return }
+            self.pendingLoad = nil
+            guard EngineCookies.canNavigate(store) else {
+                self.tab?.showConnectionFailure("Cookies are still being prepared. Reload to try again.")
+                return
+            }
+            self.page.load(url)
+        }
+    }
+
+    func reload(fromOrigin: Bool) {
+        if let tab, let url = tab.address, !EngineCookies.canNavigate(tab.store) || page.url == nil {
+            load(url)
+        } else {
+            page.reload(ignoringCache: fromOrigin)
+        }
+    }
+
+    func stop() {
+        pendingLoad?.cancel()
+        pendingLoad = nil
+        page.stopLoading()
     }
 
     func find(_ text: String, forward: Bool, matchCase: Bool) {
@@ -321,6 +349,7 @@ final class ChromiumPage: CefPageDelegate {
     func close() {
         guard !isClosing else { return }
         isClosing = true
+        pendingLoad?.cancel()
         tab = nil
         Self.closing.append(self)
         if page.state != .closed {
@@ -451,8 +480,30 @@ enum ChromiumTransfer {
         let sameSite: CefProfile.Cookie.SameSite =
             policy == "strict" ? .strict : policy == "lax" ? .lax
             : cookie.isSecure ? .none : .unspecified
-        return CefProfile.Cookie(name: cookie.name, value: cookie.value, domain: cookie.domain,
+        // A host cookie (WebKit writes its host without a leading dot) is
+        // set with no domain, for its URL: given a domain, Chromium makes a
+        // domain cookie of it, sent to subdomains, a second cookie of the
+        // same name beside the site's own (Google then says cookies are
+        // off), and refuses a `__Host-` one outright.
+        return CefProfile.Cookie(name: cookie.name, value: cookie.value,
+                                 domain: isHostCookie(cookie.domain) ? "" : cookie.domain,
                                  path: cookie.path.isEmpty ? "/" : cookie.path, isSecure: cookie.isSecure,
                                  isHTTPOnly: cookie.isHTTPOnly, expirationDate: cookie.expiresDate, sameSite: sameSite)
+    }
+
+    /// Whether a cookie's domain, as WebKit or Chromium write it, is a
+    /// host's own: no leading dot.
+    nonisolated static func isHostCookie(_ domain: String) -> Bool { !domain.hasPrefix(".") }
+
+    /// The URL Chromium sets a WebKit cookie for: its host (or domain), by
+    /// HTTPS when it is secure, and its path.
+    nonisolated static func url(for cookie: HTTPCookie) -> URL? {
+        let host = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+        guard !host.isEmpty else { return nil }
+        var parts = URLComponents()
+        parts.scheme = cookie.isSecure ? "https" : "http"
+        parts.host = host
+        parts.path = cookie.path.isEmpty ? "/" : (cookie.path.hasPrefix("/") ? cookie.path : "/" + cookie.path)
+        return parts.url
     }
 }
