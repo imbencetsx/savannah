@@ -699,6 +699,14 @@ final class Links: NSObject, NSApplicationDelegate {
     /// Mail, that already knows what build this is. The person still reads
     /// it and presses send themselves — nothing here sends anything.
     static func writeFeedback() {
+        // [savannah] begin: to savannah's GitHub, as a new issue (SavannahFeedback)
+        MainActor.assumeIsolated {
+            if Store.testing { Mail.seen.append("feedback: " + SavannahFeedback.issue.absoluteString) }
+            land(SavannahFeedback.issue)
+            comeForward()
+        }
+        if Bool(true) { return }
+        // [savannah] end
         var text = URLComponents()
         text.scheme = "mailto"
         text.path = "hello@searchbrowser.app"

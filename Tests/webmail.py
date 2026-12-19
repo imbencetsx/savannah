@@ -104,8 +104,7 @@ try:
     mail(action="feedback"); time.sleep(1)
     seen = mail()["seen"]
     q = parse_qs(urlsplit(seen[-1].split(": ", 1)[1]).query) if seen[-1].startswith("feedback: ") else {}
-    t.ok("Send Feedback opens Gmail's compose page", q.get("to") == ["hello@searchbrowser.app"]
-         and q.get("su", [""])[0].startswith("Search feedback"), seen[-1])
+    t.ok("Send Feedback opens a new issue on savannah's GitHub", seen[-1].startswith("feedback: https://github.com/imbencetsx/savannah/issues/new"), seen[-1])  # [savannah] not Search's mail
     sv.quit()
 
     # With private tabs in a window of their own: compose from a page there
@@ -148,7 +147,7 @@ try:
     t.ok("None: a click in a page is handed off as before", sv.cmd({"do": "probe"})["handedOff"][-1:] == ["mailto: asked"],
          sv.cmd({"do": "probe"})["handedOff"])
     mail(action="feedback")
-    t.ok("None: Send Feedback goes to the mail app", mail()["seen"][-1] == "feedback: system", mail()["seen"])
+    t.ok("None: Send Feedback still opens savannah's GitHub", mail()["seen"][-1].startswith("feedback: https://github.com/"), mail()["seen"])  # [savannah]
 finally:
     t.done(); sv.finish(); unregister()
 sys.exit(1 if t.failed else 0)

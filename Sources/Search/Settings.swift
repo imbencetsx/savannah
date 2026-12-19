@@ -23,6 +23,7 @@ struct SettingsPanel: View {
     /// What's New's release, for pictures; otherwise the last update's.
     var news: WhatsNew.Release? = nil
     @Environment(\.asTab) private var asTab
+    @Environment(\.settingsInWindow) private var inWindow // [savannah] its own window, on glass
 
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var shield = Shield.shared
@@ -167,7 +168,9 @@ struct SettingsPanel: View {
         }
         .onChange(of: query) { _, words in
             if let tabID { browser.settingsQueries[tabID] = words.isEmpty ? nil : words }
+            if inWindow, words.isEmpty { SettingsWindowModel.shared.query = "" } // [savannah] a result gone to empties the sidebar's field
         }
+        .onChange(of: found) { _, words in if inWindow { query = words ?? "" } } // [savannah] the window's sidebar finds
         // Advanced open in a tab stays open when the tab is gone back to,
         // so the place kept in it is still there.
         .onAppear { if let tabID, let kept = browser.settingsAdvanced[tabID] { advancedOpen.formUnion(kept) } }
@@ -204,14 +207,14 @@ struct SettingsPanel: View {
     /// the rest.
     private var tabbed: some View {
         HStack(spacing: 0) {
-            if !railless { // [savannah]
+            if !railless, !inWindow { // [savannah] in its own window, the Mac's sidebar has the sections
             pages
             Rectangle().fill(Palette.hairline).frame(width: 1)
             } // [savannah]
             AnyView(content) // [savannah] erased: with savannah's rows, body's type was inferred in terms of itself (Swift 6.2)
-                .padding(.top, 26)
+                .padding(.top, inWindow ? 4 : 26) // [savannah] in a window, its title is the toolbar's
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(SettingsLook.pane) // [savannah] the cards stand off it
+                .background { SettingsPaneGround(inWindow: inWindow) } // [savannah] the cards stand off it
                 .environment(\.settingsCompact, SettingsFit.compactRows(tabWidth)) // [savannah]
         } // [savannah]
         // [savannah] begin: the pane's width, not the rows': a row that
@@ -220,7 +223,7 @@ struct SettingsPanel: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Over the pane, not the section: a section wider than the pane had
         // the menu in its own middle, past the pane's edge.
-        .safeAreaInset(edge: .top, spacing: 0) { if railless { sectionMenu } }
+        .safeAreaInset(edge: .top, spacing: 0) { if railless && !inWindow { sectionMenu } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if finding, SettingsFit.railFits(width) != SettingsFit.railFits(tabWidth) { refind = true }
             tabWidth = width
@@ -240,6 +243,7 @@ struct SettingsPanel: View {
         .onChange(of: page) { _, page in
             Store.settings.set(page.rawValue, forKey: "settings.page")
             browser.settingsMoved(to: page)
+            if inWindow { SettingsWindowModel.shared.page = page } // [savannah] the sidebar follows
         }
     }
 
@@ -524,6 +528,7 @@ struct SettingsPanel: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: asTab ? SettingsPanel.column : .infinity)
             .frame(maxWidth: .infinity)
+            .modifier(SettingsDropped(when: inWindow)) // [savannah] in a window, the title is in its toolbar
 
             ScrollViewReader { reader in
                 ScrollView {
@@ -1419,7 +1424,7 @@ struct SettingsPanel: View {
             Switch(on: Binding(get: { prefs.fillsCards }, set: { on in
                 guard on else { prefs.fillsCards = false; return }
                 guard CardKeeper.usable else {
-                    browser.announce("This copy of Search can't keep cards in the keychain")
+                    browser.announce("This copy of \(BrowserBrand.name) can't keep cards in the keychain") // [savannah] its name
                     return
                 }
                 prefs.fillsCards = true
@@ -1556,7 +1561,7 @@ struct SettingsPanel: View {
         case "bench":
             if prefs.bench, !Store.testing {
                 Rule()
-                Line("Bench token", "Copy it after opening the bench or restarting Search") {
+                Line("Bench token", "Copy it after opening the bench or restarting \(BrowserBrand.name)") { // [savannah] its name
                     Pill("Copy Token") { browser.copyBenchToken() }
                 }
                 .under()
@@ -1802,9 +1807,9 @@ struct SettingsPanel: View {
     private var versionTitle: String {
         switch updater.stage {
         case .none: return "Updates"
-        case .fetching(let next): return "Search \(next.version) is downloading…"
-        case .ready(let next): return "Search \(next.version) is ready"
-        case .offered(let next), .waiting(let next): return "Search \(next.version) is out"
+        case .fetching(let next): return "\(BrowserBrand.name) \(next.version) is downloading…" // [savannah] its name
+        case .ready(let next): return "\(BrowserBrand.name) \(next.version) is ready" // [savannah] its name
+        case .offered(let next), .waiting(let next): return "\(BrowserBrand.name) \(next.version) is out" // [savannah] its name
         }
     }
 
@@ -1816,7 +1821,7 @@ struct SettingsPanel: View {
         case .fetching(let next):
             return next.notes ?? "Quietly, in the background. Nothing you have set is touched"
         case .ready(let next):
-            return next.notes ?? "It's there the next time you open Search"
+            return next.notes ?? "It's there the next time you open \(BrowserBrand.name)" // [savannah] its name
         case .offered(let next):
             return next.notes ?? "Open the disk image, the same as the first time"
         case .waiting(let next):
@@ -2312,8 +2317,10 @@ struct Ticks: View {
 struct Switch: View {
     @Binding var on: Bool
     @Environment(\.switchLabel) private var label // [savannah]
+    @Environment(\.settingsInWindow) private var inWindow // [savannah]
 
     var body: some View {
+        if inWindow { NativeSwitch(on: $on, label: label) } else { // [savannah] the Mac's own, in its own window
         Capsule()
             .fill(on ? SettingsLook.accent : Palette.faint) // [savannah] Ardia's: in the accent colour
             .frame(width: 30, height: 18)
@@ -2336,6 +2343,7 @@ struct Switch: View {
             .focusable()
             .onKeyPress(.space) { withAnimation(Motion.settle) { on.toggle() }; return .handled }
             // [savannah] end
+        } // [savannah]
     }
 }
 

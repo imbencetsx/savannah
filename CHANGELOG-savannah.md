@@ -9,7 +9,14 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
-- Settings in Ardia's manner: each section a coloured tile in the sidebar,
+- Settings opens in a window of its own, a native Mac one like System
+  Settings: a sidebar of sections with Find a setting at the top, plain
+  icons, the page's title in the toolbar, Mac switches, and ⌘W or Escape to
+  close it. It remembers where it was put.
+- Send Feedback opens an issue on savannah's GitHub, with the version, build
+  and macOS filled in, instead of writing to Search's makers.
+
+- Settings in Ardia's manner: each section's icon in the sidebar,
   the one open filled in the Mac's accent colour, a bold title, bold
   headings over grouped cards on a soft pane, rows without icons, and every
   choice marked in the accent colour. Glass has a group of its own on
@@ -340,6 +347,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- savannah says its own name where Search said "Search": the update notice,
+  the updater's steps, the keychain, the archive, spaces, bookmarks and the
+  launcher.
+- Settings no longer offers News by email or the iPhone beta, which signed
+  people up to Search's makers' lists, and hides the iCloud rows in a build
+  that isn't signed for iCloud.
 - Search 1.0.29 merged in, with savannah's patches kept: Search's shared
   sign-ins across spaces, verification codes from Messages, Markdown
   pages, the corner speaker that grows under the pointer, Show only the

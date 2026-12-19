@@ -76,9 +76,10 @@ final class SettingsLookTests: XCTestCase {
         XCTAssertFalse(prefs.liquidTabs)
     }
 
-    func testEverySectionHasATile() {
-        for page in SettingsPanel.Page.allCases {
-            XCTAssertNotEqual(page.tint, .clear, page.rawValue)
-        }
+    func testNoSignUpToSearchsLists() {
+        XCTAssertNil(SettingsIndex.group("news"))
+        XCTAssertNil(SettingsIndex.item("news.updates"))
+        XCTAssertNil(SettingsIndex.item("news.iphone"))
+        XCTAssertFalse(IPhoneAsk.on, "the card and the welcome leave it out too")
     }
 }

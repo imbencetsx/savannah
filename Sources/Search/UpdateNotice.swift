@@ -110,8 +110,8 @@ struct UpdateNoticeRow: View {
                 Button("Hide") { prefs.updateHiddenBuild = shown.build }
             }
             .help(shown.kind == .ready
-                  ? "A new version of Search is ready. Restart to use it, or it starts the next time you open Search."
-                  : "A new version of Search is out. Install fetches it; it starts at the next launch.")
+                  ? "A new version of \(BrowserBrand.name) is ready. Restart to use it, or it starts the next time you open \(BrowserBrand.name)." // [savannah] its name
+                  : "A new version of \(BrowserBrand.name) is out. Install fetches it; it starts at the next launch.") // [savannah] its name
             .animation(Motion.quick, value: hovering)
         }
     }
@@ -161,8 +161,8 @@ struct UpdateNoticePill: View {
                 Button("Hide") { prefs.updateHiddenBuild = shown.build }
             }
             .help(shown.kind == .ready
-                  ? "A new version of Search is ready. Click to restart and use it."
-                  : "A new version of Search is out. Click to install it.")
+                  ? "A new version of \(BrowserBrand.name) is ready. Click to restart and use it." // [savannah] its name
+                  : "A new version of \(BrowserBrand.name) is out. Click to install it.") // [savannah] its name
             .animation(Motion.quick, value: hovering)
         }
     }
