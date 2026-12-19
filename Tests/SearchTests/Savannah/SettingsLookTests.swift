@@ -13,12 +13,33 @@ final class SettingsLookTests: XCTestCase {
         super.setUp()
     }
 
-    func testGlassComesRightAfterLightAndDark() {
-        let ids = SettingsIndex.groups(of: .appearance).map(\.id)
-        let theme = ids.firstIndex(of: "theme")
-        XCTAssertNotNil(theme)
-        XCTAssertEqual(ids.firstIndex(of: "glass"), theme.map { $0 + 1 }, "\(ids)")
+    func testGlassIsAPageOfItsOwn() {
+        XCTAssertEqual(SettingsIndex.groups(of: .glass).map(\.id).first, "glass")
+        XCTAssertFalse(SettingsIndex.groups(of: .appearance).contains { $0.id == "glass" })
         XCTAssertEqual(SettingsIndex.groups.filter { $0.id == "glass" }.count, 1)
+        let first = SettingsPanel.Page.blocks[0]
+        XCTAssertEqual(first.firstIndex(of: .glass), first.firstIndex(of: .appearance).map { $0 + 1 })
+        XCTAssertEqual(SettingsIndex.item("window.glass.clear")?.page, .glass)
+    }
+
+    /// Chosen for a space, Smoky or not is that space's alone.
+    func testEachSpaceKeepsItsOwnGlass() {
+        let prefs = Shared.prefs
+        let (glass, style, wanted) = (prefs.glass, prefs.glassStyle, ArdiaGlass.wanted)
+        let (one, two) = (UUID(), UUID())
+        defer {
+            prefs.glass = glass; prefs.glassStyle = style; ArdiaGlass.wanted = wanted
+            SpaceGlass.shared.forgetRemoved(keeping: [])
+        }
+        GlassChoice.smoky.choose(prefs, space: one)
+        GlassChoice.frosted.choose(prefs, space: two)
+        XCTAssertEqual(GlassChoice.current(prefs, space: one), .smoky)
+        XCTAssertEqual(GlassChoice.current(prefs, space: two), .frosted)
+        GlassChoice.smoky.choose(prefs, space: two)
+        GlassChoice.frosted.choose(prefs, space: one)
+        XCTAssertEqual(GlassChoice.current(prefs, space: one), .frosted)
+        XCTAssertEqual(GlassChoice.current(prefs, space: two), .smoky)
+        XCTAssertEqual(ArdiaGlass.wanted, wanted, "the default for other spaces stays")
     }
 
     func testEveryGlassRowIsInTheGlassGroup() {
