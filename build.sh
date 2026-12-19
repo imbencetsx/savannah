@@ -288,6 +288,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHumanReadableCopyright</key><string>Based on Search by Office Commun</string> <!-- [savannah] -->
   <key>SearchAllowsUpstreamUpdates</key><false/> <!-- [savannah] -->
+  <key>SavannahUpdates</key><true/> <!-- [savannah] its own releases on GitHub (SavannahUpdates.swift) -->
   <key>NSHighResolutionCapable</key><true/>
   <!-- Delivered codes belong in marked one-time-code fields, never in
        arbitrary text fields such as Search's address bar. -->

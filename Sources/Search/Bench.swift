@@ -6162,7 +6162,8 @@ final class Bench {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 answer(["stage": String(describing: updater.stage), "checking": updater.checking,
-                        "disk": Updater.diskVerdict, "fetchingDisk": updater.fetchingDisk])
+                        "disk": Updater.diskVerdict, "fetchingDisk": updater.fetchingDisk, // [savannah] refused
+                        "refused": SavannahUpdates.lastRefusal]) // [savannah] refused
             }
 
         case "consent":

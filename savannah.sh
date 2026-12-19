@@ -15,6 +15,12 @@
 #   ./savannah.sh test [flt]  build SearchTests (skipping DevTools) and run
 #                             Savannah's unit tests (or <flt>) in parallel
 #   ./savannah.sh test-all    run the full SearchTests suite in parallel
+#   ./savannah.sh release-key make the release key once (kept in this Mac's
+#                             Keychain) and put its public half in the app
+#   ./savannah.sh release ["notes"]
+#                             build the DMG, sign savannah-update.json for it
+#                             and publish both as the latest GitHub release:
+#                             every savannah out there updates itself to it
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
@@ -30,7 +36,7 @@ OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
   ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!Package.resolved' ':!scripts/savannah-cef.json' ':!scripts/savannah-chromium.sh'
-  ':!savannah.sh' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts'
+  ':!savannah.sh' ':!scripts/savannah-sign.swift' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts'
 )
 
 UPSTREAM_URL="https://github.com/driceroland/Search.git"
@@ -182,11 +188,95 @@ test_all() {
   fi
 }
 
+KEY_SERVICE="savannah-release"
+KEY_ACCOUNT="ed25519"
+KEY_SOURCE="Sources/Search/Savannah/SavannahUpdates.swift"
+RELEASE_REPO="imbencetsx/savannah"
+
+compiled_key() { sed -n 's/.*static let publicKey = "\([^"]*\)".*/\1/p' "$KEY_SOURCE"; }
+stored_key() { security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w 2>/dev/null || true; }
+
+release_key() {
+  local key public
+  key="$(stored_key)"
+  if [ -z "$key" ]; then
+    key="$(swift scripts/savannah-sign.swift keygen)"
+    security add-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -l "savannah release key" -w "$key" -U
+    echo "made a new release key, kept in the login Keychain as \"savannah release key\"."
+    echo "Back it up (a password manager): without it no release can be made that"
+    echo "the apps already out there accept. To see it:"
+    echo "  security find-generic-password -s $KEY_SERVICE -a $KEY_ACCOUNT -w"
+  fi
+  public="$(printf '%s' "$key" | swift scripts/savannah-sign.swift public)"
+  if [ "$(compiled_key)" != "$public" ]; then
+    sed -i '' "s|static let publicKey = \"[^\"]*\"|static let publicKey = \"$public\"|" "$KEY_SOURCE"
+    echo "public key put in $KEY_SOURCE: commit it, and every build from now on trusts it"
+  fi
+  echo "public key: $public"
+}
+
+release() {
+  local notes="${1:-}" key public version build arch dmg json sig tag mount size sha
+  command -v gh >/dev/null || { echo "release needs the GitHub CLI (gh), signed in" >&2; exit 1; }
+  git diff --quiet && git diff --cached --quiet || { echo "commit first: a release is made from what is committed" >&2; exit 1; }
+  [ -n "$(git branch -r --contains HEAD 2>/dev/null)" ] || { echo "push first: the release's tag points at this commit on GitHub" >&2; exit 1; }
+  key="$(stored_key)"
+  [ -n "$key" ] || { echo "no release key in this Mac's Keychain: ./savannah.sh release-key" >&2; exit 1; }
+  public="$(printf '%s' "$key" | swift scripts/savannah-sign.swift public)"
+  [ "$(compiled_key)" = "$public" ] || { echo "the app's public key isn't this Keychain's: ./savannah.sh release-key, commit, push" >&2; exit 1; }
+
+  ./build.sh release dmg
+  version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/Search.app/Contents/Info.plist)"
+  build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' build/Search.app/Contents/Info.plist)"
+  arch="$(lipo -archs build/Search.app/Contents/MacOS/Search | awk '{print $1}')"
+  dmg="build/Savannah-$version-$arch.dmg"
+  [ -f "$dmg" ] || { echo "no $dmg" >&2; exit 1; }
+
+  # The disk image holds this very build, whole, before anything goes up.
+  mount="$(mktemp -d)"
+  hdiutil attach "$dmg" -nobrowse -readonly -noautoopen -mountpoint "$mount" >/dev/null
+  local inside
+  inside="$(find "$mount" -maxdepth 1 -name '*.app' | head -1)"
+  local ok=1
+  [ -n "$inside" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$inside/Contents/Info.plist")" = "$build" ] \
+    && codesign --verify --deep --strict "$inside" || ok=0
+  hdiutil detach "$mount" -force >/dev/null; rmdir "$mount" 2>/dev/null || true
+  [ "$ok" = 1 ] || { echo "$dmg doesn't hold build $build, whole" >&2; exit 1; }
+
+  size="$(stat -f%z "$dmg")"
+  sha="$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
+  json="build/savannah-update.json"
+  sig="$json.sig"
+  python3 - "$json" "$RELEASE_REPO" "$version" "$build" "$arch" "$(basename "$dmg")" "$sha" "$size" "$notes" "$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' build/Search.app/Contents/Info.plist)" <<'PY'
+import json, sys
+out, repo, version, build, arch, name, sha, size, notes, minimum = sys.argv[1:]
+manifest = {"app": "savannah", "repo": repo, "version": version, "build": int(build),
+            "minimumSystemVersion": minimum, "notes": notes,
+            "files": {arch: {"name": name, "sha256": sha, "size": int(size)}}}
+open(out, "w").write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+PY
+  printf '%s' "$key" | swift scripts/savannah-sign.swift sign "$json" "$sig"
+  swift scripts/savannah-sign.swift verify "$json" "$sig" "$public" >/dev/null
+
+  tag="v$version-$build"
+  gh release create "$tag" --repo "$RELEASE_REPO" --target "$(git rev-parse HEAD)" --latest \
+    --title "savannah $version ($build)" \
+    --notes "${notes:+$notes
+
+}Open the disk image and drag savannah to Applications. savannah updates itself from here on.
+The first time only, macOS asks: Control-click savannah in Applications and choose Open." \
+    "$dmg" "$json" "$sig"
+  # Read back as the apps will.
+  gh api "repos/$RELEASE_REPO/releases/latest" --jq '.tag_name + " " + ([.assets[].name] | join(", "))'
+}
+
 case "${1:-}" in
   footprint) footprint ;;
   untagged) untagged ;;
   merge) merge ;;
   test) shift; test_savannah "${1:-}" ;;
   test-all) shift; test_all "$@" ;;
+  release-key) release_key ;;
+  release) shift; release "${1:-}" ;;
   *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
