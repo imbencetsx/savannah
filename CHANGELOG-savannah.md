@@ -18,8 +18,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - Tab groups as Ardia's, with the Ardia look: each heading a folder in the
   group's colour with its name and a chevron, a row tall, an x on hover that
   closes the group, and its tabs set in under it; no box round it, the
-  colour is the folder's alone. Folded, it still shows the page you're on; a press puts that
-  away, the next opens the group.
+  colour is the folder's alone. Folded, it keeps showing every page you went
+  to while it was folded, as Ardia's does; a press puts those away (the page
+  you're on stays), the next opens the group.
 - Settings opens in a window of its own, a native Mac one like System
   Settings: a sidebar of sections with Find a setting at the top, plain
   icons, the page's title in the toolbar, Mac switches, and ⌘W or Escape to
@@ -357,6 +358,14 @@ a patch listed in [PATCHES.md](PATCHES.md).
   light runs to the end and fades. Still with Reduce Motion. `swift test --filter "AddressGlowTests|LoadProgressTests"`
 
 ### Changed
+
+- A folded pin folder keeps showing every page you went to while it was
+  folded, as Ardia's does, until a press on it puts them away. Leaving a page
+  in a folded folder, for a new tab say, took it out of the column, as if
+  it had closed.
+- ⌘T's empty field no longer offers Open Blank Tab, and Return there does
+  nothing: a new tab is always somewhere, never a tab called New Tab with
+  nothing in it.
 
 - savannah says its own name where Search said "Search": the update notice,
   the updater's steps, the keychain, the archive, spaces, bookmarks and the

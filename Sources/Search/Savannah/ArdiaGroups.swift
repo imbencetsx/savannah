@@ -42,24 +42,25 @@ enum ArdiaGroups {
 }
 
 extension Browser {
-    /// The tab on screen, as a folded group shows it: none once its
-    /// group was pressed to put it away (ArdiaFolder's pinShowing).
+    /// The tab on screen, as a folded group shows it: the left of a pair.
     var groupShowing: Tab.ID? { activeSplit?.left ?? pinShowing }
 
-    /// Folded, with the page in front drawn under it.
+    /// Folded, with a page drawn under it (ArdiaFolder's foldShown).
     func tabGroupHoldsShown(_ group: TabGroup) -> Bool {
-        guard group.collapsed, let shown = groupShowing else { return false }
-        return tabs.contains { $0.id == shown && $0.groupID == group.id }
+        guard group.collapsed else { return false }
+        let held = foldShown.union([groupShowing, activeID].compactMap { $0 })
+        return tabs.contains { held.contains($0.id) && $0.groupID == group.id }
     }
 
-    /// A press on a group's heading, as Ardia's.
+    /// A press on a group's heading, as Ardia's: folded and keeping pages
+    /// besides the one in front, those go; otherwise it opens or folds.
     func pressTabGroup(_ group: TabGroup) {
-        if TabGlow.on(prefs), tabGroupHoldsShown(group) {
-            pinShownAway = activeID
+        let front = Set([groupShowing, activeID].compactMap { $0 })
+        let extra = tabs.filter { $0.groupID == group.id && foldShown.contains($0.id) && !front.contains($0.id) }.map(\.id)
+        if TabGlow.on(prefs), group.collapsed, !extra.isEmpty {
+            foldKept.subtract(extra)
             return
         }
-        if group.collapsed, let away = pinShownAway,
-           tabs.contains(where: { $0.id == away && $0.groupID == group.id }) { pinShownAway = nil }
         toggleTabGroup(group.id)
     }
 }

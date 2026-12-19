@@ -183,7 +183,7 @@ enum PinTree {
     /// pins. A pin whose folder is gone is at the top. `pins` are the rows
     /// only, in their order; `showing`, a pin drawn even inside a folded
     /// folder, as Arc keeps the page you are on in sight.
-    static func lines(pins: [(id: UUID, folder: UUID?)], folders: [PinFolder], showing: UUID? = nil) -> [Line] {
+    static func lines(pins: [(id: UUID, folder: UUID?)], folders: [PinFolder], showing: UUID? = nil, kept: Set<UUID> = []) -> [Line] { // [savannah] kept: Ardia's shown tabs (ArdiaFolder)
         let folders = sanitized(folders)
         // A pin can't be in a live folder: one that says it is, is at the top.
         let ids = Set(folders.filter { !$0.isLive }.map(\.id))
@@ -200,7 +200,7 @@ enum PinTree {
                 }
                 walk(folder.id, depth: depth + 1, folded: folded || folder.collapsed)
             }
-            for pin in pins where home(pin.folder) == parent && (!folded || pin.id == showing) {
+            for pin in pins where home(pin.folder) == parent && (!folded || pin.id == showing || kept.contains(pin.id)) { // [savannah] kept
                 out.append(.pin(pin.id, depth: depth))
             }
         }
