@@ -9,10 +9,8 @@ import SwiftUI
 // `folder_palette`), the name in full ink, the chevron after it, and over
 // the end on hover an x that closes the group (`close_control`: a group
 // that isn't pinned closes). The heading is a row tall, the tabs set in
-// under it (GROUP_INDENT, GROUP_INSET), and the lot sits in a box
-// (`group_surface`): a coloured group's tint at 16 % with a 30 % line, at
-// rest; a group without one shows the neutral box only under the pointer,
-// fading in over 100 ms. Folded, it still shows the page you are on; a
+// under it (GROUP_INDENT, GROUP_INSET). Unlike Ardia, no box round the
+// group (`group_surface`): its colour is the folder's alone. Folded, it still shows the page you are on; a
 // press then puts that page away, and the next opens it (`header`'s toggle,
 // `shown_tab_ids`). Hooked into TabGroups.swift (GroupHeading), Side.swift
 // (groupBlock, groupRows) and Browser.swift (`visible`).
@@ -40,46 +38,6 @@ enum ArdiaGroups {
         default: return nil
         }
         return TabGlow.RGBA(bytes: [UInt8(hex >> 16 & 0xFF), UInt8(hex >> 8 & 0xFF), UInt8(hex & 0xFF), 0xFF])
-    }
-
-    /// `group_surface`: the box's fill and line, and whether it shows at rest.
-    static func surface(_ colour: Int?, dark: Bool) -> (fill: Color, stroke: Color, atRest: Bool) {
-        if let tint = tint(colour) {
-            let ink = tint.color
-            return (ink.opacity(0.16), ink.opacity(0.3), true)
-        }
-        let neutral = ArdiaFolder.box(dark: dark)
-        return (neutral.fill, neutral.stroke, false)
-    }
-
-    /// The box round a group: at rest in its colour, else lit by the pointer.
-    struct Boxed: ViewModifier {
-        let colour: Int?
-        let on: Bool
-
-        func body(content: Content) -> some View {
-            if on { content.modifier(Lit(colour: colour)) } else { content }
-        }
-    }
-
-    private struct Lit: ViewModifier {
-        @Environment(\.tabGlowBehind) private var behind
-        let colour: Int?
-        @State private var over = false
-
-        func body(content: Content) -> some View {
-            let surface = ArdiaGroups.surface(colour, dark: TabGlow.lit(behind).sidebarDark)
-            let shape = RoundedRectangle(cornerRadius: ArdiaFolder.boxCorner, style: .continuous)
-            content
-                .background {
-                    shape.fill(surface.fill)
-                        .overlay { shape.strokeBorder(surface.stroke, lineWidth: ArdiaFolder.boxBorder) }
-                        .opacity(surface.atRest || over ? 1 : 0)
-                        .animation(ArdiaFolder.boxFade, value: over)
-                        .allowsHitTesting(false)
-                }
-                .onHover { over = $0 }
-        }
     }
 }
 

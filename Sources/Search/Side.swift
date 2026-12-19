@@ -2075,10 +2075,9 @@ struct SideBar: View {
             GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), compact: icons) // [savannah]
             groupRows(group, members: members, ghost: ghost)
         }
-        .background { if !icons && !ardiaGroups { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift; Ardia's box instead (ArdiaGroups)
-        .modifier(ArdiaGroups.Boxed(colour: group.colour, on: ardiaGroups)) // [savannah] Ardia's box round a group
+        .background { if !icons && !ardiaGroups { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift; none with Ardia's groups (ArdiaGroups)
         .background(alignment: .top) {
-            groupWash(ardiaGroups ? nil : group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above; no wash with Ardia's box
+            groupWash(ardiaGroups ? nil : group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above; no wash with Ardia's groups
                 .frame(height: members.isEmpty && ghost == nil
                        ? (icons ? GroupHeading.compactHeight : GroupHeading.height) : nil)
         }
