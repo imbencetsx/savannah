@@ -9,7 +9,26 @@ enum SavannahSettings {
     static let groups: [SettingsGroup] = [
         // Drawn by SpoofSettingsPage itself; here so the find field reaches it.
         .init(id: "spoof", page: .spoof, title: "Spoof Mode", icon: "theatermasks"),
+        // Every glass setting together, under pictures of each glass
+        // (SettingsLook's GlassChoice), after Light and dark.
+        .init(id: "glass", page: .appearance, title: "Glass", icon: "drop"),
     ]
+
+    /// Search's groups with savannah's, each of ours after the one it
+    /// follows (at the end when that one is gone).
+    static func placed(_ search: [SettingsGroup]) -> [SettingsGroup] {
+        var all = search
+        for group in groups {
+            let after = group.id == "glass" ? all.firstIndex { $0.id == "theme" } : nil
+            all.insert(group, at: after.map { $0 + 1 } ?? all.endIndex)
+        }
+        return all
+    }
+
+    /// Search's glass rows, moved into the Glass group; the ones its
+    /// pictures choose (Glass, Glass style) found by the find field only.
+    private static let toGlass: Set<String> = ["window.glass", "window.glass.style", "window.glass.clear", "window.glass.grain", "tabs.liquid.pins"]
+    private static let byPicture: Set<String> = ["window.glass", "window.glass.style", "tabs.liquid"]
 
     // MARK: - rows
 
@@ -63,17 +82,18 @@ enum SavannahSettings {
                       keys: [ArdiaLook.key],
                       words: ["ardia", "dia", "arc", "glass", "blur", "smoky", "sizes", "fade", "look", "style", "theme"]),
          after: CleanLook.key),
-        (SettingsItem(id: ArdiaGlass.key, group: "window", icon: "smoke",
+        (SettingsItem(id: ArdiaGlass.key, group: "glass", icon: "smoke",
                       title: "Smoky glass", detail: "A soft, dark blur tinted by the space's colours. Each space can choose its own",
                       more: "The Mac's darkest blur of what is behind the window, a smoky base, then the space's colours as much as its Intensity and Pass-through blur say, and its grain. A space's Colour… sets those two, and Glass: Smoky or the Glass style above, for that space alone. Off, spaces that haven't chosen wear the Glass style, with Transparency and Glass tuning.",
                       keys: [ArdiaGlass.key],
                       words: ["ardia", "smoky", "glass", "blur", "intensity", "pass-through", "material", "transparency", "dark"],
-                      parent: "window.glass"),
+                      parent: "window.glass", findOnly: true), // chosen by its picture (GlassChoice)
          after: "window.glass.style"),
         (SettingsItem(id: CardGap.key, group: "window", icon: "rectangle.inset.filled",
                       title: "Space around the page", detail: "How far the page sits from the window's edges and the sidebar",
                       keys: [CardGap.key],
-                      words: ["border", "gap", "margin", "padding", "edge", "inset", "card", "page", "webview", "thin", "small"]),
+                      words: ["border", "gap", "margin", "padding", "edge", "inset", "card", "page", "webview", "thin", "small"],
+                      kind: .wide), // its pictures under the words
          after: ArdiaLook.key),
         (SettingsItem(id: MenuIcons.key, group: "window", icon: "contextualmenu.and.cursorarrow",
                       title: "Icons in right-click menus", detail: "A symbol beside each item, in every menu a right-click brings up",
@@ -114,7 +134,7 @@ enum SavannahSettings {
                       keys: [SelectionSearch.key],
                       words: ["select", "selection", "highlight", "search", "look up", "lookup", "words", "text", "dia", "arc", "popup", "bubble"]),
          after: CleanCopy.key),
-        (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
+        (SettingsItem(id: "window.glass.tuning", group: "glass", icon: "slider.horizontal.3",
                       title: "Glass tuning", detail: "Experimental: the glass's own blur, saturation, brightness and colour",
                       keys: [GlassTune.onKey],
                       words: ["glass", "liquid glass", "blur", "saturation", "brightness", "colour", "color", "tint", "customize", "experimental", "beta"],
@@ -129,15 +149,16 @@ enum SavannahSettings {
                       title: "Glowing tab highlight", detail: "The tab you're on lit in soft white, with a fine edge and a glow",
                       more: "The tab you're on stands on a soft white, with a hairline edge and a faint glow beneath it, and the light glides from tab to tab as you move. It takes the place of the Liquid Glass tab's pane and the grey. Pinned squares keep their own look.",
                       keys: [TabGlow.key],
-                      words: ["highlight", "selected", "current tab", "active tab", "glow", "light", "white", "ardia", "row"]),
+                      words: ["highlight", "selected", "current tab", "active tab", "glow", "light", "white", "ardia", "row"],
+                      findOnly: true), // chosen by its picture (TabHighlight)
          after: "tabs.liquid"),
-        (SettingsItem(id: SideGlass.key, group: "tablook", icon: "square.stack.3d.up",
+        (SettingsItem(id: SideGlass.key, group: "glass", icon: "square.stack.3d.up",
                       title: "Glass in the sidebar", detail: "The address bar, pinned squares and the tab you're on as panes of glass",
                       more: "Everything in the sidebar that stood on grey stands on the Mac's own Liquid Glass: the address bar and each pinned square are clear glass, and the pinned square and the tab you're on are the fuller glass, with a breath of white. Only while the window is Liquid Glass, with titles in the column.",
                       keys: [SideGlass.key],
                       words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
-        (SettingsItem(id: SideGlass.tintKey, group: "tablook", icon: "drop.halffull",
+        (SettingsItem(id: SideGlass.tintKey, group: "glass", icon: "drop.halffull",
                       title: "Glass tint", detail: "How strongly the sidebar's glass is tinted",
                       keys: [SideGlass.tintKey],
                       words: ["glass", "tint", "amount", "opacity", "ardia", "liquid glass"],
@@ -202,21 +223,21 @@ enum SavannahSettings {
 
     /// One line under Glass tuning for each knob, its colour and its reset.
     private static let tuning: [SettingsItem] = [
-        SettingsItem(id: GlassLook.settingsID, group: "window", icon: "sparkles.rectangle.stack",
+        SettingsItem(id: GlassLook.settingsID, group: "glass", icon: "sparkles.rectangle.stack",
                      title: "Looks", detail: "Mac, Smoky, Frosted or Clear, with one click",
                      keys: [GlassTune.settingsKey],
                      words: ["glass tuning", "glass", "preset", "look", "ardia", "smoky", "dark", "frosted", "clear", "arc", "dia"],
                      within: "window.glass.tuning"),
     ] + GlassKnob.allCases.map { knob in
-        SettingsItem(id: knob.id, group: "window", icon: "slider.horizontal.3",
+        SettingsItem(id: knob.id, group: "glass", icon: "slider.horizontal.3",
                      title: knob.title, detail: knob.detail, keys: [GlassTune.settingsKey], words: ["glass tuning", "glass"],
                      within: "window.glass.tuning")
     } + [
-        SettingsItem(id: GlassTune.tintID, group: "window", icon: "paintpalette",
+        SettingsItem(id: GlassTune.tintID, group: "glass", icon: "paintpalette",
                      title: "Glass colour", detail: "The colour Colour strength lays over the glass",
                      keys: [GlassTune.settingsKey], words: ["glass tuning", "glass", "tint", "color", "colour"],
                      within: "window.glass.tuning"),
-        SettingsItem(id: GlassTune.resetID, group: "window", icon: "arrow.counterclockwise",
+        SettingsItem(id: GlassTune.resetID, group: "glass", icon: "arrow.counterclockwise",
                      title: "Default glass tuning", detail: "", words: ["restore", "reset", "glass tuning"],
                      within: "window.glass.tuning"),
     ]
@@ -246,10 +267,15 @@ enum SavannahSettings {
             }
         default: break
         }
-        return SettingsItem(id: item.id, group: item.group, icon: item.icon,
+        // Glass on pinned squares, a line of the Liquid Glass tab's row, is a
+        // row of its own under Glass now the tab's highlight is a picture.
+        let unwrapped = item.id == "tabs.liquid.pins"
+        return SettingsItem(id: item.id, group: toGlass.contains(item.id) ? "glass" : item.group, icon: item.icon,
                             title: named(title), detail: named(detail), more: more.map(named),
-                            keys: item.keys, words: words, kind: item.kind, parent: item.parent,
-                            findOnly: item.findOnly, advanced: item.advanced, within: item.within)
+                            keys: item.keys, words: words, kind: item.kind,
+                            parent: unwrapped ? "tabs.liquid" : item.parent,
+                            findOnly: item.findOnly || byPicture.contains(item.id), advanced: item.advanced,
+                            within: unwrapped ? nil : item.within)
     }
 
     /// Search's words with savannah's name where they mean the app: not

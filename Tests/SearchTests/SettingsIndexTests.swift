@@ -576,7 +576,7 @@ final class SettingsIndexTests: XCTestCase {
         XCTAssertTrue(SettingsIndex.find("middle button").contains { $0.id == "autoscroll" })
         XCTAssertTrue(SettingsIndex.find("liquid glass").contains { $0.id == "tabs.liquid" })
         XCTAssertTrue(SettingsIndex.find("glass on pinned").contains { $0.id == "tabs.liquid.pins" })
-        XCTAssertTrue(SettingsIndex.lines(of: "tabs.liquid").contains { $0.id == "tabs.liquid.pins" })
+        XCTAssertEqual(SettingsIndex.item("tabs.liquid.pins")?.parent, "tabs.liquid") // [savannah] a row of its own under Glass (SettingsLook.swift), not a line of the tab's row
         XCTAssertTrue(SettingsIndex.find("double click rename").contains { $0.id == "tabs.clickRenames" })
         XCTAssertTrue(SettingsIndex.find("backspace").contains { $0.id == "keys.backspaceBack" })
         XCTAssertTrue(SettingsIndex.find("smooth scrolling").contains { $0.id == "wheel.smooth" && $0.advanced && $0.within == "mouse.habits" })
