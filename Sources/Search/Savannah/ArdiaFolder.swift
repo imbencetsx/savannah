@@ -342,6 +342,10 @@ enum ArdiaFolder {
         let hovering: Bool
         /// Put its pages down: none awake, none.
         let unload: (() -> Void)?
+        /// A tab group's colour (ArdiaGroups.tint), else the space's.
+        var tint: TabGlow.RGBA? = nil
+        /// A tab group's x, where a pin folder has its minus.
+        var close: (() -> Void)? = nil
         @ViewBuilder let name: (Color) -> Name
 
         var body: some View {
@@ -355,7 +359,9 @@ enum ArdiaFolder {
                         .frame(width: mark, height: mark)
                 } else {
                     ArdiaFolder.Folder(target: open || target ? 1 : holdsShown ? ArdiaFolder.ajar : 0,
-                                       palette: lit.folder, side: mark)
+                                       palette: tint.map { ArdiaFolder.palette(tint: $0, dark: lit.sidebarDark,
+                                                                               profileTint: lit.accent, backdrops: lit.tint) } ?? lit.folder,
+                                       side: mark)
                 }
                 HStack(spacing: ArdiaFolder.chevronGap) {
                     name(ink).layoutPriority(-1)
@@ -370,6 +376,8 @@ enum ArdiaFolder {
                 Spacer(minLength: 4)
                 if hovering, let unload {
                     ArdiaFolder.Unload(colour: ink, action: unload)
+                } else if hovering, let close {
+                    ArdiaFolder.Unload(colour: ink, symbol: "xmark", tip: "Close Group", action: close)
                 }
             }
             .padding(.leading, ArdiaFolder.contentLeft)
@@ -387,12 +395,14 @@ enum ArdiaFolder {
     /// `close_control`'s Unload: a minus, where a tab's close is.
     struct Unload: View {
         let colour: Color
+        var symbol = "minus"
+        var tip = "Unload Tabs"
         let action: () -> Void
         @State private var over = false
 
         var body: some View {
             Button(action: action) {
-                Image(systemName: "minus")
+                Image(systemName: symbol)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(colour.opacity(over ? 0.9 : 0.6))
                     .frame(width: 20, height: 20)
@@ -401,7 +411,7 @@ enum ArdiaFolder {
             }
             .buttonStyle(.plain)
             .onHover { over = $0 }
-            .help("Unload Tabs")
+            .help(tip)
         }
     }
 

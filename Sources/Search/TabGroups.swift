@@ -119,7 +119,7 @@ struct GroupHeading: View {
     }
 
     /// Its height in the column, a little under a tab's.
-    static let height: CGFloat = 24
+    static var height: CGFloat { ArdiaGroups.heading ?? 24 } // [savannah] a row's with Ardia's look (ArdiaGroups)
     /// And in the column of icons.
     static let compactHeight: CGFloat = 18
 
@@ -143,7 +143,7 @@ struct GroupHeading: View {
     }
 
     var body: some View {
-        if compact { short } else { long }
+        if compact { short } else if ardiaOn { ardia } else { long } // [savannah] Ardia's (ArdiaGroups.swift)
     }
 
     /// The column of icons' heading: the letter, a fold mark beside it.
@@ -258,6 +258,60 @@ struct GroupHeading: View {
             }
         }
     }
+
+    // [savannah] begin: the heading as Ardia's (ArdiaGroups.swift)
+    private var ardiaOn: Bool { !horizontal && ArdiaGroups.on(browser.prefs) }
+
+    private var ardia: some View {
+        ArdiaFolder.Heading(prefs: browser.prefs, open: !group.collapsed,
+                            holdsShown: browser.tabGroupHoldsShown(group), target: dropping,
+                            mark: browser.prefs.sideMark(pinned: false), editing: editing,
+                            hovering: hovering && !editing, unload: nil,
+                            tint: ArdiaGroups.tint(group.colour),
+                            close: { browser.closeTabGroup(group.id) }) { ink in
+            if editing {
+                TextField("Group name", text: $draft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: browser.prefs.sideTitle, weight: .medium))
+                    .foregroundStyle(ink)
+                    .focused($focused)
+                    .onSubmit(commit)
+                    .onExitCommand { browser.editingGroupID = nil }
+            } else {
+                Text(group.name)
+                    .font(.system(size: browser.prefs.sideTitle, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(ink)
+            }
+        }
+        .frame(height: Self.height)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { if !editing { browser.pressTabGroup(group) } }
+        .modifier(GroupHeadingShared(browser: browser, group: group, dragSpace: dragSpace, dropping: $dropping))
+        .onHover {
+            hovering = $0
+            if measured { FolderPeek.hover($0, folder: group.id, view: spot.view, in: browser) }
+        }
+        .background { if measured { FolderPeek.Holder(spot: spot) } }
+        .onDisappear { if measured { FolderPeek.gone(group.id, from: browser) } }
+        .help(peeks ? "" : group.collapsed ? "\(group.name) — folded" : group.name)
+        .accessibilityLabel(group.name)
+        .onChange(of: editing) { _, now in
+            if now {
+                draft = group.name
+                DispatchQueue.main.async { focused = true }
+            }
+        }
+        .onAppear {
+            if editing {
+                draft = group.name
+                DispatchQueue.main.async { focused = true }
+            }
+        }
+    }
+    // [savannah] end
 
     private func commit() {
         browser.renameTabGroup(group.id, to: draft)

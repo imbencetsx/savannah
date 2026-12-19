@@ -8349,7 +8349,7 @@ final class Browser: NSObject, ObservableObject {
 
     private func visible(_ group: TabGroup, among members: [Tab], off: Set<Tab.ID>) -> [Tab] {
         let shown = members.filter { !off.contains($0.id) }
-        return group.collapsed ? shown.filter { $0.id == (activeSplit?.left ?? activeID) } : shown
+        return group.collapsed ? shown.filter { $0.id == groupShowing } : shown // [savannah] put away by a press, as Ardia's (ArdiaGroups)
     }
 
     /// A group lasts as long as its tabs: the last one gone, it goes too.
