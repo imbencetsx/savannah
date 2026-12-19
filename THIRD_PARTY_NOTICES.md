@@ -401,3 +401,16 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+<!-- [savannah] begin -->
+## savannah: Ardia's looks
+
+The glowing tab highlight, the colours of the sidebar and the pin folders
+(`Sources/Search/Savannah/TabGlow*.swift`, `ArdiaGlass.swift`,
+`ArdiaFolder.swift`) are ported from [Ardia](https://github.com/ardia-browser/ardia)'s
+own source files, Copyright 2026 Mantra Patel, under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+`Tests/savannah/ardia-tab-check/src/folder.rs` is a copy of Ardia's
+`crates/ardia-ui/src/sidebar/group_list/folder_art.rs`, changed only to take
+the folder's style as a bool.
+<!-- [savannah] end -->

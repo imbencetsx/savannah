@@ -1335,6 +1335,7 @@ struct SpaceWash: View {
     @Environment(\.colorScheme) private var scheme
     /// Subtle, Rich, Vivid or Bold: set for the whole window (see washStrength).
     @Environment(\.washStrength) private var strength
+    @Environment(\.washAmount) private var amount // [savannah]
 
     var body: some View {
         Group {
@@ -1355,11 +1356,11 @@ struct SpaceWash: View {
             switch look {
             case .colour(let colour)?:
                 if Spaces.wash(colour, dark: scheme == .dark) != nil {
-                    Spaces.colours[colour].opacity(weight) // [savannah] exactly as picked, whole (Search: Spaces.toned(colour, strength, dark: scheme == .dark).opacity(strength.opacity(dark: scheme == .dark) * weight))
+                    Spaces.colours[colour].opacity(weight * amount) // [savannah] exactly as picked, whole (Search: Spaces.toned(colour, strength, dark: scheme == .dark).opacity(strength.opacity(dark: scheme == .dark) * weight))
                 }
             case .gradient(let gradient)?:
                 // One gradient for another crossfades, as a colour does.
-                GradientWash(gradient: gradient, strength: strength, weight: weight)
+                GradientWash(gradient: gradient, strength: strength, weight: weight * amount) // [savannah] amount
                     .id(gradient)
                     .transition(.opacity)
             case nil:

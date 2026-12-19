@@ -1,0 +1,15 @@
+# savannah's check of the lit tab against Ardia's own code: run with
+# ARDIA_SRC unused; the path below points at an Ardia checkout (v0.2.51).
+# See README.md.
+[package]
+name = "ardia-tab-check"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+exclude = ["ardia"]
+
+[dependencies]
+ardia-theme = { path = "ardia/crates/ardia-theme" }
+serde_json = "1"

@@ -29,14 +29,31 @@ enum SideGlass {
         LiquidTab.available && prefs.glass && prefs.glassStyle.usesLiquidGlass && prefs.sidebar && !prefs.sideIcons
     }
 
+    /// Use the same midpoint hue as the address glow. Keep some colour
+    /// even when the sidebar is shaded almost black or white. A grey space,
+    /// or one with no colour, gets a plain white: the Mac's accent, blue,
+    /// stood out on its grey glass as a colour the space doesn't have.
+    static let neutralAccent = Color(white: 0.78)
+
+    static func hoverAccent(_ look: SpaceLook?) -> Color {
+        guard var lab = ExactColour.lab(of: look), lab.chroma > 0.015 else {
+            return neutralAccent
+        }
+        let scale = max(1, 0.12 / lab.chroma)
+        lab.a *= scale
+        lab.b *= scale
+        lab.L = min(0.74, max(0.56, lab.L))
+        return SpaceColourPicker.colour(lab)
+    }
+
     /// What a pane is, for how much it shows.
     enum Role {
         /// The address bar.
         case address
         /// A pinned square at rest, under the pointer, and the one you're on.
         case pin, pinHovered, pinLive
-        /// The tab you're on.
-        case liveTab
+        /// The selected row and the one under the pointer.
+        case liveTab, hoveredTab
     }
 
     /// Whether a pane is the Mac's clear glass, or its regular glass, which
@@ -46,7 +63,7 @@ enum SideGlass {
     /// the pinned square's favicon colour (`FaviconTint`).
     static func clear(_ role: Role) -> Bool {
         switch role {
-        case .address, .pin, .pinHovered: return true
+        case .address, .pin, .pinHovered, .hoveredTab: return true
         case .pinLive, .liveTab: return false
         }
     }
@@ -83,7 +100,8 @@ enum SideGlass {
 extension EnvironmentValues {
     /// Whether the column's panes are glass (SideGlass).
     @Entry var sideGlass = false
-    @Entry var sideGlassOpacity = 0.0
+    @Entry var hoverAccent = Color(nsColor: .controlAccentColor)
+    @Entry var sideGlassOpacity = SpaceGlass.defaultControlOpacity
     /// The tab you're on, for the gliding pane to take its favicon's colour
     /// when it is a pinned square (SideGlassLens).
     @Entry var sideGlassTab: Tab? = nil
@@ -106,20 +124,30 @@ private struct SideGlassEffect<S: Shape>: ViewModifier {
     var favicon: Color? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.sideGlassOpacity) private var opacity
+    @Environment(\.hoverAccent) private var accent
 
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
-            let glass = SideGlass.clear(role) ? Glass.clear
-                : Glass.regular.tint(SideGlass.tint(role, favicon: favicon, dark: scheme == .dark))
-            let shade: Color = scheme == .dark ? .black : .white
-            content
-                // The fill increases the pane's opacity while the native
-                // glass still draws its rim and responds to the pointer.
-                .background(shade.opacity(0.5 * opacity), in: shape)
-                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+            let glass = material
+            content.background {
+                // Fade the entire native effect, including its rim and reflection.
+                // A fill underneath would change the colour of the glass instead.
+                Color.clear
+                    .glassEffect(interactive ? glass.interactive() : glass, in: shape)
+                    .opacity(opacity)
+            }
         } else {
             content
         }
+    }
+
+    @available(macOS 26, *)
+    private var material: Glass {
+        if role == .hoveredTab || role == .pinHovered {
+            return .clear.tint(accent.opacity(0.24))
+        }
+        if SideGlass.clear(role) { return .clear }
+        return .regular.tint(SideGlass.tint(role, favicon: favicon, dark: scheme == .dark))
     }
 }
 

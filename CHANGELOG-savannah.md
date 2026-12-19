@@ -9,6 +9,111 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Smoky glass, from Ardia's own code: the window's glass as the Mac's blur
+  in Ardia's material (its private dark one, the HUD's in light mode), a
+  smoky base, the space's colours as much as its Intensity and
+  Pass-through blur say, set in the space's colour picker by Ardia's
+  numbers, then grain. Settings › Glass › Smoky glass sets it for every
+  space; a space's Colour… has a Glass switch, Smoky or the Glass style
+  (Liquid or Frosted), for that space alone.
+- Space around the page (Settings): the page's card from the window's
+  edges and the sidebar at Search's 8 points, 5 or 3; its corners follow.
+- Settings says what each of savannah's looks does, not which browser it
+  is like: Page on a card, Roomy sidebar, Soft sidebar, Glass in the
+  sidebar, Floating address field, Glow while loading, Grey window
+  buttons, Tab card on hover. The looks' pictures at Appearance's top
+  (Classic, Card, Roomy) choose a look, so their switches show only in
+  Settings' search; the looks, the page's space and the menus' icons sit
+  together.
+- The tab hover card lies over the page only while it is up: an empty
+  layer the window's size had taken the page's hover away.
+- Popups (the copy toast, the lines and cards over the page) and the ⌘T
+  field wear the window's glass: Liquid Glass on a Liquid Glass window,
+  otherwise a thick blur, in the window's smoke with the space's colour as
+  much as the window's Transparency gives it, held back (PaneGlass.swift).
+  The field and its suggestions are one pane, as Zen's: a search glass,
+  the words from the left, a hairline, the list under it. Return submits
+  the address. The tab hover card sits in the active window so its
+  Liquid Glass and buttons keep their space tint and highlights.
+- Playing pins show a smaller outline speaker in the bottom corner. Click it to
+  mute or unmute without switching tabs. Chromium media elements report
+  playback so their tabs can show the speaker too.
+- With Clean look, back, forward and reload sit together at the sidebar's
+  far end, with the room between them and the sidebar button by the
+  window's buttons.
+- In full screen with glass on, the space's colour is as strong as it is on
+  the glass in a window, at the space's Transparency, not laid on whole.
+- In a dark window a Chromium page no longer flashes white as it loads:
+  a new page's view stays under a dark cover until it has painted, and the
+  page stays dark until its own background is dark, or, a light page, until
+  it has loaded, rather than showing the white a site paints before its own
+  styles and theme arrive (ChromiumCanvas.swift, ChromiumVeil.swift).
+- A page no longer shows square corners: a redraw of the stage behind the
+  pages laid its ground square behind their round cards, and a stage built
+  anew under the same card is cut as the card is (CardRemind.swift).
+- Glowing tab highlight, every colour as Ardia's own code gives it: the
+  lit tab's fill, title, hairline, glow and the hover are Ardia's for the
+  space (TabGlowColour.swift, a port of its ardia-theme crate at 0.3.0,
+  f32 and f64 as it has them). A pale space on a dark Mac is taken down
+  as Ardia takes it; a deep one on a light Mac shows dark; where the
+  sidebar wants the other ink, its hover, hairline and glow are the other
+  appearance's, as Ardia's; a space with no colour has Ardia's plain
+  theme. The sidebar's ink follows Ardia's too, and the window's glass
+  shows dark or light, and taken down, as Ardia shows the space. The glow
+  spreads as Ardia's renderer spreads it (gpui's shade_shadow).
+  Past Ardia, in light mode as in dark: the lit title is always in the
+  sidebar's own ink, never a black title among white ones (Ardia's light
+  sidebar still mixed them), its fill turned under that ink as Ardia does
+  in dark; a fill that reads but hardly shows goes on up until it shows;
+  a hover too faint to see is lifted with the ink. Tests/savannah/
+  ardia-tab-check runs Ardia's own code over greys, twelve hues at six
+  tones and gradients, at three Intensities, two Pass-through blurs, dark
+  and light: TabGlowTests matches it to the byte wherever Ardia keeps one
+  ink and shows, and holds the rest to one ink, 4.5 : 1 and showing.
+  On every sidebar savannah draws (Smoky glass, its own glass, no glass)
+  the colours are worked out over what the sidebar really is there, so
+  quiet titles, a space's and folder's and group's names and the hover
+  card all read in the sidebar's one ink; mid-swipe the ink follows the
+  space more than half in sight. Worked out once a sidebar, not a row.
+- Pin folders as Ardia's, with the glowing highlight (ArdiaFolder.swift,
+  a port of Ardia 0.3.0's folder_art.rs and group_list.rs): its own
+  drawn folder, back and front leaning open over 200 ms, ajar while
+  folded with the page you are on under it; its colours from the space's
+  hue, its outline toned until it reads at 3.3 : 1 on the sidebar (to the
+  byte as Ardia's code gives them, for every look in ardia-tab-check);
+  the name in full ink, a half-ink chevron after it turning on the fold;
+  the pointer over a folder or its pins lights a box round them all, and
+  a folder with pages up shows a minus that works as Ardia's: the pages
+  behind put to sleep and the folder folded, then the page on screen put
+  down (its chevron raised from Ardia's half ink until it reads). A press on a
+  folded folder still showing the page you are on puts that page away
+  first, as Ardia's; picked again, it shows again. Pins in folders are
+  set in 16 points a level. The lit title is always the sidebar's ink,
+  even on a black-to-white gradient: its fill is turned until it reads.
+- Glowing tab highlight (Settings, on with Soft sidebar): the tab you're
+  on lit as Ardia lights it, a soft white with a half-point hairline and
+  a faint glow under it, gliding from tab to tab, in place of the Liquid
+  Glass tab's pane and the grey (TabGlow.swift). The glow is drawn at its
+  own strength, outside the row, as Ardia's box shadow; a row under the
+  pointer takes Ardia's plain white wash, and the tab hover card the
+  sidebar's frosted ground rather than Liquid Glass. The light is one, under
+  the rows, as Ardia's indicator, and glides to the tab you pick, up or
+  down, in Ardia's 150 ms ease-out.
+- The tab you're on says its title, not its address, whenever the address
+  bar is in sight, in any look (before, only in Arc mode): the bar says
+  the address already. A page that isn't secure still says so.
+- The tab hover card no longer stops coming up after a space's colour
+  changes or a tab opens: a row going, or giving its tab to the next,
+  took back only what it had said, not another row's place.
+- From one space to another, by a swipe or ⌃1–⌃9, the sidebar's address
+  bar slides with its space's tabs, the next space's bar coming in beside
+  it (SpaceAddressSlide.swift).
+- The tab hover card comes up again after a switch of spaces: a row taking
+  the other space's tab said nothing of where it was.
+- In a grey space, or one with no colour, the hover card and the sidebar's
+  hover wear a plain white, not the Mac's blue accent.
+- With Clean look, back, forward and reload stay at the sidebar's far end
+  however wide the sidebar is dragged.
 - A double-click in the sidebar's empty space no longer opens a new tab.
 - The address bar's loading glow is the space's accent colour, whitened
   and softened so even a deep colour shows: a gradient glows in the colour
@@ -21,7 +126,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
   `python3 Tests/savannah/chromium_cookies.py`
 - The sidebar's New Tab row uses the same text and icon colour as regular tabs.
 
-- Glass opacity in the space colour picker adjusts the address bar and tab tiles independently of the sidebar's background.
+- Glass opacity in the space colour picker fades the entire glass surface,
+  including the rim and shine, on pins, tab rows and the address bar.
+  Icons and text stay at full strength.
 - Backdrop blur is directly adjustable in the space colour picker, with a higher maximum and a softer Ardia-inspired preset.
 
 - The space colour picker is a colour wheel (hue round it, white at its

@@ -118,7 +118,12 @@ final class CleanLookTests: XCTestCase {
         let ids = SettingsIndex.items.map(\.id)
         let arc = try XCTUnwrap(ids.firstIndex(of: "look.arc"))
         XCTAssertEqual(ids.firstIndex(of: CleanLook.key), arc + 1)
-        XCTAssertEqual(ids.firstIndex(of: MenuIcons.key), arc + 2)
+        // The looks, then the page's space, then the menus' icons.
+        XCTAssertEqual(ids.firstIndex(of: ArdiaLook.key), arc + 2)
+        XCTAssertEqual(ids.firstIndex(of: CardGap.key), arc + 3)
+        XCTAssertEqual(ids.firstIndex(of: MenuIcons.key), arc + 4)
+        // The looks' own switches are found, their pictures choose them.
+        XCTAssertTrue(try XCTUnwrap(SettingsIndex.item(CleanLook.key)).findOnly)
         XCTAssertTrue(SavannahSettingsControl.draws(CleanLook.key))
         XCTAssertTrue(SavannahSettingsControl.draws(MenuIcons.key))
         XCTAssertTrue(SettingsIndex.find("clean").contains { $0.id == CleanLook.key })

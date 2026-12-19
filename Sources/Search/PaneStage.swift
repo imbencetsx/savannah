@@ -320,7 +320,12 @@ final class PaneStage: NSView {
     }
 
     override func updateLayer() {
-        layer?.backgroundColor = Palette.NS.ground.cgColor
+        // [savannah] begin: as paint() leaves it, clear under round cards. A
+        // redraw laid the ground square behind them and the page's corners
+        // showed square in it (Search: the ground whatever the cards).
+        let card = corner > 0 && !transparent
+        layer?.backgroundColor = card || transparent ? NSColor.clear.cgColor : Palette.NS.ground.cgColor
+        // [savannah] end
     }
 
     // MARK: - what is shown
@@ -892,6 +897,7 @@ final class PaneStage: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         watchClicks()
+        CardRemind.arrived(self) // [savannah] a stage built anew is cut as the card is
     }
 
     /// Keeps `stages` pointing only at the window the stage is in.

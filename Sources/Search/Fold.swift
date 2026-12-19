@@ -750,7 +750,7 @@ struct Fold: View {
                         pointer.edgeHeld = width != nil
                         onDrag(width)
                     })
-                        .modifier(ExactInk(look: browser.wash, solid: !browser.glassy || ExactColour.tint(clear: SpaceGlass.shared.clear(browser.space.id, prefs)) >= ExactColour.inkFrom)) // [savannah] ink that reads on the colour
+                        .modifier(ExactInk(look: browser.wash, solid: (browser.glassy ? ExactColour.tint(clear: SpaceGlass.shared.clear(browser.space.id, prefs)) : ExactColour.washAmount(browser)) >= ExactColour.inkFrom, ardia: TabGlow.on(prefs))) // [savannah] ink that reads on the colour, or Ardia's
                         .frame(maxHeight: .infinity, alignment: .top)
                         .modifier(FoldShadow(x: onRight ? -4 : 4, behind: true,
                                              strength: browser.folded && browser.peeking || prefs.iconsOpened ? 1 : 0,

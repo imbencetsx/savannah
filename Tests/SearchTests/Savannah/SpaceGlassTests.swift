@@ -46,14 +46,18 @@ final class SpaceGlassTests: XCTestCase {
         XCTAssertNil(again.levels[a]?.grain)
     }
 
-    func testControlOpacityIsSavedPerSpaceAndDefaultsToClear() {
+    func testControlOpacityIsSavedPerSpaceAndCanHideAllGlass() {
         let glass = SpaceGlass(store: store)
         let a = UUID(), b = UUID()
-        XCTAssertEqual(glass.controlOpacity(a), 0)
+        XCTAssertEqual(glass.controlOpacity(a), 0.65)
+        glass.controlOpacityBinding(a).wrappedValue = 0
+        XCTAssertEqual(SpaceGlass(store: store).controlOpacity(a), 0)
+        glass.controlOpacityBinding(a).wrappedValue = 0.35
+        XCTAssertEqual(SpaceGlass(store: store).controlOpacity(a), 0.35)
         glass.controlOpacityBinding(a).wrappedValue = 1.4
         let again = SpaceGlass(store: store)
         XCTAssertEqual(again.controlOpacity(a), 1)
-        XCTAssertEqual(again.controlOpacity(b), 0)
+        XCTAssertEqual(again.controlOpacity(b), 0.65)
     }
 
     func testAGoneSpaceTakesItsSettingsWithIt() {

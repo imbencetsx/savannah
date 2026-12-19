@@ -12,7 +12,7 @@ struct SavannahSettingsControl: View {
     static func draws(_ id: String) -> Bool {
         id == ArcMode.key || id == CleanLook.key || id == MenuIcons.key || id == GreyLights.key || id == FloatingAddress.key || id == SideGlass.key || id == "sidebar.sizing" || id == "window.glass.tuning" || id == CleanCopy.key || id == SelectionSearch.key || id == GroupsAmongTabs.key
             || id == QuitAgain.key
-            || id == ArdiaLook.key || id == SideGlass.tintKey || id == TabHoverCard.key
+            || id == ArdiaLook.key || id == SideGlass.tintKey || id == TabHoverCard.key || id == CardGap.key || id == ArdiaGlass.key || id == TabGlow.key
             || id == AddressGlow.key || id == WelcomeStyle.key
             || id.hasPrefix(SidebarMeasure.idPrefix) || id.hasPrefix(GlassTune.idPrefix)
             || spoofFeatures[id] != nil
@@ -74,6 +74,20 @@ struct SavannahSettingsControl: View {
         case TabHoverCard.key:
             Switch(on: Binding(get: { TabHoverCard.wanted },
                                set: { _ = SavannahSettings.apply(id, $0, to: prefs) }))
+        case TabGlow.key:
+            Switch(on: Binding(get: { TabGlow.wanted },
+                               set: { on in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, on, to: prefs) } }))
+        case ArdiaGlass.key:
+            Switch(on: Binding(get: { ArdiaGlass.wanted },
+                               set: { on in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, on, to: prefs) } }))
+        case CardGap.key:
+            Picker("Space around the page", selection: Binding(get: { Double(CardGap.points) },
+                                                     set: { points in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, points, to: prefs) } })) {
+                ForEach(CardGap.choices, id: \.points) { choice in Text(choice.name).tag(Double(choice.points)) }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .fixedSize()
         case SideGlass.tintKey:
             HStack(spacing: 10) {
                 Slider(value: Binding(get: { SideGlass.tintAmount },

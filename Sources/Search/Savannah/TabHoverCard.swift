@@ -29,18 +29,12 @@ enum TabHoverCard {
     static let nextDelay: TimeInterval = 0.14
     static let leaveDelay: TimeInterval = 0.16
     static let fade: TimeInterval = 0.1
-    static let curve = CAMediaTimingFunction(controlPoints: 0.25, 0.46, 0.45, 0.94)
     /// From the row's edge to the card's.
     static let gap: CGFloat = 10
     static let width: CGFloat = 264
     static let padding: CGFloat = 10
     static let header: CGFloat = 18
-    /// Room around the card for its shadow, inside the panel.
-    static let margin: CGFloat = 24
 
-    private static var panel: NSPanel?
-    private static weak var shownTab: Tab?
-    private static weak var shownBrowser: Browser?
     private static var waiting: DispatchWorkItem?
     private static var leaving: DispatchWorkItem?
     private static var overCard = false
@@ -48,23 +42,24 @@ enum TabHoverCard {
     private static var resign: Any?
     private static let model = Model()
 
-    static var isShown: Bool { panel != nil }
+    static var isShown: Bool { model.tab != nil }
 
     /// Whether the rows hand their hover here rather than to Search's glance.
     static func on(_ prefs: Preferences) -> Bool { wanted && prefs.sidebar && !prefs.sideIcons }
 
     final class Model: ObservableObject {
-        @Published var tab: Tab?
         weak var browser: Browser?
-        /// Ticks when the card moves to another row, so it pops in again.
-        @Published var turn = 0
+        @Published var tab: Tab?
+        @Published var row = CGRect.zero
+        @Published var generation = 0
+        var frame = CGRect.zero
     }
 
     // MARK: - hover
 
     /// Where each row is in its window (SwiftUI's global space), as the rows
     /// say it (Row).
-    private static var rows: [Tab.ID: CGRect] = [:]
+    private static var rows: [Tab.ID: Placed] = [:]
 
     static func hover(_ on: Bool, tab: Tab, in browser: Browser) {
         guard Self.on(browser.prefs) else { return }
@@ -76,10 +71,10 @@ enum TabHoverCard {
         }
         leaving?.cancel()
         leaving = nil
-        let delay = panel == nil ? firstDelay : nextDelay
+        let delay = isShown ? nextDelay : firstDelay
         let work = DispatchWorkItem { [weak tab, weak browser] in
             MainActor.assumeIsolated {
-                guard let tab, let browser, let row = rows[tab.id] else { return }
+                guard let tab, let browser, let row = rows[tab.id]?.frame else { return }
                 show(tab, in: browser, row: row)
             }
         }
@@ -115,79 +110,24 @@ enum TabHoverCard {
     }
 
     private static func show(_ tab: Tab, in browser: Browser, row: CGRect) {
-        guard refusal(tab, in: browser) == nil, let window = browser.window, let content = window.contentView else { return }
-        let inWindow = content.isFlipped ? row
-            : CGRect(x: row.minX, y: content.bounds.height - row.maxY, width: row.width, height: row.height)
-        let onScreen = window.convertToScreen(content.convert(inWindow, to: nil))
-        let moving = panel != nil && shownBrowser === browser
-        if !moving { hide() }
-        shownTab = tab
-        shownBrowser = browser
+        guard refusal(tab, in: browser) == nil else { return }
+        if model.browser !== browser { hide() }
         model.browser = browser
-        if model.tab !== tab {
-            model.tab = tab
-            model.turn &+= 1
-        }
-
-        let panel = self.panel ?? make(in: window)
-        panel.appearance = window.appearance
-        guard let host = panel.contentView else { return }
-        let size = host.fittingSize
-        let pageOnRight = onScreen.midX < window.frame.midX
-        // The title's line level with the row: the card's top that far above
-        // the row's middle, in from the panel's margin.
-        let top = onScreen.midY + padding + header / 2 + margin
-        var origin = NSPoint(x: pageOnRight ? onScreen.maxX + gap - margin : onScreen.minX - gap - size.width + margin,
-                             y: top - size.height)
-        if let visible = window.screen?.visibleFrame {
-            origin.y = max(visible.minY + 4, min(origin.y, visible.maxY - size.height - 4))
-            origin.x = max(visible.minX + 4, min(origin.x, visible.maxX - size.width - 4))
-        }
-        let frame = NSRect(origin: origin, size: size)
-        if moving, !Motion.reduced {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.16
-                context.timingFunction = curve
-                panel.animator().setFrame(frame, display: true)
-            }
-        } else {
-            panel.setFrame(frame, display: true)
-        }
-        guard !moving else { return }
-        panel.alphaValue = 0
-        window.addChildWindow(panel, ordered: .above)
-        self.panel = panel
-        if Motion.reduced {
-            panel.alphaValue = 1
-        } else {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = fade
-                context.timingFunction = curve
-                panel.animator().alphaValue = 1
-            }
-        }
-        watch()
-    }
-
-    private static func make(in window: NSWindow) -> NSPanel {
-        let host = Host(rootView: AnyView(CardView(model: model)))
-        host.sizingOptions = [.intrinsicContentSize]
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: host.fittingSize),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.contentView = host
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = true
-        panel.becomesKeyOnlyIfNeeded = true
-        panel.isReleasedWhenClosed = false
-        return panel
+        model.row = row
+        model.generation &+= 1
+        model.tab = tab
+        if monitor == nil { watch() }
     }
 
     private static func watch() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel]) { event in
             MainActor.assumeIsolated {
-                if event.window !== panel { hide() }
+                guard event.type != .keyDown, event.type != .scrollWheel,
+                      let window = model.browser?.window, event.window === window,
+                      let content = window.contentView else { hide(); return }
+                var point = content.convert(event.locationInWindow, from: nil)
+                if !content.isFlipped { point.y = content.bounds.height - point.y }
+                if !model.frame.contains(point) { hide() }
             }
             return event
         }
@@ -205,63 +145,69 @@ enum TabHoverCard {
         monitor = nil
         if let resign { NotificationCenter.default.removeObserver(resign) }
         resign = nil
-        guard let panel else { return }
-        self.panel = nil
-        shownTab = nil
-        shownBrowser = nil
-        panel.parent?.removeChildWindow(panel)
-        if Motion.reduced {
-            panel.orderOut(nil)
-        } else {
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = fade
-                context.timingFunction = curve
-                panel.animator().alphaValue = 0
-            }, completionHandler: {
-                MainActor.assumeIsolated {
-                    panel.orderOut(nil)
-                    panel.alphaValue = 1
-                }
-            })
-        }
-    }
-
-    /// A click on the card's buttons goes through at once, though the
-    /// panel never becomes key.
-    private final class Host: NSHostingView<AnyView> {
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        guard isShown else { return }
+        model.browser = nil
+        model.tab = nil
+        model.frame = .zero
     }
 
     // MARK: - the row's side
 
     /// On a sidebar row: says where it is, for the card to stand beside it.
     /// The row hands its hover over itself (SideRow.hover).
+    ///
+    /// Each row says its tab's place under a mark of its own, and takes back
+    /// only what it said: rows made anew (a space's colour changed, the
+    /// column drawn again) said where they were before the old ones went,
+    /// and the old ones, going, took the new ones' places with them; and as
+    /// a tab opens, each row takes the next one's tab.
     struct Row: ViewModifier {
         let tab: Tab
         let on: Bool
+        /// Where the row is, kept for a tab that comes into it.
+        @State private var frame: CGRect?
+        @State private var mark = UUID()
 
         func body(content: Content) -> some View {
             content
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
-                    if on { TabHoverCard.rows[tab.id] = frame }
+                    self.frame = frame
+                    if on { TabHoverCard.rows[tab.id] = Placed(by: mark, frame: frame) }
+                }
+                // Another space's tab come into this row (Browser.rowKey),
+                // where it stands still: no change of place said where it
+                // was, and after a switch of spaces no card came up.
+                .onChange(of: tab.id) { was, now in
+                    guard on else { return }
+                    if TabHoverCard.rows[was]?.by == mark { TabHoverCard.rows[was] = nil }
+                    if model.tab?.id == was { TabHoverCard.hide() }
+                    if let frame { TabHoverCard.rows[now] = Placed(by: mark, frame: frame) }
                 }
                 .onDisappear {
-                    guard on else { return }
+                    guard on, TabHoverCard.rows[tab.id]?.by == mark else { return }
                     TabHoverCard.rows[tab.id] = nil
-                    if shownTab === tab { TabHoverCard.hide() }
+                    if model.tab === tab { TabHoverCard.hide() }
                 }
         }
     }
 
+    /// A row's place, and which row said it.
+    struct Placed {
+        let by: UUID
+        let frame: CGRect
+    }
+
     /// Up at once for a tab, for the bench: shown or why not, and its size.
     static func benchShow(_ tab: Tab, in browser: Browser, answer: @escaping ([String: Any]) -> Void) {
-        guard let row = rows[tab.id] else { return answer(["error": "no row for that tab"]) }
+        guard let row = rows[tab.id]?.frame else { return answer(["error": "no row for that tab"]) }
         if let why = refusal(tab, in: browser) { return answer(["error": why]) }
         show(tab, in: browser, row: row)
+        browser.window?.layoutIfNeeded()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             MainActor.assumeIsolated {
-                guard let panel else { return answer(["error": "not shown"]) }
-                answer(["shown": true, "width": panel.frame.width, "height": panel.frame.height,
+                guard isShown, !model.frame.isEmpty else { return answer(["error": "not shown"]) }
+                answer(["shown": true, "width": model.frame.width, "height": model.frame.height,
+                        "x": model.frame.minX, "y": model.frame.minY,
                         "tab": model.tab?.id.uuidString ?? ""])
             }
         }
@@ -269,21 +215,56 @@ enum TabHoverCard {
 
     // MARK: - the card
 
-    private struct CardView: View {
-        @ObservedObject var model: Model
+    // A non-key NSPanel draws inactive Liquid Glass without its colour or
+    // reflections. Keep the card above the page in the key window instead.
+    struct Layer: View {
+        let browser: Browser
+        @ObservedObject private var state = TabHoverCard.model
+        @State private var height: CGFloat = 108
+        @Environment(\.tabGlowBehind) private var behind
+        @Environment(\.colorScheme) private var scheme
 
         var body: some View {
-            Group {
-                if let tab = model.tab, let browser = model.browser {
+            // Nothing over the page while no card is up: a layer the
+            // window's size, empty, still stood over the page and took its
+            // hover away.
+            if state.browser === browser, state.tab != nil { layer }
+        }
+
+        private var layer: some View {
+            GeometryReader { proxy in
+                if state.browser === browser, let tab = state.tab {
+                    let bounds = proxy.frame(in: .global)
+                    let origin = TabHoverCard.origin(row: state.row, bounds: bounds, height: height)
                     Card(tab: tab, browser: browser, bookmarks: browser.bookmarks, prefs: browser.prefs)
-                        .id(model.turn)
-                } else {
-                    Color.clear.frame(width: TabHoverCard.width, height: 1)
+                        // With the glowing highlight, in the sidebar's ink,
+                        // as the row it comes from: not white beside its
+                        // black title.
+                        .environment(\.colorScheme, TabGlow.on(browser.prefs) ? (TabGlow.lit(behind).sidebarDark ? .dark : .light) : scheme)
+                        .id("\(tab.id)-\(state.generation)")
+                        .fixedSize()
+                        .contentShape(Rectangle())
+                        .onHover { TabHoverCard.pointerOnCard($0) }
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+                            guard state.browser === browser, state.tab === tab else { return }
+                            height = frame.height
+                            state.frame = frame
+                        }
+                        .offset(x: origin.x, y: origin.y)
+                        .animation(Motion.reduced ? nil : .easeInOut(duration: 0.16), value: origin)
+                        .transition(.opacity)
                 }
             }
-            .padding(TabHoverCard.margin)
-            .onHover { TabHoverCard.pointerOnCard($0) }
+            .animation(Motion.reduced ? nil : .easeOut(duration: fade), value: state.tab != nil)
         }
+    }
+
+    /// Keep the title level with the row, except at the bottom of the window.
+    static func origin(row: CGRect, bounds: CGRect, height: CGFloat) -> CGPoint {
+        let x = row.midX < bounds.midX ? row.maxX + gap : row.minX - gap - width
+        let y = row.midY - padding - header / 2
+        return CGPoint(x: max(4, min(x - bounds.minX, bounds.width - width - 4)),
+                       y: max(4, min(y - bounds.minY, bounds.height - height - 4)))
     }
 
     private struct Card: View {
@@ -291,11 +272,9 @@ enum TabHoverCard {
         let browser: Browser
         let bookmarks: Bookmarks
         @ObservedObject var prefs: Preferences
-        @Environment(\.colorScheme) private var scheme
-
+        @Environment(\.hoverAccent) private var accent
         private static let corner: CGFloat = 12
         private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Self.corner, style: .continuous) }
-        private var dark: Bool { scheme == .dark }
         private var pinned: Bool { tab.pin != nil }
         private var kept: Bookmark? { tab.address.flatMap { bookmarks.bookmark(for: $0) } }
         /// Ardia leaves Split off the tab you're on and off a pin.
@@ -331,15 +310,15 @@ enum TabHoverCard {
             }
             .padding(TabHoverCard.padding)
             .frame(width: TabHoverCard.width, alignment: .leading)
-            .realGlass(in: shape, tint: DarkGlass.tint(with: ToastTint.colour(for: browser), dark: dark).opacity(0.65),
-                       otherwise: dark ? Color(white: 0.16) : Color(white: 0.97))
-            .shadow(color: .black.opacity(dark ? 0.5 : 0.18), radius: 10, y: 6)
+            .paneGlass(in: shape, tintEmphasis: 2)
+            .environment(\.popupTint, accent)
+            .environment(\.popupLiquid, prefs.glass && prefs.glassStyle.usesLiquidGlass && !TabGlow.on(prefs)) // with the glowing highlight, the sidebar's own frosted ground, as Ardia's card
         }
 
         @ViewBuilder
         private var buttons: some View {
             if #available(macOS 26, *) {
-                GlassEffectContainer(spacing: 4) { actions }
+                GlassEffectContainer(spacing: 0) { actions }
             } else {
                 actions
             }
@@ -371,23 +350,48 @@ enum TabHoverCard {
         let act: () -> Void
         @Environment(\.isEnabled) private var enabled
         @Environment(\.colorScheme) private var scheme
+        @Environment(\.popupTint) private var tint
+        @Environment(\.popupAmount) private var amount
+        @Environment(\.popupLiquid) private var liquid
+        @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
         @State private var over = false
         @State private var down = false
 
         private var dark: Bool { scheme == .dark }
         /// Ardia's pinned-tile inks: at rest, under the pointer, pressed.
         private var fill: Color {
-            if down { return dark ? .white.opacity(0.31) : .white.opacity(0.70) }
-            if over { return dark ? .white.opacity(0.16) : .white.opacity(0.55) }
-            return dark ? .white.opacity(0.10) : .black.opacity(0.06)
+            if down { return dark ? .white.opacity(0.2) : .black.opacity(0.12) }
+            if over { return dark ? .white.opacity(0.12) : .black.opacity(0.08) }
+            return dark ? .white.opacity(0.06) : .black.opacity(0.04)
+        }
+        /// A quiet accent at rest, stronger under the pointer or when selected.
+        private var buttonTint: Color? {
+            let strength = 0.6 + 0.4 * min(max(amount, 0), 1)
+            return tint?.opacity(strength * (lit || over ? 0.32 : (dark ? 0.16 : 0.23)))
         }
         private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
 
+        @ViewBuilder
+        private func surface(_ label: some View) -> some View {
+            if #available(macOS 26, *), liquid, !reduceTransparency {
+                let glass = Glass.clear.tint(buttonTint)
+                label.glassEffect(enabled ? glass.interactive() : glass, in: shape)
+            } else {
+                label.background {
+                    shape.fill(fill)
+                    if let buttonTint { shape.fill(buttonTint) }
+                }
+                .overlay {
+                    shape.strokeBorder((dark ? Color.white : .black).opacity(over ? 0.1 : 0.05), lineWidth: 0.5)
+                }
+            }
+        }
+
         var body: some View {
-            VStack(spacing: 4) {
+            surface(VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.system(size: 13))
-                    .foregroundStyle(lit ? Color.accentColor : Palette.ink.opacity(0.84))
+                    .foregroundStyle(Palette.ink.opacity(lit ? 1 : 0.84))
                     .frame(width: 18, height: 16)
                 Text(title)
                     .font(.system(size: 10))
@@ -397,9 +401,8 @@ enum TabHoverCard {
             }
             .opacity(enabled ? 1 : 0.4)
             .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .realGlass(in: shape, tint: lit ? Color.accentColor.opacity(0.2) : nil,
-                       interactive: enabled, otherwise: fill)
+            .frame(height: 44))
+            .animation(Motion.quick, value: over)
             .scaleEffect(down && !Motion.reduced ? Motion.give : 1)
             .animation(down ? ArdiaMotion.pressIn : ArdiaMotion.release, value: down)
             .contentShape(shape)

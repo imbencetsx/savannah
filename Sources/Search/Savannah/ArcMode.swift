@@ -103,12 +103,12 @@ enum ArcMode {
     static func dim(_ greys: Greys) -> Color { raised(greys) ? greys.muted : Palette.muted }
 
     /// Whether the tab you're on says its address at rest (Settings › Tabs ›
-    /// Show the address on the tab you're on): in Arc mode, with the address
-    /// bar in sight, its title instead, as Arc's and Zen's rows do; a page
-    /// that isn't secure still says so (AtRest.said). Search's answer
-    /// otherwise.
+    /// Show the address on the tab you're on): with the address bar in
+    /// sight, its title instead, whatever the look, since the bar says the
+    /// address already; a page that isn't secure still says so
+    /// (AtRest.said). Search's answer with no bar.
     @MainActor static func saysAddress(_ prefs: Preferences) -> Bool {
-        prefs.showsAddress && !(prefs.arcMode && prefs.addressLine)
+        prefs.showsAddress && !prefs.addressLine
     }
 
     /// Every row of pinned squares as wide as the fullest row's, the last

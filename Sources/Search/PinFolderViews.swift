@@ -8,6 +8,7 @@ import SwiftUI
 
 struct PinFolderHeading: View {
     @Environment(\.greys) private var greys
+    @Environment(\.sidebarQuiet) private var quiet // [savannah] read on the sidebar (TabGlow)
     @ObservedObject var browser: Browser
     /// For the row's size: a tab's own, roomier tabs and all.
     @ObservedObject var prefs: Preferences
@@ -40,12 +41,12 @@ struct PinFolderHeading: View {
 
     var body: some View {
         Group {
-            if compact { short } else { long }
+            if compact { short } else if ardiaOn { ardia } else { long } // [savannah] Ardia's folder (ArdiaFolder)
         }
         .background(RoundedRectangle(cornerRadius: compact ? 6 : 9, style: .continuous)
-            .fill(target ? greys.wash : (hovering ? greys.hover : (compact ? greys.tile : .clear))))
+            .fill(ardiaOn ? .clear : target ? greys.wash : (hovering ? greys.hover : (compact ? greys.tile : .clear)))) // [savannah] ardiaOn
         .contentShape(RoundedRectangle(cornerRadius: compact ? 6 : 9, style: .continuous))
-        .onTapGesture { if interactive && !editing { browser.togglePinFolder(folder.id) } }
+        .onTapGesture { if interactive && !editing { browser.pressPinFolder(folder) } } // [savannah] pressPinFolder: Ardia's press
         .onHover { on in
             hovering = interactive && on
             // A look inside, folded, when it is asked for (FolderPeek.swift).
@@ -126,6 +127,50 @@ struct PinFolderHeading: View {
         }
     }
 
+    // [savannah] begin: the heading as Ardia's (ArdiaFolder.swift)
+    private var ardiaOn: Bool { !compact && TabGlow.on(prefs) }
+
+    private var ardia: some View {
+        ArdiaFolder.Heading(prefs: prefs, open: !folder.collapsed,
+                            holdsShown: interactive && browser.pinFolderHoldsShown(folder),
+                            target: target, mark: mark, editing: editing, live: folder.isLive ? glyph : nil,
+                            hovering: hovering, unload: unload) { ink in
+            if editing {
+                field.foregroundStyle(ink)
+            } else {
+                Text(folder.name)
+                    .font(.system(size: prefs.sideTitle, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(ink)
+            }
+        }
+        .padding(.leading, CGFloat(depth) * ArdiaFolder.indent)
+        .padding(.trailing, CGFloat(depth) * ArdiaFolder.inset)
+        .frame(height: Self.height(prefs, compact: false))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(tip)
+        .onChange(of: editing) { _, now in
+            if now {
+                draft = folder.name
+                DispatchQueue.main.async { focused = true }
+            }
+        }
+        .onAppear {
+            if editing {
+                draft = folder.name
+                DispatchQueue.main.async { focused = true }
+            }
+        }
+    }
+
+    /// Ardia's Unload, looked for only under the pointer.
+    private var unload: (() -> Void)? {
+        guard interactive, hovering, !editing, !folder.isLive, !browser.pinFolderAwake(folder).isEmpty else { return nil }
+        return { [browser, folder] in browser.unloadPinFolder(folder) }
+    }
+    // [savannah] end
+
     /// Peek into folded folders on, for a heading that is pressed: where it
     /// is, for its list (FolderPeek.swift).
     private var measured: Bool { interactive && prefs.pinFolderPeek }
@@ -143,7 +188,7 @@ struct PinFolderHeading: View {
     /// High contrast text, as a tab's title is.
     private func titleColour(hovering: Bool) -> Color {
         if prefs.highContrastText { return Palette.ink }
-        return hovering ? Palette.ink.opacity(0.7) : greys.controlInk // [savannah]
+        return hovering ? Palette.ink.opacity(0.7) : quiet ?? greys.controlInk // [savannah] read on the sidebar (TabGlow)
     }
 
     /// A live folder's feed, or that its last fetch failed: nothing louder.
@@ -231,7 +276,7 @@ struct FeedItemRow: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 10)
-                .padding(.leading, CGFloat(depth) * PinFolderHeading.indent)
+                .padding(.leading, CGFloat(depth) * (TabGlow.on(prefs) ? ArdiaFolder.indent : PinFolderHeading.indent)) // [savannah] Ardia's indent
                 .frame(height: prefs.sideRow)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -41,7 +41,7 @@ extension Browser {
 
     /// The pinned rows as drawn, folders and all.
     func pinRowLines() -> [PinRowLine] {
-        Browser.pinRowLines(listedPins, folders: pinFolders, showing: activeID)
+        Browser.pinRowLines(listedPins, folders: pinFolders, showing: pinShowing) // [savannah] pinShowing (ArdiaFolder)
     }
 
     /// `showing`: the tab in front, drawn even inside a folded folder.

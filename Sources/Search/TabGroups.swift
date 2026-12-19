@@ -85,6 +85,7 @@ extension GroupDropFrames {
 /// A quiet name above the tabs it contains, in either layout.
 struct GroupHeading: View {
     @Environment(\.greys) private var greys
+    @Environment(\.sidebarQuiet) private var quiet // [savannah] read on the sidebar (TabGlow)
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     @ObservedObject var browser: Browser
     let group: TabGroup
@@ -114,7 +115,7 @@ struct GroupHeading: View {
     /// High contrast text, as a tab's title is.
     private func titleColour(hovering: Bool) -> Color {
         if browser.prefs.highContrastText { return Palette.ink }
-        return hovering ? Palette.ink.opacity(0.7) : Palette.muted
+        return hovering ? Palette.ink.opacity(0.7) : quiet ?? Palette.muted // [savannah] read on the sidebar (TabGlow)
     }
 
     /// Its height in the column, a little under a tab's.

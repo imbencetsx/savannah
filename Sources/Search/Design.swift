@@ -269,12 +269,12 @@ enum Metrics {
     }
     /// With the tabs down the side the page is a card: this far from the
     /// window's edges (and from the column, folded away).
-    static let cardGap: CGFloat = 8
+    static var cardGap: CGFloat { CardGap.points } // [savannah] Settings › Page border (Search: static let cardGap: CGFloat = 8)
     /// The window's radius less the gap, so the corners nest (#2214).
-    @MainActor static let cardRadius: CGFloat = {
+    @MainActor static var cardRadius: CGFloat { // [savannah] with the gap as set (Search: static let, worked out once)
         let window = CGFloat(WindowCorners.system)
         return window > 0 ? max(0, window - cardGap) : 10
-    }()
+    } // [savannah]
 
     /// The page's outline on its card: round at all four corners, or at the
     /// bottom two only when the row above the page is inside the card with
@@ -1019,7 +1019,7 @@ struct CardClip: ViewModifier, Animatable {
         func updateNSView(_ view: NSView, context: Context) {
             guard let unseen = view as? Unseen, let window = view.window else { return }
             // The window's stage: two pages' (PaneStage), or the one page's.
-            if unseen.stage?.window !== window {
+            if unseen.stage?.window !== window || unseen.stage?.superview == nil { // [savannah] or a stage taken out
                 unseen.stage = Self.find(in: window.contentView)
             }
             let card: (() -> CGSize)? = across.map { across in
@@ -1033,6 +1033,7 @@ struct CardClip: ViewModifier, Animatable {
             case let one as StageView: one.clip(card: card, corner: corner, squareTop: squareTop)
             default: break
             }
+            CardRemind.keep(window, card: card, corner: corner, squareTop: squareTop) // [savannah] for a stage built anew (CardRemind)
         }
 
         private static func find(in view: NSView?) -> NSView? {

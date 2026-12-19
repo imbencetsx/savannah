@@ -695,6 +695,7 @@ struct ContentView: View {
     @State private var farRoom: CGFloat?
     @State private var roomTicket = 0
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var appScheme // [savannah] the app's appearance, for the lit tab (TabGlow)
     @State private var immersionRevision = 0
     /// The window's width, for a side panel that leaves the page some room.
     @State private var across: CGFloat = 0
@@ -1385,6 +1386,7 @@ struct ContentView: View {
                     // the title bar's band is page too.
                     .ignoresSafeArea()
             }
+            .overlay { TabHoverCard.Layer(browser: browser) } // [savannah] keep hover glass in the active window
             .overlay { field }
             // The card for a new space with the column as icons: too narrow
             // for its name and field, it comes over the page, beside the
@@ -1435,13 +1437,18 @@ struct ContentView: View {
             .environment(\.washRoom, CGSize(width: across, height: tall))
             // And as strongly, Subtle, Rich, Vivid or Bold, as the space on screen asks.
             .environment(\.washStrength, browser.washStrength)
+            .environment(\.washAmount, ExactColour.washAmount(browser)) // [savannah] full screen, the colour as the glass wears it
             // The live tab as a pane of Liquid Glass, where the Mac has it.
             .environment(\.liquidTabs, browser.prefs.liquidTabs && LiquidTab.available)
             .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
             .modifier(SideGlassOpacity(space: browser.space.id)) // [savannah] the space's glass controls
+            .environment(\.hoverAccent, SideGlass.hoverAccent(browser.wash)) // [savannah] shared by the row and its card
+            .modifier(TabGlow.Surroundings(look: browser.wash, space: browser.washSpace.id, appDark: appScheme == .dark, surface: { [browser] in TabGlow.Surface.of(browser, space: $0) }, mix: browser.washMix)) // [savannah] the lit tab's colours, as Ardia works them out, the swipe's too
             .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
             .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
             .environment(\.popupTint, ToastTint.colour(for: browser)) // [savannah] popups tinted the space's colour (PopupGlass)
+            .environment(\.popupAmount, ExactColour.popupAmount(browser)) // [savannah] as much of it as the window's glass wears (PaneGlass)
+            .environment(\.popupLiquid, browser.glassy && browser.prefs.glassStyle.usesLiquidGlass) // [savannah] Liquid Glass popups on a Liquid Glass window
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.

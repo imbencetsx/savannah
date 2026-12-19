@@ -2,41 +2,22 @@ import SwiftUI
 
 // [savannah] Every line that pops up to say something, ⇧⌘C's toast, the
 // line at the bottom, the small window's and the hiding mode's hint, on the
-// Mac's own Liquid Glass: dark smoke in dark mode, as the floating field's
-// is (DarkGlass), white frost in light mode, with the space's colour in it.
-// Before macOS 26, a thin material with the same tint. Hooked in
+// popups' glass (PaneGlass): the window's glass in small, its blur, its
+// smoke or frost, and the space's colour as much as the window wears it. Hooked in
 // App.swift, Sharing.swift and Little.swift where Search drew them on its
 // white ground.
 
 struct ToastGlass<S: InsettableShape>: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
     /// The space's colour, or nil for plain glass.
     let tint: Color?
     let shape: S
 
     func body(content: Content) -> some View {
-        // The floating field's look: dark, its smoke (DarkGlass); light,
-        // white frost with a soft shadow. The space's colour in either.
-        let dark = scheme == .dark
-        let glass = DarkGlass.tint(with: tint, dark: dark)
-        lit(content, glass: glass, dark: dark).modifier(PopIn())
-    }
-
-    @ViewBuilder
-    private func lit(_ content: Content, glass: Color, dark: Bool) -> some View {
-        if #available(macOS 26, *) {
-            // The floating field's glass exactly (FieldGlass): its tint,
-            // nothing laid over it, the window's light or dark.
-            content
-                .glassEffect(SwiftUI.Glass.regular.tint(glass).interactive(), in: shape)
-                .shadow(color: .black.opacity(dark ? 0 : 0.12), radius: 18, y: 6)
-        } else {
-            content
-                .background { shape.fill(glass) }
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(shape.strokeBorder(.white.opacity(dark ? 0.12 : 0.6), lineWidth: 0.5))
-                .shadow(color: .black.opacity(dark ? 0.2 : 0.12), radius: 16, y: 5)
-        }
+        // The window's glass in small (PaneGlass), in this window's colour.
+        content
+            .paneGlass(in: shape)
+            .environment(\.popupTint, tint)
+            .modifier(PopIn())
     }
 }
 
