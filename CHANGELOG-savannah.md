@@ -351,8 +351,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
   the updater's steps, the keychain, the archive, spaces, bookmarks and the
   launcher.
 - Settings no longer offers News by email or the iPhone beta, which signed
-  people up to Search's makers' lists, and hides the iCloud rows in a build
-  that isn't signed for iCloud.
+  people up to Search's makers' lists.
+- No Sync with iCloud: it needs a paid Apple developer account. The welcome,
+  What's New and Settings leave it out; Handoff stays, under Other devices.
 - Search 1.0.29 merged in, with savannah's patches kept: Search's shared
   sign-ins across spaces, verification codes from Messages, Markdown
   pages, the corner speaker that grows under the pointer, Show only the

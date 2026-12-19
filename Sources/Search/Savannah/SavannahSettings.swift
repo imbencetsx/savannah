@@ -17,7 +17,11 @@ enum SavannahSettings {
     /// Search's groups with savannah's, each of ours after the one it
     /// follows (at the end when that one is gone).
     static func placed(_ search: [SettingsGroup]) -> [SettingsGroup] {
-        var all = search.filter { !dropped.contains($0.id) }
+        var all = search.filter { !dropped.contains($0.id) }.map { group in
+            // Without iCloud, Handoff is what's left of syncing.
+            group.id == "devices" && !iCloud
+                ? SettingsGroup(id: group.id, page: group.page, title: "Other devices", icon: "iphone") : group
+        }
         for group in groups {
             let after = group.id == "glass" ? all.firstIndex { $0.id == "theme" } : nil
             all.insert(group, at: after.map { $0 + 1 } ?? all.endIndex)
@@ -30,6 +34,10 @@ enum SavannahSettings {
     /// for savannah (the What's New card and the welcome already leave them
     /// out, IPhoneAsk.on).
     static let dropped: Set<String> = ["news"]
+
+    /// savannah doesn't sync with iCloud: that needs a paid Apple developer
+    /// account and a container of its own. Handoff stays.
+    static let iCloud = false
 
     /// Search's glass rows, moved into the Glass group; the ones its
     /// pictures choose (Glass, Glass style) found by the find field only.
@@ -301,9 +309,8 @@ enum SavannahSettings {
     @MainActor static func applies(_ item: SettingsItem, _ prefs: Preferences) -> Bool? {
         // A build with no updater has nothing to say about updates.
         if item.group == "updates", !Updater.enabled { return false }
-        // A build that can't be signed for iCloud (savannah's never are)
-        // has no iCloud row that could ever be turned on.
-        if item.id == "icloud" || item.id == "icloud.erase", !ICloudSync.entitled { return false }
+        // No iCloud rows: savannah doesn't sync with iCloud (`iCloud`).
+        if item.id == "icloud" || item.id == "icloud.erase", !iCloud { return false }
         if item.id.hasPrefix(SidebarMeasure.idPrefix) { return prefs.sidebar && !prefs.sideIcons && prefs.sidebarSizing }
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
