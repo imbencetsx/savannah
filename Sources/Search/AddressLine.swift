@@ -67,6 +67,8 @@ struct AddressLine: View {
     var cardAtEnd = false
     /// One page of a split's own line (PaneToolbar); nil, the page in front.
     var tab: Tab? = nil
+    /// Another space's bar on its way in (SpaceAddressSlide): not the bar Zen's field opens at. [savannah]
+    var travelling = false // [savannah]
 
     /// The room after it, before the tabs across the top.
     static let after: CGFloat = 8
@@ -87,8 +89,8 @@ struct AddressLine: View {
                       height: height, inSidebar: inSidebar, trailing: trailing, cardAtEnd: cardAtEnd, towardsWindow: towardsWindow).id(tab.id)
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { FloatingAddress.place(browser, $0, at: bar) }
-        .onDisappear { FloatingAddress.forget(browser, at: bar) }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !travelling { FloatingAddress.place(browser, $0, at: bar) } }
+        .onDisappear { if !travelling { FloatingAddress.forget(browser, at: bar) } }
         // [savannah] end
     }
 

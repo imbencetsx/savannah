@@ -83,7 +83,7 @@ struct SpaceColourPicker: View {
                 VStack(alignment: .leading, spacing: 10) {
                     WaveSlider(value: grain, symbol: "circle.dotted", name: "Grain", wavy: true,
                                step: browser.prefs.glass ? 0.1 : 1)
-                    if browser.prefs.glass {
+                    if browser.prefs.glass && !ArdiaGlass.on(browser.prefs, space: id) {
                         WaveSlider(value: SpaceGlass.shared.clearBinding(id, browser.prefs),
                                    symbol: "square.on.square.intersection.dashed", name: "Transparency", wavy: false)
                     }
@@ -95,6 +95,16 @@ struct SpaceColourPicker: View {
                     .help(gradient == nil ? "Add a second colour for a gradient" : "Which way the gradient runs")
             }
             if browser.prefs.glass {
+                GlassStyleToggle(smoky: spaceGlass.ardiaBinding(id), other: browser.prefs.glassStyle)
+            }
+            if ArdiaGlass.on(browser.prefs, space: id) {
+                // Ardia's glass: its own two, in place of Transparency and
+                // the tuning (ArdiaGlass.swift).
+                GlassSlider(name: "Intensity", value: spaceGlass.intensityBinding(id))
+                    .help("How much of the colour lies on the glass")
+                GlassSlider(name: "Pass-through blur", value: spaceGlass.passThroughBinding(id))
+                    .help("How much of what is behind the window shows through the glass, blurred")
+            } else if browser.prefs.glass {
                 GlassSlider(name: "Backdrop blur", value: spaceGlass.tuneBinding(.blur, id, browser.prefs))
                     .help("How much detail shows through this space's glass background")
             }
@@ -102,7 +112,7 @@ struct SpaceColourPicker: View {
                 GlassSlider(name: "Glass opacity", value: spaceGlass.controlOpacityBinding(id))
                     .help("How opaque the sidebar's address bar and tab tiles look in this space")
             }
-            if browser.prefs.glass {
+            if browser.prefs.glass && !ArdiaGlass.on(browser.prefs, space: id) {
                 SpaceGlassTuning(browser: browser, id: id)
             }
         }
@@ -646,5 +656,55 @@ extension SpaceColourPicker {
         guard let anchor else { return nil }
         let inWindow = window.convertPoint(fromScreen: anchor)
         return inWindow.y < window.frame.height / 2 ? .maxY : nil
+    }
+}
+
+/// The space's glass: Smoky (ArdiaGlass) or the glass Settings › Glass
+/// style draws, Liquid or Frosted. Two words on a pill, a ball sliding
+/// under the one chosen.
+struct GlassStyleToggle: View {
+    @Binding var smoky: Bool
+    let other: GlassStyle
+    @Namespace private var ball
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Glass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                choice("Smoky", symbol: "smoke", on: true)
+                choice(other.usesLiquidGlass ? other.title : GlassStyle.frosted.title,
+                       symbol: other.usesLiquidGlass ? "drop" : "snowflake", on: false)
+            }
+            .padding(2)
+            .background(Capsule().fill(.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
+        }
+    }
+
+    private func choice(_ name: String, symbol: String, on: Bool) -> some View {
+        let chosen = smoky == on
+        return Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) { smoky = on }
+        } label: {
+            Label(name, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 11, weight: chosen ? .semibold : .regular))
+                .foregroundStyle(.white.opacity(chosen ? 0.95 : 0.55))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background {
+                    if chosen {
+                        Capsule().fill(.white.opacity(0.18))
+                            .matchedGeometryEffect(id: "ball", in: ball)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(on ? "A soft, smoky blur, tinted by Intensity and Pass-through blur"
+                 : "Settings' glass, with Transparency and Backdrop blur")
     }
 }

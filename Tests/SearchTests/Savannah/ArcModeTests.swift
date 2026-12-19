@@ -342,15 +342,15 @@ final class ArcModeTests: XCTestCase {
 
     // MARK: - after the fourth review
 
-    /// The tab you're on says its title in place of the address only in
-    /// Arc mode with the address bar in sight; Search's setting otherwise.
-    func testTheTitleStandsInForTheAddressOnlyInArcMode() {
+    /// The tab you're on says its title in place of the address with the
+    /// address bar in sight, whatever the look; Search's setting otherwise.
+    func testTheTitleStandsInForTheAddressWithTheBarInSight() {
         let prefs = Preferences()
         let saved = (prefs.showsAddress, prefs.addressLine)
         defer { prefs.showsAddress = saved.0; prefs.addressLine = saved.1 }
         prefs.showsAddress = true
         prefs.addressLine = true
-        XCTAssertTrue(ArcMode.saysAddress(prefs), "Arc mode off: Search's setting")
+        XCTAssertFalse(ArcMode.saysAddress(prefs), "Arc mode off, the address in the bar: the title")
         prefs.setArcMode(true)
         XCTAssertFalse(ArcMode.saysAddress(prefs), "the address is in the bar: the title")
         prefs.addressLine = false

@@ -68,12 +68,40 @@ struct ExactInk: ViewModifier {
     let look: SpaceLook?
     /// The colour is most of what lies under the ink.
     var solid = true
+    /// Ardia's tab look (TabGlow): the ink as Ardia's sidebar takes it.
+    var ardia = false
+    @Environment(\.tabGlowBehind) private var behind
 
     func body(content: Content) -> some View {
-        if solid, let scheme = ExactColour.scheme(for: look) {
+        if ardia {
+            let lit = TabGlow.lit(behind)
+            content.environment(\.colorScheme, lit.sidebarDark ? .dark : .light)
+                .environment(\.sidebarQuiet, lit.quiet.color)
+        } else if solid, let scheme = ExactColour.scheme(for: look) {
             content.environment(\.colorScheme, scheme)
         } else {
             content
         }
     }
+}
+
+// Full screen there is no glass, only a ground, and the colour laid on it
+// whole came out far brighter than the window wore it. With glass on, it
+// lies on the ground as much as it lies on the glass in a window, at the
+// space's Transparency.
+extension ExactColour {
+    /// How much of the space's colour the ground wears: as on the glass in
+    /// full screen with glass on, otherwise all of it.
+    @MainActor static func washAmount(_ browser: Browser) -> Double {
+        guard browser.prefs.glass, browser.fullScreen else { return 1 }
+        return tint(clear: SpaceGlass.shared.clear(browser.washSpace.id, browser.prefs))
+    }
+}
+
+extension EnvironmentValues {
+    /// The sidebar's quiet ink, read on what it lies on (TabGlow.Lit.quiet):
+    /// set with the glowing highlight, for titles at rest and headings.
+    @Entry var sidebarQuiet: Color? = nil
+    /// How much of the space's colour a wash lays down (ExactColour.washAmount).
+    @Entry var washAmount: Double = 1
 }

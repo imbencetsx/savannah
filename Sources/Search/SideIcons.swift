@@ -428,6 +428,7 @@ struct CornerSpeaker: View {
     /// where the disc is a corner tag rather than a second mark.
     var size: CGFloat = 13
     var iconBadgeSize: CGFloat? = nil // [savannah]
+    var tileCorner = false // [savannah] a speaker beside the favicon, in the pin's corner
     @State private var hovering = false
 
     /// The tabs whose speaker is under the pointer: a left press on one
@@ -443,6 +444,10 @@ struct CornerSpeaker: View {
     // [savannah] begin
     private var side: CGFloat { iconBadgeSize ?? size }
     private var actionTitle: String { tab.muted ? "Unmute Tab" : "Mute Tab" }
+    private var symbol: String {
+        let speaker = tab.muted ? "speaker.slash" : "speaker.wave.2"
+        return tileCorner ? speaker : speaker + ".fill"
+    }
     // [savannah] end
 
     /// Whether a tile or a square of `tab` wears it: its page plays sound,
@@ -451,15 +456,15 @@ struct CornerSpeaker: View {
 
     var body: some View {
         Button(action: tab.toggleMute) {
-            Image(systemName: tab.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: iconBadgeSize.map { $0 * 0.6 } ?? size / 2)) // [savannah]
+            Image(systemName: symbol) // [savannah] thin speaker on pin tiles
+                .font(.system(size: tileCorner ? size * 0.44 : (iconBadgeSize.map { $0 * 0.6 } ?? size / 2))) // [savannah]
                 .frame(width: side, height: side) // [savannah]
                 .contentShape(Circle())
         }
-        .buttonStyle(CornerSpeakerStyle(hovering: hovering, badge: iconBadgeSize != nil)) // [savannah] badge
+        .buttonStyle(CornerSpeakerStyle(hovering: hovering, badge: iconBadgeSize != nil, tileCorner: tileCorner)) // [savannah]
         .accessibilityLabel(actionTitle) // [savannah]
         .help(actionTitle) // [savannah]
-        .offset(x: iconBadgeSize == nil ? size * 3 / 13 : 0, y: iconBadgeSize == nil ? size * 3 / 13 : 0) // [savannah]
+        .offset(x: iconBadgeSize == nil && !tileCorner ? size * 3 / 13 : 0, y: iconBadgeSize == nil && !tileCorner ? size * 3 / 13 : 0) // [savannah]
         .onHover { over in
             hovering = over
             if over { Self.hovered.insert(tab.id) } else { Self.hovered.remove(tab.id) }
@@ -479,18 +484,19 @@ struct CornerSpeaker: View {
 private struct CornerSpeakerStyle: ButtonStyle {
     let hovering: Bool
     var badge = false // [savannah] Essentials' high-contrast badge: white on dark grey
+    var tileCorner = false // [savannah]
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(badge ? Color.white : configuration.isPressed ? Palette.ink // [savannah] badge
+            .foregroundStyle(tileCorner ? Palette.ink.opacity(hovering ? 1 : 0.74) : badge ? Color.white : configuration.isPressed ? Palette.ink // [savannah]
                              : hovering ? Palette.ink.opacity(0.75) : Palette.muted)
-            .background(badge ? Color(white: 0.24) : Palette.ground, in: Circle()) // [savannah] badge
+            .background(tileCorner ? .clear : badge ? Color(white: 0.24) : Palette.ground, in: Circle()) // [savannah]
             .overlay {
                 Circle().fill(Palette.ink.opacity(configuration.isPressed ? 0.16 : hovering ? 0.08 : 0))
             }
             .overlay {
                 Circle().strokeBorder(configuration.isPressed || hovering
-                                      ? Palette.ink.opacity(0.18) : Palette.hairline, lineWidth: 0.5)
+                                      ? Palette.ink.opacity(0.18) : tileCorner ? .clear : Palette.hairline, lineWidth: 0.5) // [savannah]
             }
             .scaleEffect(configuration.isPressed ? 0.9 : hovering ? 1.12 : 1)
             .animation(configuration.isPressed ? nil : Motion.settle, value: configuration.isPressed) // [savannah]

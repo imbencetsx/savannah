@@ -12,12 +12,11 @@ final class AddressGlowTests: XCTestCase {
         super.setUp()
     }
 
-    func testAPlainColourFlowsWithItsTintAndAGlint() {
+    func testAPlainColourFlowsAsItsAccent() {
         let blue = Spaces.colours[1]
         let tones = AddressGlow.tones([blue], dark: true)
-        XCTAssertEqual(tones.count, 3, "the colour, its tint, the glint")
-        XCTAssertEqual(tones.first, blue)
-        XCTAssertEqual(tones[1], AddressGlow.whitened(blue))
+        let accent = AddressGlow.accent([blue], dark: true)!
+        XCTAssertEqual(tones, [accent.base, accent.light, accent.base, accent.deep])
     }
 
     func testNoColourIsWhiteAndGreysOnDarkAndDarkOnLight() {
@@ -52,5 +51,23 @@ final class LoadProgressTests: XCTestCase {
     func testTheTrickleOnlyGoesForward() {
         let steps = stride(from: 0.0, through: 20, by: 0.5).map(LoadProgress.trickle(after:))
         XCTAssertEqual(steps, steps.sorted())
+    }
+}
+
+final class AddressGlowAccentTests: XCTestCase {
+    /// A gradient glows in one accent, its middle, vivid enough to read.
+    func testAGradientGlowsInOneVividAccent() {
+        let pale = [Color(.sRGB, red: 0.85, green: 0.80, blue: 0.95), Color(.sRGB, red: 0.80, green: 0.90, blue: 0.95)]
+        let accent = AddressGlow.accent(pale, dark: true)
+        XCTAssertNotNil(accent)
+        let c = NSColor(accent!.base).usingColorSpace(.sRGB)!
+        let lab = OKLab(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
+        XCTAssertGreaterThan(hypot(lab.a, lab.b), 0.04)
+        // A deep colour still glows light on a dark window.
+        let navy = AddressGlow.accent([Color(.sRGB, red: 0.05, green: 0.07, blue: 0.2)], dark: true)!
+        let n = NSColor(navy.base).usingColorSpace(.sRGB)!
+        XCTAssertGreaterThan(OKLab(r: n.redComponent, g: n.greenComponent, b: n.blueComponent).L, 0.8)
+        XCTAssertNil(AddressGlow.accent([Color(white: 0.5)], dark: true))
+        XCTAssertNil(AddressGlow.accent([], dark: false))
     }
 }

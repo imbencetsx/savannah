@@ -85,6 +85,7 @@ final class Browser: NSObject, ObservableObject {
                 DispatchQueue.main.async { held.forEach { $0.present() } }
             }
             guard oldValue != activeID else { return }
+            if pinShownAway != nil { pinShownAway = nil } // [savannah] picked again, shown again (ArdiaFolder)
             if let oldValue { tabs.first { $0.id == oldValue }?.built?.clearMessageCodeHint() }
             cameFrom = (oldValue, ProcessInfo.processInfo.systemUptime)
             // Previous and Next Visited Tab's trail. A pair is one place,
@@ -2850,6 +2851,7 @@ final class Browser: NSObject, ObservableObject {
     @Published var editingPin: Tab.ID?
     /// The pin folder whose name is being typed (see PinFolders.swift).
     @Published var editingPinFolder: UUID?
+    @Published var pinShownAway: Tab.ID? // [savannah] the page in front, put out of a folded folder (ArdiaFolder)
 
     var pinnedCount: Int { tabs.filter { $0.pin != nil }.count }
 
