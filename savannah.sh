@@ -18,8 +18,8 @@
 #   ./savannah.sh release-key make the release key once (kept in this Mac's
 #                             Keychain) and put its public half in the app
 #   ./savannah.sh release ["notes"]
-#                             build the DMGs (Apple silicon and Intel; or
-#                             SAVANNAH_RELEASE_ARCHS="arm64"), sign
+#                             build the DMG (Apple silicon; with Intel too:
+#                             SAVANNAH_RELEASE_ARCHS="arm64 x86_64"), sign
 #                             savannah-update.json for them and publish all
 #                             as the latest GitHub release: every savannah
 #                             out there updates itself to it
@@ -219,7 +219,7 @@ release_key() {
 
 release() {
   local notes="${1:-}" key public version build tag remote head arch out dmg mount inside ok json sig
-  local archs="${SAVANNAH_RELEASE_ARCHS:-arm64 x86_64}" dmgs=() files=()
+  local archs="${SAVANNAH_RELEASE_ARCHS:-arm64}" dmgs=() files=()
   command -v gh >/dev/null || { echo "release needs the GitHub CLI (gh), signed in" >&2; exit 1; }
   git diff --quiet && git diff --cached --quiet || { echo "commit first: a release is made from what is committed" >&2; exit 1; }
   head="$(git rev-parse HEAD)"

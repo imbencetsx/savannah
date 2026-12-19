@@ -40,9 +40,10 @@ and with its signature whole.
   "savannah release key") and puts its public half in the app. Back the
   key up: without it, apps already out there accept no new release.
 - `./savannah.sh release "What's new"`, from a committed and pushed tree:
-  builds a DMG for Apple silicon and one for Intel under one build number
-  (`SAVANNAH_RELEASE_ARCHS="arm64"` for only the first), writes and signs
-  one `savannah-update.json` naming both, pushes the tag `v<version>-<build>`
+  builds the DMG for Apple silicon (`SAVANNAH_RELEASE_ARCHS="arm64 x86_64"`
+  adds Intel's, under the same build number, once Chromium's helper builds
+  for Intel: today it is built for arm64 only and build.sh stops), writes
+  and signs one `savannah-update.json` naming each, pushes the tag `v<version>-<build>`
   at this commit and publishes them as the latest release on that tag
   (needs `gh`, signed in).
 
