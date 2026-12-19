@@ -71,6 +71,7 @@ final class Updater: ObservableObject {
         let sha256: String?
         /// Hex of the disk image, for the one Search fetches itself.
         var dmgSha256: String? = nil
+        var dmgSize: Int64? = nil // [savannah] the size savannah's signed manifest gives it
         let notes: String?
         let minimumSystemVersion: String?
 
@@ -634,7 +635,10 @@ private enum Swap {
         try files.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: scratch) }
         let fresh = try await SavannahUpdates.unpack(release, into: scratch)
-        do { try swap(fresh) } catch { SavannahUpdates.refused(release, error); throw error }
+        do { try SavannahUpdates.exclusively(release, over: target) { try swap(fresh) } } catch {
+            SavannahUpdates.refused(release, error)
+            throw error
+        }
     }
     // [savannah] end
 
@@ -768,13 +772,19 @@ private enum Swap {
         let files = FileManager.default
         sweep()
         guard !files.fileExists(atPath: aside.path) else { throw Refused.move }
-        try files.moveItem(at: target, to: aside)
+        // [savannah] begin: one exchange, so there is never a moment with no
+        // app where it is (a crash between two renames left none). Same
+        // volume only: refused, nothing moved, otherwise. `fresh` then holds
+        // the old bundle, set aside as before; or, if that fails, exchanged
+        // back, as the scratch folder it is in is cleared.
+        guard renamex_np(fresh.path, target.path, UInt32(RENAME_SWAP)) == 0 else { throw Refused.move }
         do {
-            try files.moveItem(at: fresh, to: target)
+            try files.moveItem(at: fresh, to: aside)
         } catch {
-            try? files.moveItem(at: aside, to: target)
+            _ = renamex_np(fresh.path, target.path, UInt32(RENAME_SWAP))
             throw Refused.move
         }
+        // [savannah] end
     }
 
     /// Removes the bundle a swap set aside, once nothing runs from it any

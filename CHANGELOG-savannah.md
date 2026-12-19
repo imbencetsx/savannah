@@ -12,7 +12,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - savannah updates itself from its GitHub releases: it looks at launch and
   every hour, downloads the newest disk image, checks it against a file
   signed with savannah's release key and swaps the new build in; Restart to
-  Update finishes it. `./savannah.sh release` makes and publishes a release.
+  Update finishes it. `./savannah.sh release` makes and publishes a release,
+  for Apple silicon and Intel at once. Downloads stop at the size signed for,
+  and the new build goes in by one exchange, never leaving no app behind.
 - Quicker spaces and closes. Resting the pointer on a space's button
   loads the page it opens on, so it is drawn by the click. A space a click
   or a key brings in is taken as its rows come to rest (0.15 s), while

@@ -40,8 +40,19 @@ and with its signature whole.
   "savannah release key") and puts its public half in the app. Back the
   key up: without it, apps already out there accept no new release.
 - `./savannah.sh release "What's new"`, from a committed and pushed tree:
-  builds the DMG, writes and signs `savannah-update.json`, and publishes
-  all three as the latest release (needs `gh`, signed in).
+  builds a DMG for Apple silicon and one for Intel under one build number
+  (`SAVANNAH_RELEASE_ARCHS="arm64"` for only the first), writes and signs
+  one `savannah-update.json` naming both, pushes the tag `v<version>-<build>`
+  at this commit and publishes them as the latest release on that tag
+  (needs `gh`, signed in).
+
+What the app holds to: the files only from github.com over https; no
+answer read past its size limit, the disk image exactly the size signed
+for; the image's app a real folder on it; one install at a time, never
+over a build as new already in place; and the swap one exchange of the two
+bundles, so there is never a moment with no app where it is. A disk-image
+build (`SavannahReleaseBuild` in Info.plist) never takes a test feed or key,
+whatever environment it is started with.
 - `python3 Tests/savannah/update_e2e.py OLD/Search.app build/Savannah-…dmg`
   tests the whole path against a local server shaped like GitHub's API.
 

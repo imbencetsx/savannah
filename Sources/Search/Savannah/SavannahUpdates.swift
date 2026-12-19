@@ -50,10 +50,18 @@ enum SavannahUpdates {
         #endif
     }
 
+    /// Built for a release (`./build.sh release dmg`, Info.plist's
+    /// SavannahReleaseBuild): it never takes a test feed or key, whatever
+    /// the environment it is started with says.
+    nonisolated static var releaseBuild: Bool {
+        Bundle.main.infoDictionary?["SavannahReleaseBuild"] as? Bool == true
+    }
+
     /// A test run's own releases and key: a local copy of the API's answer
-    /// and the key its files were signed with. Never the browser people use.
+    /// and the key its files were signed with. Never the browser people use,
+    /// and never a build that was made for a release.
     nonisolated static var testFeed: URL? {
-        guard Store.testing, let set = ProcessInfo.processInfo.environment["SAVANNAH_RELEASES"] else { return nil }
+        guard Store.testing, !releaseBuild, let set = ProcessInfo.processInfo.environment["SAVANNAH_RELEASES"] else { return nil }
         return URL(string: set)
     }
 
@@ -67,7 +75,7 @@ enum SavannahUpdates {
     }
 
     enum Refused: Error, Equatable {
-        case signature, manifest, download, hash, mount, noApp, wrongApp, notNewer, unsigned
+        case signature, manifest, download, hash, mount, noApp, wrongApp, notNewer, unsigned, busy
     }
 
     // MARK: The release
@@ -129,6 +137,7 @@ enum SavannahUpdates {
                                     sha256: manifest.sha256, notes: manifest.notes,
                                     minimumSystemVersion: manifest.minimumSystemVersion)
         found.dmgSha256 = manifest.sha256
+        found.dmgSize = manifest.size
         return found
     }
 
@@ -145,11 +154,80 @@ enum SavannahUpdates {
         request.timeoutInterval = 15
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("savannah-updater", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await ProxyNetwork.session.data(for: request),
-              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false,
-              data.count <= limit
-        else { return nil }
-        return data
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("savannah-get-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (try? await transfer(request, to: file, limit: Int64(limit))) != nil else { return nil }
+        return try? Data(contentsOf: file)
+    }
+
+    /// One transfer, written to `file` as it arrives and stopped the moment
+    /// it passes `limit` bytes, or when it is told to be, or ends up, any
+    /// size but `exact`: a server can't fill the memory or the disk before
+    /// anything is checked. Only a 2xx answer is kept.
+    nonisolated static func transfer(_ request: URLRequest, to file: URL, limit: Int64, exact: Int64? = nil) async throws {
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw Refused.download }
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        let capped = Capped(limit: limit, exact: exact, handle: handle)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = request.timeoutInterval
+        ProxyNetwork.stamp(configuration)
+        let session = URLSession(configuration: configuration, delegate: capped, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            capped.continuation = continuation
+            session.dataTask(with: request).resume()
+        }
+    }
+
+    /// Transfer's delegate. Its calls come one at a time, on the session's
+    /// own serial queue.
+    nonisolated private final class Capped: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        let limit: Int64
+        let exact: Int64?
+        let handle: FileHandle
+        var count: Int64 = 0
+        var failure: Error?
+        var continuation: CheckedContinuation<Void, Error>?
+
+        init(limit: Int64, exact: Int64?, handle: FileHandle) {
+            self.limit = exact.map { min($0, limit) } ?? limit
+            self.exact = exact
+            self.handle = handle
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+            let told = response.expectedContentLength
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  told <= limit, exact.map({ told < 0 || told == $0 }) ?? true
+            else {
+                failure = Refused.download
+                return completionHandler(.cancel)
+            }
+            completionHandler(.allow)
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            guard failure == nil else { return }
+            count += Int64(data.count)
+            guard count <= limit else {
+                failure = Refused.download
+                return dataTask.cancel()
+            }
+            do { try handle.write(contentsOf: data) } catch {
+                failure = error
+                dataTask.cancel()
+            }
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            var result = failure ?? error
+            if result == nil, let exact, count != exact { result = Refused.download }
+            let continuation = self.continuation
+            self.continuation = nil
+            if let result { continuation?.resume(throwing: result) } else { continuation?.resume() }
+        }
     }
 
     // MARK: The disk image
@@ -157,19 +235,18 @@ enum SavannahUpdates {
     /// The disk image, fetched into `folder` and checked against the
     /// signed manifest's hash.
     static func disk(_ release: Updater.Release, into folder: URL) async throws -> URL {
-        guard let expected = release.dmgSha256 ?? release.sha256 else { throw Refused.hash }
+        guard let expected = release.dmgSha256 ?? release.sha256, let size = release.dmgSize else { throw Refused.hash }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let dmg = folder.appendingPathComponent("Savannah \(release.version).dmg")
         var request = URLRequest(url: release.dmg)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 120
         request.setValue("savannah-updater", forHTTPHeaderField: "User-Agent")
-        let (got, response) = try await ProxyNetwork.session.download(for: request)
-        guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? false else {
+        try? FileManager.default.removeItem(at: dmg)
+        do { try await transfer(request, to: dmg, limit: size, exact: size) } catch {
+            try? FileManager.default.removeItem(at: dmg)
             throw Refused.download
         }
-        try? FileManager.default.removeItem(at: dmg)
-        try FileManager.default.moveItem(at: got, to: dmg)
         guard try digest(of: dmg) == expected else {
             try? FileManager.default.removeItem(at: dmg)
             throw Refused.hash
@@ -204,13 +281,26 @@ enum SavannahUpdates {
         let mount = FileManager.default.temporaryDirectory
             .appendingPathComponent("savannah-mount-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: mount) }
+        // Let go of before the attach is even tried: one that fails part
+        // way can still leave the image attached.
+        defer {
+            if isMountPoint(mount), !run("/usr/bin/hdiutil", ["detach", mount.path, "-force"]) {
+                log.error("update: couldn't detach \(mount.path, privacy: .public)")
+            }
+            try? FileManager.default.removeItem(at: mount)
+        }
         guard run("/usr/bin/hdiutil", ["attach", dmg.path, "-nobrowse", "-readonly", "-noautoopen",
                                        "-mountpoint", mount.path]) else { throw Refused.mount }
-        defer { _ = run("/usr/bin/hdiutil", ["detach", mount.path, "-force"]) }
-        let apps = (try? FileManager.default.contentsOfDirectory(at: mount, includingPropertiesForKeys: nil)) ?? []
+        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isDirectoryKey]
+        let apps = (try? FileManager.default.contentsOfDirectory(at: mount, includingPropertiesForKeys: keys)) ?? []
         if Store.testing { lastRefusal = "saw: " + apps.map { "\($0.lastPathComponent)=\(identifier(of: $0) ?? "-")" }.joined(separator: ",") + " want \(Bundle.main.bundleIdentifier ?? "-")" }
-        guard let inside = apps.first(where: { $0.pathExtension == "app" && identifier(of: $0) == Bundle.main.bundleIdentifier })
+        // A real folder on the image itself: never a link out of it, which
+        // the plist read and ditto would both follow.
+        guard let inside = apps.first(where: {
+            let values = try? $0.resourceValues(forKeys: Set(keys))
+            return $0.pathExtension == "app" && values?.isSymbolicLink == false && values?.isDirectory == true
+                && identifier(of: $0) == Bundle.main.bundleIdentifier
+        })
         else { throw Refused.noApp }
         let fresh = folder.appendingPathComponent("fresh", isDirectory: true).appendingPathComponent(inside.lastPathComponent)
         try FileManager.default.createDirectory(at: fresh.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -235,6 +325,38 @@ enum SavannahUpdates {
         }
         let strict = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
         guard SecStaticCodeCheckValidity(code, strict, nil) == errSecSuccess else { throw Refused.unsigned }
+    }
+
+    /// Something is mounted at `folder`: it is on another device than the
+    /// folder it is in.
+    nonisolated static func isMountPoint(_ folder: URL) -> Bool {
+        var here = stat(), above = stat()
+        guard stat(folder.path, &here) == 0, stat(folder.deletingLastPathComponent().path, &above) == 0 else { return false }
+        return here.st_dev != above.st_dev
+    }
+
+    /// The build of the app at `bundle` on disk, 0 if it can't be read.
+    nonisolated static func build(of bundle: URL) -> Int {
+        guard let data = try? Data(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { return 0 }
+        return Int(info["CFBundleVersion"] as? String ?? "") ?? 0
+    }
+
+    /// `body` with nobody else installing: one install at a time across
+    /// every savannah this account runs, and, under that, never over a
+    /// build at `target` as new as the one coming, so a copy that has run
+    /// for days can't put back an older release over one another copy just
+    /// installed.
+    nonisolated static func exclusively(_ release: Updater.Release, over target: URL, _ body: () throws -> Void) throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("savannah-update.lock").path
+        let lock = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw Refused.busy }
+        defer { close(lock) }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw Refused.busy }
+        defer { flock(lock, LOCK_UN) }
+        guard release.build > build(of: target) else { throw Refused.notNewer }
+        try body()
     }
 
     nonisolated static func identifier(of bundle: URL) -> String? {

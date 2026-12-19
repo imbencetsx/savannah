@@ -154,10 +154,11 @@ try:
     time.sleep(1)
     t.ok("quit: the old one gone", not (home / "Search.app.old").exists())
 
-    # 4. The new one starts, and finds nothing newer than itself.
+    # 4. The new one, a release build, starts and takes no test feed or
+    # key, whatever it is started with: it stays as it is.
     launch(public)
     s = stage(lambda s: "none" not in s, seconds=15)
-    t.ok("the new one runs and is up to date", "none" in s, s)
+    t.ok("the new one runs, and a release build takes no test feed", "none" in s, s)
     quit_app()
 finally:
     server.shutdown()

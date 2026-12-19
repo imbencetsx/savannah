@@ -18,9 +18,11 @@
 #   ./savannah.sh release-key make the release key once (kept in this Mac's
 #                             Keychain) and put its public half in the app
 #   ./savannah.sh release ["notes"]
-#                             build the DMG, sign savannah-update.json for it
-#                             and publish both as the latest GitHub release:
-#                             every savannah out there updates itself to it
+#                             build the DMGs (Apple silicon and Intel; or
+#                             SAVANNAH_RELEASE_ARCHS="arm64"), sign
+#                             savannah-update.json for them and publish all
+#                             as the latest GitHub release: every savannah
+#                             out there updates itself to it
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
@@ -216,56 +218,80 @@ release_key() {
 }
 
 release() {
-  local notes="${1:-}" key public version build arch dmg json sig tag mount size sha
+  local notes="${1:-}" key public version build tag remote head arch out dmg mount inside ok json sig
+  local archs="${SAVANNAH_RELEASE_ARCHS:-arm64 x86_64}" dmgs=() files=()
   command -v gh >/dev/null || { echo "release needs the GitHub CLI (gh), signed in" >&2; exit 1; }
   git diff --quiet && git diff --cached --quiet || { echo "commit first: a release is made from what is committed" >&2; exit 1; }
-  [ -n "$(git branch -r --contains HEAD 2>/dev/null)" ] || { echo "push first: the release's tag points at this commit on GitHub" >&2; exit 1; }
+  head="$(git rev-parse HEAD)"
+  # GitHub's savannah itself has this commit, asked now, not a remote
+  # branch remembered from the last fetch.
+  remote="$(git remote -v | awk -v r="$RELEASE_REPO" '$3 == "(push)" && ($2 ~ "[:/]" r "(\\.git)?$") {print $1; exit}')"
+  [ -n "$remote" ] || { echo "no git remote is github.com/$RELEASE_REPO" >&2; exit 1; }
+  git fetch --quiet "$remote"
+  [ -n "$(git branch -r --contains "$head" --list "$remote/*")" ] || { echo "push first: $remote doesn't have $head" >&2; exit 1; }
   key="$(stored_key)"
   [ -n "$key" ] || { echo "no release key in this Mac's Keychain: ./savannah.sh release-key" >&2; exit 1; }
   public="$(printf '%s' "$key" | swift scripts/savannah-sign.swift public)"
   [ "$(compiled_key)" = "$public" ] || { echo "the app's public key isn't this Keychain's: ./savannah.sh release-key, commit, push" >&2; exit 1; }
 
-  ./build.sh release dmg
-  version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/Search.app/Contents/Info.plist)"
-  build="$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' build/Search.app/Contents/Info.plist)"
-  arch="$(lipo -archs build/Search.app/Contents/MacOS/Search | awk '{print $1}')"
-  dmg="build/Savannah-$version-$arch.dmg"
-  [ -f "$dmg" ] || { echo "no $dmg" >&2; exit 1; }
+  # Every chip's build under one build number: one release, one manifest
+  # naming a disk image for each, as the updater reads only the latest.
+  build="$(date +%Y%m%d%H%M)"
+  version="$(tr -d '[:space:]' < VERSION)"
+  tag="v$version-$build"
+  ! git ls-remote --exit-code --tags "$remote" "refs/tags/$tag" >/dev/null 2>&1 || { echo "$tag is already on $remote" >&2; exit 1; }
+  for arch in $archs; do
+    case "$arch" in
+      arm64) out=build ;;
+      x86_64) out=build/intel ;;
+      *) echo "SAVANNAH_RELEASE_ARCHS: arm64 and/or x86_64, not $arch" >&2; exit 1 ;;
+    esac
+    SEARCH_ARCH="$arch" SAVANNAH_BUILD="$build" ./build.sh release dmg
+    dmg="$out/Savannah-$version-$arch.dmg"
+    [ -f "$dmg" ] || { echo "no $dmg" >&2; exit 1; }
+    # The disk image holds this very build, for this chip, whole, made for
+    # a release, before anything goes up.
+    mount="$(mktemp -d)"
+    hdiutil attach "$dmg" -nobrowse -readonly -noautoopen -mountpoint "$mount" >/dev/null
+    inside="$(find "$mount" -maxdepth 1 -name '*.app' -type d | head -1)"
+    ok=1
+    { [ -n "$inside" ] \
+      && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$inside/Contents/Info.plist")" = "$build" ] \
+      && [ "$(/usr/libexec/PlistBuddy -c 'Print SavannahReleaseBuild' "$inside/Contents/Info.plist")" = true ] \
+      && [ "$(lipo -archs "$inside/Contents/MacOS/Search")" = "$arch" ] \
+      && codesign --verify --deep --strict "$inside"; } || ok=0
+    hdiutil detach "$mount" -force >/dev/null; rmdir "$mount" 2>/dev/null || true
+    [ "$ok" = 1 ] || { echo "$dmg doesn't hold build $build for $arch, whole" >&2; exit 1; }
+    dmgs+=("$dmg")
+    files+=("$arch" "$(basename "$dmg")" "$(shasum -a 256 "$dmg" | cut -d' ' -f1)" "$(stat -f%z "$dmg")")
+  done
 
-  # The disk image holds this very build, whole, before anything goes up.
-  mount="$(mktemp -d)"
-  hdiutil attach "$dmg" -nobrowse -readonly -noautoopen -mountpoint "$mount" >/dev/null
-  local inside
-  inside="$(find "$mount" -maxdepth 1 -name '*.app' | head -1)"
-  local ok=1
-  [ -n "$inside" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$inside/Contents/Info.plist")" = "$build" ] \
-    && codesign --verify --deep --strict "$inside" || ok=0
-  hdiutil detach "$mount" -force >/dev/null; rmdir "$mount" 2>/dev/null || true
-  [ "$ok" = 1 ] || { echo "$dmg doesn't hold build $build, whole" >&2; exit 1; }
-
-  size="$(stat -f%z "$dmg")"
-  sha="$(shasum -a 256 "$dmg" | cut -d' ' -f1)"
   json="build/savannah-update.json"
   sig="$json.sig"
-  python3 - "$json" "$RELEASE_REPO" "$version" "$build" "$arch" "$(basename "$dmg")" "$sha" "$size" "$notes" "$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' build/Search.app/Contents/Info.plist)" <<'PY'
+  python3 - "$json" "$RELEASE_REPO" "$version" "$build" "$notes" \
+    "$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' build/Search.app/Contents/Info.plist)" "${files[@]}" <<'PY'
 import json, sys
-out, repo, version, build, arch, name, sha, size, notes, minimum = sys.argv[1:]
+out, repo, version, build, notes, minimum, *rest = sys.argv[1:]
+files = {rest[i]: {"name": rest[i + 1], "sha256": rest[i + 2], "size": int(rest[i + 3])}
+         for i in range(0, len(rest), 4)}
 manifest = {"app": "savannah", "repo": repo, "version": version, "build": int(build),
-            "minimumSystemVersion": minimum, "notes": notes,
-            "files": {arch: {"name": name, "sha256": sha, "size": int(size)}}}
+            "minimumSystemVersion": minimum, "notes": notes, "files": files}
 open(out, "w").write(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 PY
   printf '%s' "$key" | swift scripts/savannah-sign.swift sign "$json" "$sig"
   swift scripts/savannah-sign.swift verify "$json" "$sig" "$public" >/dev/null
 
-  tag="v$version-$build"
-  gh release create "$tag" --repo "$RELEASE_REPO" --target "$(git rev-parse HEAD)" --latest \
+  # The tag first, on GitHub, at the commit built; the release only on it.
+  git tag "$tag" "$head"
+  git push --quiet "$remote" "refs/tags/$tag"
+  [ "$(git ls-remote "$remote" "refs/tags/$tag" | cut -f1)" = "$head" ] || { echo "$tag on $remote isn't $head" >&2; exit 1; }
+  gh release create "$tag" --repo "$RELEASE_REPO" --verify-tag --latest \
     --title "savannah $version ($build)" \
     --notes "${notes:+$notes
 
 }Open the disk image and drag savannah to Applications. savannah updates itself from here on.
 The first time only, macOS asks: Control-click savannah in Applications and choose Open." \
-    "$dmg" "$json" "$sig"
+    "${dmgs[@]}" "$json" "$sig"
   # Read back as the apps will.
   gh api "repos/$RELEASE_REPO/releases/latest" --jq '.tag_name + " " + ([.assets[].name] | join(", "))'
 }

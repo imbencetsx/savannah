@@ -90,4 +90,84 @@ final class SavannahUpdatesTests: XCTestCase {
             XCTAssertEqual($0 as? SavannahUpdates.Refused, .unsigned)
         }
     }
+
+    func testNothingGoesInOverABuildAsNewOnDisk() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("savannah-lock-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = folder.appendingPathComponent("Fake.app/Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleVersion": "50"], format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Info.plist"))
+        let target = folder.appendingPathComponent("Fake.app")
+        func release(_ build: Int) -> Updater.Release {
+            Updater.Release(version: "1", build: build, archive: target, dmg: target, sha256: nil, notes: nil,
+                            minimumSystemVersion: nil)
+        }
+        var ran = false
+        XCTAssertThrowsError(try SavannahUpdates.exclusively(release(50), over: target) { ran = true }) {
+            XCTAssertEqual($0 as? SavannahUpdates.Refused, .notNewer)
+        }
+        XCTAssertFalse(ran, "another copy already put this build in")
+        try SavannahUpdates.exclusively(release(51), over: target) { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    func testATransferStopsAtItsLimitAndWantsItsExactSize() async throws {
+        // The stand-in server is only taken in a test world.
+        let had = getenv("SEARCH_PROBE").map { String(cString: $0) }
+        setenv("SEARCH_PROBE", had ?? "1", 1)
+        ProxyNetwork.testProtocols = [Serve.self]
+        defer {
+            ProxyNetwork.testProtocols = []
+            if had == nil { unsetenv("SEARCH_PROBE") }
+        }
+        XCTAssertFalse(ProxyNetwork.testProtocols.isEmpty)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("savannah-transfer-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        func get(_ bytes: Int, said: Int?, limit: Int64, exact: Int64? = nil) async -> Bool {
+            var request = URLRequest(url: URL(string: "https://savannah.test/\(bytes)/\(said ?? -1)")!)
+            request.timeoutInterval = 5
+            return (try? await SavannahUpdates.transfer(request, to: file, limit: limit, exact: exact)) != nil
+        }
+        let fits = await get(100, said: 100, limit: 100)
+        XCTAssertTrue(fits)
+        XCTAssertEqual(try Data(contentsOf: file).count, 100)
+        let saidTooMuch = await get(100, said: 100, limit: 99)
+        XCTAssertFalse(saidTooMuch, "refused on what the answer says it holds")
+        let sentTooMuch = await get(300_000, said: nil, limit: 1000)
+        XCTAssertFalse(sentTooMuch, "stopped as it passes the limit, with no length given")
+        XCTAssertLessThan((try? Data(contentsOf: file).count) ?? 0, 1001, "nothing past the limit kept")
+        let short = await get(100, said: nil, limit: 1000, exact: 200)
+        XCTAssertFalse(short, "a disk image must be the size its signed file gives")
+        let exact = await get(200, said: 200, limit: 1000, exact: 200)
+        XCTAssertTrue(exact)
+    }
+
+    func testOnlyATestBuildTakesATestFeed() {
+        XCTAssertFalse(SavannahUpdates.releaseBuild, "the test runner isn't a release build")
+        XCTAssertNil(SavannahUpdates.testFeed, "no feed handed to this run")
+    }
+}
+
+/// https://savannah.test/<bytes>/<length said, -1 for none>: that many
+/// bytes, in 64 KB pieces.
+private final class Serve: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "savannah.test" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let parts = request.url!.pathComponents
+        let bytes = Int(parts[1])!, said = Int(parts[2])!
+        var headers: [String: String] = [:]
+        if said >= 0 { headers["Content-Length"] = String(said) }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        var sent = 0
+        while sent < bytes {
+            let piece = min(65536, bytes - sent)
+            client?.urlProtocol(self, didLoad: Data(repeating: 7, count: piece))
+            sent += piece
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }
