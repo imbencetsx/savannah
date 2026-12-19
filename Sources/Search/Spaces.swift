@@ -1799,6 +1799,7 @@ private struct SpaceButton: View {
             hovering = on
             if on { pointed?.wrappedValue = index } else if pointed?.wrappedValue == index { pointed?.wrappedValue = nil } // [savannah]
             if dots { SpaceTip.hover(on, space: space, over: anchor.view, beside: vertical) }
+            SpaceWarm.hover(on && !current, space: space.id, in: browser) // [savannah] its page loaded by the click
         }
         .onDisappear { if hovering { SpaceTip.hover(false, space: space, over: nil, beside: vertical) } }
         .animation(Motion.quick, value: hovering)

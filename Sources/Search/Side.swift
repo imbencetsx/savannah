@@ -640,11 +640,11 @@ struct SideBar: View {
         .animation(Motion.quick, value: browser.players.map(\.id))
         .animation(nil, value: browser.activeID) // [savannah] show selection with the page
         .animation(Motion.glide, value: browser.editingTab)
-        .animation(Motion.settle, value: browser.tabs.map(\.id))
-        .animation(Motion.settle, value: browser.pinnedCount)
+        .animation(Motion.reflow, value: browser.tabs.map(\.id)) // [savannah] Search: Motion.settle
+        .animation(Motion.reflow, value: browser.pinnedCount) // [savannah] Search: Motion.settle
         // The last square made the first row changes nothing in the row's
         // order; only how many of each there are.
-        .animation(Motion.settle, value: browser.listedPins.count)
+        .animation(Motion.reflow, value: browser.listedPins.count) // [savannah] Search: Motion.settle
     }
 
     /// The column's menu, for a right-click where nothing else has one.

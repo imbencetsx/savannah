@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Quicker spaces and closes. Resting the pointer on a space's button
+  loads the page it opens on, so it is drawn by the click. A space a click
+  or a key brings in is taken as its rows come to rest (0.15 s), while
+  nothing moves, not 0.8 s later or as you reach for a tab, when its work
+  held up the hover and the click; spaces of more than 60 tabs keep the
+  wait. Rows close up after ⌘W on a 0.16 s ease-out, not a half-second
+  spring: a close keeps the main thread busy 155 ms, not 217 (50 tabs).
 - Smoky glass, from Ardia's own code: the window's glass as the Mac's blur
   in Ardia's material (its private dark one, the HUD's in light mode), a
   smoky base, the space's colours as much as its Intensity and
