@@ -377,9 +377,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
   folded, as Ardia's does, until a press on it puts them away. Leaving a page
   in a folded folder, for a new tab say, took it out of the column, as if
   it had closed.
-- ⌘T's empty field no longer offers Open Blank Tab, and Return there does
-  nothing: a new tab is always somewhere, never a tab called New Tab with
-  nothing in it.
+- No tab called New Tab with nothing in it: ⌘T's empty field no longer
+  offers Open Blank Tab (Return there does nothing), a new window or space
+  with nothing in it is left empty with its field in the middle, and a blank
+  tab left from before doesn't come back at launch.
 
 - savannah says its own name where Search said "Search": the update notice,
   the updater's steps, the keychain, the archive, spaces, bookmarks and the

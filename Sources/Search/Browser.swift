@@ -4318,7 +4318,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let restored = restoreRow(saved, space: spaceID, groups: tabGroups)
         splits = restored.splits
-        tabs += restored.tabs
+        tabs += NoBlankTabs.kept(restored.tabs, splits: restored.splits) // [savannah] no blank tab back (NoBlankTabs)
         twinsSoon()
         // No tab in front (a fresh start, see Session.startFresh): an empty
         // one beside the pins.
@@ -4348,6 +4348,7 @@ final class Browser: NSObject, ObservableObject {
     /// front (a fresh start, see Session.startFresh) opens on one, beside its
     /// pins, rather than on the first of them.
     func frontBlank() {
+        if NoBlankTabs.on { return showNothing() } // [savannah] the window left empty, not a blank tab (NoBlankTabs)
         // A blank tab costs nothing until it is asked for its page: its web
         // view is made at the first key typed into its field (warmBlank),
         // not a moment after launch. Made then, it started WebKit's GPU
