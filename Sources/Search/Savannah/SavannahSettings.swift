@@ -9,9 +9,9 @@ enum SavannahSettings {
     static let groups: [SettingsGroup] = [
         // Drawn by SpoofSettingsPage itself; here so the find field reaches it.
         .init(id: "spoof", page: .spoof, title: "Spoof Mode", icon: "theatermasks"),
-        // Every glass setting together, under pictures of each glass
-        // (SettingsLook's GlassChoice), after Light and dark.
-        .init(id: "glass", page: .appearance, title: "Glass", icon: "drop"),
+        // Every glass setting together, on a page of its own, under
+        // pictures of each glass (SettingsLook's GlassChoice).
+        .init(id: "glass", page: .glass, title: "Behind the window", icon: "drop"),
     ]
 
     /// Search's groups with savannah's, each of ours after the one it

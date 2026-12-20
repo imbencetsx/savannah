@@ -9,6 +9,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Glass is a page of its own in Settings, and sets the glass of one space
+  at a time: a Space menu over the pictures (the one you're in first), so
+  each space keeps its own Smoky or not and its own Transparency, and
+  Settings never seems to do nothing because a space had its own already.
+  For a Smoky space, Transparency is how little of its colour shows. Off,
+  and Frosted or Liquid Glass, stay the window's, for every space.
 - Tab groups as Ardia's, with the Ardia look: each heading a folder in the
   group's colour with its name and a chevron, a row tall, an x on hover that
   closes the group, and its tabs set in under it; no box round it, the

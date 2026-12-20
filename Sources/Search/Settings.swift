@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsPanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @ObservedObject private var glassSpace = GlassSpace.shared // [savannah] the space Glass is set for
+    @ObservedObject private var spaceGlass = SpaceGlass.shared // [savannah] and its own levels
     /// The section the tab's address names (search://settings/privacy),
     /// when Settings is a tab: asked for again, it moves there.
     var asked: String? = nil
@@ -73,7 +75,7 @@ struct SettingsPanel: View {
     @State private var refind = false // [savannah]
 
     enum Page: String, CaseIterable, Identifiable {
-        case general, appearance, themes, tabs, browsing, spaces, signIns, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] spoof
+        case general, appearance, glass, themes, tabs, browsing, spaces, signIns, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] glass, spoof
         /// What the last update added or changed (WhatsNew.swift), at the
         /// top of the rail. Last here so the find field's order holds.
         case whatsNew
@@ -90,6 +92,7 @@ struct SettingsPanel: View {
             case .passwords: return "Passwords"
             case .privacy: return "Privacy"
             case .spoof: return "Spoof Mode" // [savannah]
+            case .glass: return "Glass" // [savannah] a page of its own
             case .ai: return "AI"
             case .extensions: return "Extensions"
             case .keyboard: return "Keyboard & Mouse"
@@ -109,6 +112,7 @@ struct SettingsPanel: View {
             case .passwords: return "key"
             case .privacy: return "hand.raised"
             case .spoof: return "theatermasks" // [savannah]
+            case .glass: return "drop" // [savannah]
             case .ai: return "sparkles"
             case .extensions: return "puzzlepiece.extension"
             case .keyboard: return "keyboard"
@@ -134,7 +138,7 @@ struct SettingsPanel: View {
         /// reached from Spaces & Pins › Spaces › Shared sign-ins.
         var railPage: Page { self == .signIns ? .spaces : self }
         static var blocks: [[Page]] {
-            [[.whatsNew, .general, .appearance, .themes, .tabs, .browsing, .spaces],
+            [[.whatsNew, .general, .appearance, .glass, .themes, .tabs, .browsing, .spaces], // [savannah] glass
              [.passwords, .privacy, .spoof] + (AI.shipped ? [.ai] : []) + [.extensions, .keyboard], // [savannah] spoof
              [.about]]
         }
@@ -656,7 +660,7 @@ struct SettingsPanel: View {
         ForEach(SettingsIndex.groups(of: page).filter { !SettingsIndex.items(in: $0.id).isEmpty } // [savannah]
                     .filter { $0.id != "updates" || Updater.enabled }) { group in // [savannah] no updater, no Updates
             GroupBlock(title: group.title, icon: group.icon) {
-                if SettingsGroupTop.has(group.id) { SettingsGroupTop(group: group.id, prefs: prefs) } // [savannah] its pictures
+                if SettingsGroupTop.has(group.id) { SettingsGroupTop(group: group.id, prefs: prefs, browser: browser) } // [savannah] its pictures, for a space
                 let shownRows = SettingsIndex.items(in: group.id).filter(shown) // [savannah]
                 if !shownRows.isEmpty { Card { rows(shownRows, searched: false) } } // [savannah] no empty card
             }
@@ -956,7 +960,7 @@ struct SettingsPanel: View {
     private func pageControl(_ item: SettingsItem) -> some View {
         switch item.page {
         case .general: generalControl(item.id)
-        case .appearance: appearanceControl(item.id)
+        case .appearance, .glass: appearanceControl(item.id) // [savannah] glass
         case .themes: ThemesPage(prefs: prefs)
         case .tabs: tabsControl(item.id)
         case .browsing: browsingControl(item.id)
@@ -1112,7 +1116,7 @@ struct SettingsPanel: View {
                                                            set: { place in withAnimation(Motion.glide) { prefs.addressPlace = place } }))
         case "window.glass": Switch(on: $prefs.glass)
         case "window.glass.style": Segmented(options: GlassStyle.allCases.map { ($0, $0.title) }, selection: $prefs.glassStyle)
-        case "window.glass.clear": Slider(value: $prefs.glassClear, in: 0...1).controlSize(.small).frame(width: 160)
+        case "window.glass.clear": Slider(value: GlassSpace.clear(browser, prefs), in: 0...1).controlSize(.small).frame(width: 160) // [savannah] the space's own (GlassSpace)
         case "window.glass.grain": Slider(value: $prefs.glassGrain, in: 0...1).controlSize(.small).frame(width: 160)
         case "toolbar.left": Switch(on: $prefs.navigationLeft)
         case "tabs.compact":

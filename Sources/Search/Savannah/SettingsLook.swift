@@ -40,12 +40,15 @@ struct SettingsPageTile: View {
 struct SettingsGroupTop: View {
     let group: String
     @ObservedObject var prefs: Preferences
+    /// The window's, for the space Glass is set for.
+    var browser: Browser? = nil
 
     static func has(_ group: String) -> Bool { group == "glass" || group == "tablook" }
 
     var body: some View {
         switch group {
-        case "glass": GlassChoice.picker(prefs)
+        case "glass":
+            if let browser { GlassForSpace(browser: browser, prefs: prefs) } else { GlassChoice.picker(prefs) }
         case "tablook": TabHighlight.picker(prefs)
         default: EmptyView()
         }
@@ -81,32 +84,100 @@ enum GlassChoice: String, CaseIterable, Hashable {
         allCases.filter { $0 != .liquid || GlassStyle.liquidAvailable }
     }
 
-    @MainActor static func current(_ prefs: Preferences) -> GlassChoice {
+    /// The glass SPACE wears, or with none, what Settings gives a space
+    /// that hasn't chosen.
+    @MainActor static func current(_ prefs: Preferences, space: UUID? = nil) -> GlassChoice {
         guard prefs.glass else { return .off }
-        if ArdiaGlass.wanted { return .smoky }
+        if space.map({ SpaceGlass.shared.ardia($0) }) ?? ArdiaGlass.wanted { return .smoky }
         return prefs.glassStyle.usesLiquidGlass ? .liquid : .frosted
     }
 
-    @MainActor func choose(_ prefs: Preferences) {
+    /// Chosen for SPACE: Smoky or not is the space's own; Off, and Frosted
+    /// or Liquid Glass, are the window's, so every space's. With no space,
+    /// for the spaces that haven't chosen.
+    @MainActor func choose(_ prefs: Preferences, space: UUID? = nil) {
         switch self {
         case .off:
             prefs.glass = false
         case .frosted, .liquid:
             if !prefs.glass { prefs.glass = true }
-            _ = SavannahSettings.apply(ArdiaGlass.key, false, to: prefs)
+            if let space { SpaceGlass.shared.ardiaBinding(space).wrappedValue = false }
+            else { _ = SavannahSettings.apply(ArdiaGlass.key, false, to: prefs) }
             prefs.glassStyle = self == .liquid ? .liquid : .frosted
         case .smoky:
             if !prefs.glass { prefs.glass = true }
-            _ = SavannahSettings.apply(ArdiaGlass.key, true, to: prefs)
+            if let space { SpaceGlass.shared.ardiaBinding(space).wrappedValue = true }
+            else { _ = SavannahSettings.apply(ArdiaGlass.key, true, to: prefs) }
         }
     }
 
-    @MainActor static func picker(_ prefs: Preferences) -> some View {
+    @MainActor static func picker(_ prefs: Preferences, space: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PicturesCaption(text: "What's behind the window, through the sidebar")
             Pictures(options: offered.map { ($0, $0.title, AnyView(GlassPicture(choice: $0))) },
-                     selection: Binding(get: { current(prefs) }, set: { $0.choose(prefs) }))
+                     selection: Binding(get: { current(prefs, space: space) }, set: { $0.choose(prefs, space: space) }))
         }
+    }
+}
+
+/// The space Settings › Appearance › Glass is setting: the one in front,
+/// unless another is picked over the pictures. Each space keeps its own
+/// glass, so one space's never clashes with another's.
+@MainActor
+final class GlassSpace: ObservableObject {
+    static let shared = GlassSpace()
+    @Published var picked: UUID?
+
+    static func space(_ browser: Browser) -> UUID {
+        if let picked = shared.picked, browser.spaces.contains(where: { $0.id == picked }) { return picked }
+        return browser.spaceID
+    }
+
+    /// Transparency for the space: its own; for a Smoky one, which has no
+    /// Transparency, how little of its colour shows (Intensity turned round).
+    static func clear(_ browser: Browser, _ prefs: Preferences) -> Binding<Double> {
+        let space = space(browser)
+        let glass = SpaceGlass.shared
+        guard glass.ardia(space) else { return glass.clearBinding(space, prefs) }
+        let intensity = glass.intensityBinding(space)
+        return Binding(get: { 1 - intensity.wrappedValue }, set: { intensity.wrappedValue = 1 - $0 })
+    }
+}
+
+/// Over the glass pictures: which space they set, then the pictures.
+struct GlassForSpace: View {
+    @ObservedObject var browser: Browser
+    @ObservedObject var prefs: Preferences
+    @ObservedObject private var pick = GlassSpace.shared
+    @ObservedObject private var glass = SpaceGlass.shared
+
+    var body: some View {
+        let space = GlassSpace.space(browser)
+        VStack(alignment: .leading, spacing: 10) {
+            if browser.spaces.count > 1 {
+                HStack(spacing: 8) {
+                    Text("Space")
+                        .font(.system(size: 12.5, weight: .medium))
+                    Picker("Space", selection: Binding(get: { space }, set: { pick.picked = $0 })) {
+                        ForEach(browser.spaces) { item in
+                            Label {
+                                Text(item.name + (item.id == browser.spaceID ? " (this one)" : ""))
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(Spaces.colours[min(max(item.colour, 0), Spaces.colours.count - 1)])
+                            }
+                            .tag(item.id)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    Spacer(minLength: 0)
+                }
+                PicturesCaption(text: "Each space keeps its own glass and Transparency. Off, and Frosted or Liquid Glass, are for every space.")
+            }
+            GlassChoice.picker(prefs, space: space)
+        }
+        .onChange(of: browser.spaceID) { _, _ in pick.picked = nil }
     }
 }
 
