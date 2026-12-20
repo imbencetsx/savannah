@@ -86,8 +86,10 @@ extension Preferences {
     }
 
     func pinMark(in tileSize: CGFloat) -> CGFloat {
-        if let custom = chosenSizes[SidebarMeasure.pinIcon.rawValue] {
-            return min(CGFloat(custom), tileSize)
+        // Chosen, or the clean look's own (CleanLook.sizes).
+        if let custom = chosenSizes[SidebarMeasure.pinIcon.rawValue].map({ CGFloat($0) })
+            ?? (cleanLook && sidebar && !iconColumn ? CleanLook.size(.pinIcon) : nil) {
+            return min(custom, tileSize)
         }
         return tileSize * 16 / 34
     }

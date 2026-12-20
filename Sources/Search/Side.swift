@@ -20,6 +20,7 @@ struct SideBar: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject private var agents = AgentControl.shared
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var typing = ClipboardTyping.shared // [savannah] Type Clipboard's row
     @Environment(\.colorScheme) private var colourScheme
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
@@ -470,7 +471,8 @@ struct SideBar: View {
             }
             .padding(.bottom, CGFloat(browser.players.count) * (rowHeight + SideBar.playerGap)
                      + (!icons ? agentCards : 0)
-                     + (updateHere ? rowHeight + SideBar.playerGap : 0))
+                     + (updateHere ? rowHeight + SideBar.playerGap : 0) // [savannah] its ) after Type Clipboard's row
+                     + (typingHere ? rowHeight + SideBar.playerGap : 0)) // [savannah]
 
             VStack(spacing: 0) {
                 Spacer()
@@ -497,6 +499,14 @@ struct SideBar: View {
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
+                // [savannah] begin: Type Clipboard's run, over the space buttons
+                if typingHere {
+                    ClipboardTypingRow(prefs: prefs)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, SideBar.playerGap)
+                        .transition(.opacity)
+                }
+                // [savannah] end
                 // Up from under the column's edge as the top goes, with the
                 // rows' end: moved, not resized, as the edge held resizes it
                 // every frame; by Rise, as a plain offset only jumped there.
@@ -640,11 +650,11 @@ struct SideBar: View {
         .animation(Motion.quick, value: browser.players.map(\.id))
         .animation(nil, value: browser.activeID) // [savannah] show selection with the page
         .animation(Motion.glide, value: browser.editingTab)
-        .animation(Motion.settle, value: browser.tabs.map(\.id))
-        .animation(Motion.settle, value: browser.pinnedCount)
+        .animation(Motion.reflow, value: browser.tabs.map(\.id)) // [savannah] Search: Motion.settle
+        .animation(Motion.reflow, value: browser.pinnedCount) // [savannah] Search: Motion.settle
         // The last square made the first row changes nothing in the row's
         // order; only how many of each there are.
-        .animation(Motion.settle, value: browser.listedPins.count)
+        .animation(Motion.reflow, value: browser.listedPins.count) // [savannah] Search: Motion.settle
     }
 
     /// The column's menu, for a right-click where nothing else has one.
@@ -2075,9 +2085,9 @@ struct SideBar: View {
             GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), compact: icons) // [savannah]
             groupRows(group, members: members, ghost: ghost)
         }
-        .background { if !icons { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift
+        .background { if !icons && !ardiaGroups { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift; none with Ardia's groups (ArdiaGroups)
         .background(alignment: .top) {
-            groupWash(group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above
+            groupWash(ardiaGroups ? nil : group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above; no wash with Ardia's groups
                 .frame(height: members.isEmpty && ghost == nil
                        ? (icons ? GroupHeading.compactHeight : GroupHeading.height) : nil)
         }
@@ -2166,8 +2176,8 @@ struct SideBar: View {
                 rowItem(tab, tabs: browser.tabs, splits: browser.splits,
                         activeID: browser.activeID, interactive: true, pill: pill,
                         close: { browser.close(tab) })
-                    .padding(.leading, icons ? 0 : 14)
-                    .padding(.trailing, inset)
+                    .padding(.leading, icons ? 0 : ardiaGroups ? ArdiaGroups.indent : 14) // [savannah] Ardia's GROUP_INDENT
+                    .padding(.trailing, ardiaGroups ? ArdiaGroups.inset : inset) // [savannah] and GROUP_INSET
                     .modifier(Carried(index: index, steps: memberSteps, vertical: true,
                                       space: "rows", onDropTab: { source, point in drop(source, at: point) },
                                       groupDestination: { source, point in destination(source, at: point) },
@@ -2181,8 +2191,8 @@ struct SideBar: View {
             // A pin carried over its heading goes in at the end.
             if let carried = ghost {
                 RowGhost(tab: carried, height: rowHeight, size: prefs.sideTitle)
-                    .padding(.leading, icons ? 0 : 14)
-                    .padding(.trailing, inset)
+                    .padding(.leading, icons ? 0 : ardiaGroups ? ArdiaGroups.indent : 14) // [savannah] Ardia's GROUP_INDENT
+                    .padding(.trailing, ardiaGroups ? ArdiaGroups.inset : inset) // [savannah] and GROUP_INSET
             }
         }
         // With icons only, the group's tiles held by a thin bracket in the
@@ -2191,6 +2201,8 @@ struct SideBar: View {
             if icons && !members.isEmpty { IconGroupBracket(folded: group.collapsed).offset(x: -6) }
         }
     }
+
+    private var ardiaGroups: Bool { !icons && ArdiaGroups.on(prefs) } // [savannah] ArdiaGroups.swift
 
     private func groupRowInset(_ group: TabGroup) -> CGFloat {
         !icons && Spaces.wash(group.colour, dark: colourScheme == .dark) != nil ? Self.groupInset : 0
@@ -2384,6 +2396,7 @@ struct SideBar: View {
     /// "Update ready" is showing at the foot (UpdateNotice); not in the
     /// column of icons, where there is no room for its words.
     private var updateHere: Bool { !icons && UpdateNotice.shown(updater, prefs) != nil }
+    private var typingHere: Bool { !icons && typing.isTyping && ClipboardTypingRow.shown(in: browser) } // [savannah]
     /// An agent's card is showing in this window (AgentControl).
     private var agentHere: Bool { !agents.shown(in: browser).isEmpty }
 

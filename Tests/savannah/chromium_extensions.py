@@ -26,7 +26,13 @@ def engine(action, **more):
 
 
 def js(script):
-    return engine("js", script=script)["result"]
+    # A page still loading answers no script: asked again once it has.
+    for _ in range(50):
+        result = engine("js", script=script)["result"]
+        if not str(result).startswith("error: The page navigated"):
+            return result
+        time.sleep(0.2)
+    return result
 
 
 def launch_shown():

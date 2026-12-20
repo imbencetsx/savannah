@@ -65,7 +65,7 @@ struct SettingsItem: Identifiable {
 enum SettingsIndex {
     // MARK: - groups
 
-    static let groups: [SettingsGroup] = [
+    static let groups: [SettingsGroup] = SavannahSettings.placed([ // [savannah] its groups among Search's
         .init(id: "browser", page: .general, title: "Your browser", icon: "globe.desk"),
         .init(id: "devices", page: .general, title: "Sync and other devices", icon: "icloud"),
         .init(id: "downloads", page: .general, title: "Downloads", icon: "arrow.down.circle"),
@@ -112,7 +112,7 @@ enum SettingsIndex {
 
         // Drawn by ExtensionsPage itself; here so the find field reaches it.
         .init(id: "extensions", page: .extensions, title: "Installed", icon: "puzzlepiece.extension"),
-    ] + SavannahSettings.groups // [savannah]
+    ]) // [savannah]
 
     static func group(_ id: String) -> SettingsGroup? { groups.first { $0.id == id } }
     static func groups(of page: SettingsPanel.Page) -> [SettingsGroup] { groups.filter { $0.page == page } }
@@ -893,7 +893,7 @@ enum SettingsIndex {
               keys: ["newtab.high"], words: ["new tab", "empty tab", "field", "position", "higher", "top", "y axis", "theme", "background", "picture"], advanced: true, within: "field.extras"),
         .init(id: "newtab.recent", group: "opening", icon: "clock.arrow.circlepath",
               title: "Recent places in the new tab", detail: "Before you type, ⌘T's field lists the last three places you went",
-              more: "Open Blank Tab is selected first. Press ↓ for a recent place from History on this Mac. Pages already open are left out, and private tabs offer no recent places.",
+              more: "Press ↓ for a recent place from History on this Mac. Pages already open are left out, and private tabs offer no recent places.", // [savannah] no Open Blank Tab
               keys: ["newtab.recent"], words: ["recent", "history", "suggestions", "cmd t", "last visited"], kind: .note, findOnly: true),
         .init(id: "newtab.arc", group: "opening", icon: "rectangle.stack",
               title: "⌘T finds your open tabs", detail: "As you type, an open tab or a pin that matches is picked, and Return goes to it",

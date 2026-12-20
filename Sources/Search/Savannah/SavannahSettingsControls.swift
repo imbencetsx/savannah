@@ -22,6 +22,7 @@ struct SavannahSettingsControl: View {
     /// shows for them, as they stand, rather than Always on.
     nonisolated(unsafe) static let spoofFeatures: [String: WritableKeyPath<SpoofSettings, Bool>] = [
         "spoof.stayActive": \.stayActive, "spoof.focus": \.focusVisibility, "spoof.fullscreen": \.fullscreen,
+        "spoof.resolutionLock": \.resolutionLock,
         "spoof.keyboard": \.keyboard, "spoof.clipboard": \.clipboardEvents, "spoof.rightClick": \.rightClick,
         "spoof.selection": \.selection, "spoof.screenshare": \.screenshare, "spoof.cursor": \.screenshareCursor,
         "spoof.drm": \.drm, "spoof.os": \.osPlatform, "spoof.browser": \.browserIdentity,
@@ -81,13 +82,7 @@ struct SavannahSettingsControl: View {
             Switch(on: Binding(get: { ArdiaGlass.wanted },
                                set: { on in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, on, to: prefs) } }))
         case CardGap.key:
-            Picker("Space around the page", selection: Binding(get: { Double(CardGap.points) },
-                                                     set: { points in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, points, to: prefs) } })) {
-                ForEach(CardGap.choices, id: \.points) { choice in Text(choice.name).tag(Double(choice.points)) }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
+            CardGapPictures(prefs: prefs)
         case SideGlass.tintKey:
             HStack(spacing: 10) {
                 Slider(value: Binding(get: { SideGlass.tintAmount },
@@ -149,7 +144,7 @@ struct SavannahSettingsControl: View {
         case GlassTune.resetID:
             Pill("Reset") { prefs.glassTune = .standard }
         case GlassLook.settingsID:
-            GlassLookPicker(current: prefs.glassTune) { prefs.glassTune = $0.tune }
+            GlassLookTiles(current: prefs.glassTune) { prefs.glassTune = $0.tune }
         case GlassTune.tintID:
             ColorPicker("Glass colour", selection: Binding(
                 get: { prefs.glassTune.tintColour },
@@ -189,6 +184,9 @@ private struct SpoofFeatureSwitch: View {
     var body: some View {
         Switch(on: Binding(get: { store.settings[keyPath: feature] },
                            set: { store.settings[keyPath: feature] = $0 }))
+            // Resolution lock is Fullscreen lock's: greyed out without it.
+            .disabled(feature == \SpoofSettings.resolutionLock && !store.settings.fullscreen)
+            .opacity(feature == \SpoofSettings.resolutionLock && !store.settings.fullscreen ? 0.42 : 1)
     }
 }
 

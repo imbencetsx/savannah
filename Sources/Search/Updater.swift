@@ -56,7 +56,7 @@ final class Updater: ObservableObject {
 
     static var enabled: Bool { // [savannah]
         // [savannah] begin
-        overridden || (Bundle.main.infoDictionary?["SearchAllowsUpstreamUpdates"] as? Bool) != false
+        overridden || SavannahUpdates.on || (Bundle.main.infoDictionary?["SearchAllowsUpstreamUpdates"] as? Bool) != false
     }
         // [savannah] end
 
@@ -71,6 +71,7 @@ final class Updater: ObservableObject {
         let sha256: String?
         /// Hex of the disk image, for the one Search fetches itself.
         var dmgSha256: String? = nil
+        var dmgSize: Int64? = nil // [savannah] the size savannah's signed manifest gives it
         let notes: String?
         let minimumSystemVersion: String?
 
@@ -168,10 +169,10 @@ final class Updater: ObservableObject {
         guard Updater.enabled else { return } // [savannah]
         switch stage {
         case .ready(let next):
-            say?("Search \(next.version) is ready — relaunch to use it")
+            say?("\(Updater.appName) \(next.version) is ready — relaunch to use it") // [savannah] appName
             return
         case .fetching(let next):
-            say?("Search \(next.version) is downloading…")
+            say?("\(Updater.appName) \(next.version) is downloading…") // [savannah] appName
             return
         default: break
         }
@@ -179,7 +180,7 @@ final class Updater: ObservableObject {
         say?("Checking for updates…")
         check(byHand: true) { [weak self] found in
             guard let self else { return }
-            if found == nil { self.say?("Search is up to date"); return }
+            if found == nil { self.say?("\(Updater.appName) is up to date"); return } // [savannah] appName
             // The waiting branch or `take` announces the next state afterward.
         }
     }
@@ -223,7 +224,7 @@ final class Updater: ObservableObject {
             case .waiting(let known) where known == found: break
             case .none, .offered, .waiting:
                 stage = .waiting(found)
-                say?("Search \(found.version) is out — choose Install Update in the Search menu")
+                say?("\(Updater.appName) \(found.version) is out — choose Install Update in the \(Updater.appName) menu") // [savannah] appName
             }
         }
     }
@@ -278,7 +279,7 @@ final class Updater: ObservableObject {
     func openDisk() {
         guard case .offered(let release) = stage, !fetchingDisk else { return }
         fetchingDisk = true
-        say?("Downloading Search \(release.version)…")
+        say?("Downloading \(Updater.appName) \(release.version)…") // [savannah] appName
         Task.detached(priority: .utility) {
             let result: Result<URL, Error>
             do { result = .success(try await Swap.disk(release)) } catch { result = .failure(error) }
@@ -290,7 +291,7 @@ final class Updater: ObservableObject {
                     if Store.testing { Updater.diskVerdict = "verified" } else { NSWorkspace.shared.open(dmg) }
                 case .failure(let error):
                     Updater.diskVerdict = "refused: \(error)"
-                    say?("That download didn't check out — get Search from searchbrowser.app")
+                    say?(SavannahUpdates.on ? "That download didn't check out — get savannah from github.com/\(SavannahUpdates.repo)/releases" : "That download didn't check out — get Search from searchbrowser.app") // [savannah]
                 }
             }
         }
@@ -313,7 +314,7 @@ final class Updater: ObservableObject {
         case .none, .offered, .waiting: break
         }
         stage = .fetching(release)
-        say?("Search \(release.version) is downloading…")
+        say?("\(Updater.appName) \(release.version) is downloading…") // [savannah] appName
         Task.detached(priority: .utility) {
             let worked: Bool
             do {
@@ -342,8 +343,8 @@ final class Updater: ObservableObject {
         }
         stage = worked ? .ready(release) : .offered(release)
         say?(worked
-            ? "Search \(release.version) is ready — it's there the next time you open it"
-            : "Search \(release.version) is out — choose Download Update in the Search menu")
+            ? "\(Updater.appName) \(release.version) is ready — it's there the next time you open it" // [savannah] appName
+            : "\(Updater.appName) \(release.version) is out — choose Download Update in the \(Updater.appName) menu") // [savannah] appName
     }
 
     /// A test run's stage, set as told (the bench's `update stage`, and the
@@ -381,6 +382,7 @@ final class Updater: ObservableObject {
     }
 
     private static func fetch() async -> Release? {
+        if SavannahUpdates.on { return await SavannahUpdates.fetch() } // [savannah] savannah's releases on GitHub
         // The feed as Office Commun signed it: appcast.json.zip, next to the
         // plain one older builds read, holding the same file with its code
         // signature (build.sh). Only what comes out of it, checked, is read:
@@ -585,6 +587,7 @@ private enum Swap {
 
     static func install(_ release: Updater.Release) async throws {
         let files = FileManager.default
+        if SavannahUpdates.on { return try await savannahInstall(release) } // [savannah]
         // No Team ID on this build means it was signed ad hoc — a development
         // build. Nothing is ever swapped in under an app that could not be
         // told apart from anything else.
@@ -616,6 +619,28 @@ private enum Swap {
         try verify(fresh, team: team)
         try swap(fresh)
     }
+
+    // [savannah] begin: savannah's release, from its disk image, checked
+    // (SavannahUpdates.unpack), then swapped in as Search's is. No Team ID
+    // to match: savannah is signed ad hoc, and trusted by its manifest.
+    private static func savannahInstall(_ release: Updater.Release) async throws {
+        let files = FileManager.default
+        guard files.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
+            SavannahUpdates.refused(release, Refused.readOnly)
+            throw Refused.readOnly
+        }
+        let scratch = (try? files.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true
+        )) ?? files.temporaryDirectory.appendingPathComponent("savannah-update-\(release.build)", isDirectory: true)
+        try files.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: scratch) }
+        let fresh = try await SavannahUpdates.unpack(release, into: scratch)
+        do { try SavannahUpdates.exclusively(release, over: target) { try swap(fresh) } } catch {
+            SavannahUpdates.refused(release, error)
+            throw error
+        }
+    }
+    // [savannah] end
 
     static func download(_ url: URL, to file: URL) async throws {
         var request = URLRequest(url: url)
@@ -694,6 +719,12 @@ private enum Swap {
     /// The disk image, fetched, checked against the signed feed's hash and
     /// against Developer ID for the team. Its name is the build's own.
     static func disk(_ release: Updater.Release) async throws -> URL {
+        // [savannah] begin: savannah's disk image, checked against its signed manifest
+        if SavannahUpdates.on {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("savannah-disk-\(UUID().uuidString)", isDirectory: true)
+            return try await SavannahUpdates.disk(release, into: folder)
+        }
+        // [savannah] end
         guard let expected = release.dmgSha256 else { throw Refused.hash }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("search-disk-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -741,13 +772,19 @@ private enum Swap {
         let files = FileManager.default
         sweep()
         guard !files.fileExists(atPath: aside.path) else { throw Refused.move }
-        try files.moveItem(at: target, to: aside)
+        // [savannah] begin: one exchange, so there is never a moment with no
+        // app where it is (a crash between two renames left none). Same
+        // volume only: refused, nothing moved, otherwise. `fresh` then holds
+        // the old bundle, set aside as before; or, if that fails, exchanged
+        // back, as the scratch folder it is in is cleared.
+        guard renamex_np(fresh.path, target.path, UInt32(RENAME_SWAP)) == 0 else { throw Refused.move }
         do {
-            try files.moveItem(at: fresh, to: target)
+            try files.moveItem(at: fresh, to: aside)
         } catch {
-            try? files.moveItem(at: aside, to: target)
+            _ = renamex_np(fresh.path, target.path, UInt32(RENAME_SWAP))
             throw Refused.move
         }
+        // [savannah] end
     }
 
     /// Removes the bundle a swap set aside, once nothing runs from it any

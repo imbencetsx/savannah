@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class SpaceGlassTests: XCTestCase {
     private var store: UserDefaults!
-    private let suite = "savannah.spaceglass.tests"
+    private let suite = "savannah.spaceglass.tests-\(getpid())" // one per process: the parallel run has each test in its own
 
     override class func setUp() {
         TestWorld.enter()

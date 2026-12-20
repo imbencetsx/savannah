@@ -85,7 +85,7 @@ final class Browser: NSObject, ObservableObject {
                 DispatchQueue.main.async { held.forEach { $0.present() } }
             }
             guard oldValue != activeID else { return }
-            if pinShownAway != nil { pinShownAway = nil } // [savannah] picked again, shown again (ArdiaFolder)
+            keepInFold(activeID) // [savannah] kept in sight in a folded folder, as Ardia's (ArdiaFolder)
             if let oldValue { tabs.first { $0.id == oldValue }?.built?.clearMessageCodeHint() }
             cameFrom = (oldValue, ProcessInfo.processInfo.systemUptime)
             // Previous and Next Visited Tab's trail. A pair is one place,
@@ -248,8 +248,9 @@ final class Browser: NSObject, ObservableObject {
     /// Settings, in its own tab (see InternalPages.swift). True while the
     /// window has one; set, it is shown or closed.
     var tuning: Bool {
-        get { pageTab(.settings) != nil }
+        get { pageTab(.settings) != nil || SettingsWindow.isOpen } // [savannah] or its own window
         set {
+            if SettingsWindow.take(self, opening: newValue) { return } // [savannah] in its own window
             guard newValue else { leaveSpread(.settings); return putAway(.settings) }
             // With the spaces out, in their place beside the tray instead.
             if takenBySpread(.settings) { settingsFind += 1; return }
@@ -1387,7 +1388,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         cardsChanged &+= 1
-        announce("\(offer.title) saved in Search")
+        announce("\(offer.title) saved in \(BrowserBrand.name)") // [savannah] its name
     }
 
     func dropCardOffer() { cardOffering = nil }
@@ -2103,7 +2104,7 @@ final class Browser: NSObject, ObservableObject {
         let many = count == 1 ? "1 password" : "\(count) passwords"
         Ask.sure(
             count == 1 ? "Remove 1 Password?" : "Remove \(count) Passwords?",
-            detail: "They're taken out of your keychain. Only the passwords Search keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.",
+            detail: "They're taken out of your keychain. Only the passwords \(BrowserBrand.name) keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.", // [savannah] its name
             confirm: "Remove",
             returnCancels: true
         ) { [weak self] in
@@ -2243,7 +2244,7 @@ final class Browser: NSObject, ObservableObject {
         } else {
             panel.allowedContentTypes = [.html, .commaSeparatedText, .plainText, .zip, .json]
             panel.prompt = "Bring In"
-            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a Search spaces or settings file (.json)."
+            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a \(BrowserBrand.name) spaces or settings file (.json)." // [savannah] its name
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if !replacing, takeSettingsFile(url) { return }
@@ -2851,7 +2852,7 @@ final class Browser: NSObject, ObservableObject {
     @Published var editingPin: Tab.ID?
     /// The pin folder whose name is being typed (see PinFolders.swift).
     @Published var editingPinFolder: UUID?
-    @Published var pinShownAway: Tab.ID? // [savannah] the page in front, put out of a folded folder (ArdiaFolder)
+    @Published var foldKept: Set<Tab.ID> = [] // [savannah] pages kept in sight in folded folders and groups (ArdiaFolder)
 
     var pinnedCount: Int { tabs.filter { $0.pin != nil }.count }
 
@@ -4057,12 +4058,12 @@ final class Browser: NSObject, ObservableObject {
             if prefs.bench {
                 Bench.shared.start(for: self)
             } else if prefs.benchRefused {
-                announce("“Let a script drive Search” was turned on outside Settings, and stays off")
+                announce("“Let a script drive \(BrowserBrand.name)” was turned on outside Settings, and stays off") // [savannah] its name
             }
             if prefs.agents {
                 AgentControl.shared.start()
             } else if prefs.agentsRefused {
-                announce("“Let coding agents use Search” was turned on outside Settings, and stays off")
+                announce("“Let coding agents use \(BrowserBrand.name)” was turned on outside Settings, and stays off") // [savannah] its name
             }
             welcoming = !prefs.welcomed
             newsShowing = WhatsNew.due(prefs: prefs, welcoming: welcoming)
@@ -4317,7 +4318,7 @@ final class Browser: NSObject, ObservableObject {
         }
         let restored = restoreRow(saved, space: spaceID, groups: tabGroups)
         splits = restored.splits
-        tabs += restored.tabs
+        tabs += NoBlankTabs.kept(restored.tabs, splits: restored.splits) // [savannah] no blank tab back (NoBlankTabs)
         twinsSoon()
         // No tab in front (a fresh start, see Session.startFresh): an empty
         // one beside the pins.
@@ -4347,6 +4348,7 @@ final class Browser: NSObject, ObservableObject {
     /// front (a fresh start, see Session.startFresh) opens on one, beside its
     /// pins, rather than on the first of them.
     func frontBlank() {
+        if NoBlankTabs.on { return showNothing() } // [savannah] the window left empty, not a blank tab (NoBlankTabs)
         // A blank tab costs nothing until it is asked for its page: its web
         // view is made at the first key typed into its field (warmBlank),
         // not a moment after launch. Made then, it started WebKit's GPU
@@ -4499,7 +4501,7 @@ final class Browser: NSObject, ObservableObject {
                 guard let self else { return }
                 if on {
                     Bench.shared.start(for: self)
-                    announce(Bench.shared.running ? "Scripts can drive Search — see ./bench" : "The bench couldn't open")
+                    announce(Bench.shared.running ? "Scripts can drive \(BrowserBrand.name) — see ./bench" : "The bench couldn't open") // [savannah] its name
                 } else {
                     Bench.shared.stop()
                     announce("The bench is closed")
@@ -8123,6 +8125,7 @@ final class Browser: NSObject, ObservableObject {
     func toggleTabGroup(_ id: UUID) {
         guard let index = tabGroups.firstIndex(where: { $0.id == id }) else { return }
         tabGroups[index].collapsed.toggle()
+        tabGroupToggled(id) // [savannah] what it kept goes (ArdiaFolder)
         writeSession(now: true)
     }
 
@@ -8144,6 +8147,7 @@ final class Browser: NSObject, ObservableObject {
         for index in tabGroups.indices where tabGroups[index].collapsed != fold {
             tabGroups[index].collapsed = fold
         }
+        tabGroupToggled(nil) // [savannah] what they kept goes (ArdiaFolder)
         writeSession(now: true)
     }
 
@@ -8348,7 +8352,7 @@ final class Browser: NSObject, ObservableObject {
 
     private func visible(_ group: TabGroup, among members: [Tab], off: Set<Tab.ID>) -> [Tab] {
         let shown = members.filter { !off.contains($0.id) }
-        return group.collapsed ? shown.filter { $0.id == (activeSplit?.left ?? activeID) } : shown
+        return group.collapsed ? shown.filter { $0.id == groupShowing || foldShown.contains($0.id) } : shown // [savannah] and what it keeps, as Ardia's (ArdiaFolder)
     }
 
     /// A group lasts as long as its tabs: the last one gone, it goes too.
@@ -10376,11 +10380,10 @@ final class Browser: NSObject, ObservableObject {
         }
 
         guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else {
-            offers = launching ? [.command(.openBlankTab)] : []
+            offers = [] // [savannah] no Open Blank Tab: savannah opens no empty tabs
             if launching, prefs.recentInNewTab { offers += recentPlaces() }
             ending = nil
-            picked = launching ? 0 : nil
-            if launching { typing.pickedByTyping = true }
+            picked = nil // [savannah] nothing chosen until ↓; Search's pickedByTyping line removed
             siteOffer = nil
             return
         }

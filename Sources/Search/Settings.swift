@@ -11,6 +11,8 @@ import SwiftUI
 struct SettingsPanel: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
+    @ObservedObject private var glassSpace = GlassSpace.shared // [savannah] the space Glass is set for
+    @ObservedObject private var spaceGlass = SpaceGlass.shared // [savannah] and its own levels
     /// The section the tab's address names (search://settings/privacy),
     /// when Settings is a tab: asked for again, it moves there.
     var asked: String? = nil
@@ -23,6 +25,7 @@ struct SettingsPanel: View {
     /// What's New's release, for pictures; otherwise the last update's.
     var news: WhatsNew.Release? = nil
     @Environment(\.asTab) private var asTab
+    @Environment(\.settingsInWindow) private var inWindow // [savannah] its own window, on glass
 
     @ObservedObject private var updater = Updater.shared
     @ObservedObject private var shield = Shield.shared
@@ -72,7 +75,7 @@ struct SettingsPanel: View {
     @State private var refind = false // [savannah]
 
     enum Page: String, CaseIterable, Identifiable {
-        case general, appearance, themes, tabs, browsing, spaces, signIns, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] spoof
+        case general, appearance, glass, themes, tabs, browsing, spaces, signIns, passwords, privacy, spoof, ai, extensions, keyboard, about // [savannah] glass, spoof
         /// What the last update added or changed (WhatsNew.swift), at the
         /// top of the rail. Last here so the find field's order holds.
         case whatsNew
@@ -89,6 +92,7 @@ struct SettingsPanel: View {
             case .passwords: return "Passwords"
             case .privacy: return "Privacy"
             case .spoof: return "Spoof Mode" // [savannah]
+            case .glass: return "Glass" // [savannah] a page of its own
             case .ai: return "AI"
             case .extensions: return "Extensions"
             case .keyboard: return "Keyboard & Mouse"
@@ -108,6 +112,7 @@ struct SettingsPanel: View {
             case .passwords: return "key"
             case .privacy: return "hand.raised"
             case .spoof: return "theatermasks" // [savannah]
+            case .glass: return "drop" // [savannah]
             case .ai: return "sparkles"
             case .extensions: return "puzzlepiece.extension"
             case .keyboard: return "keyboard"
@@ -133,7 +138,7 @@ struct SettingsPanel: View {
         /// reached from Spaces & Pins › Spaces › Shared sign-ins.
         var railPage: Page { self == .signIns ? .spaces : self }
         static var blocks: [[Page]] {
-            [[.whatsNew, .general, .appearance, .themes, .tabs, .browsing, .spaces],
+            [[.whatsNew, .general, .appearance, .glass, .themes, .tabs, .browsing, .spaces], // [savannah] glass
              [.passwords, .privacy, .spoof] + (AI.shipped ? [.ai] : []) + [.extensions, .keyboard], // [savannah] spoof
              [.about]]
         }
@@ -145,7 +150,7 @@ struct SettingsPanel: View {
     private static let height: CGFloat = 540
     /// Where a row's words start, past its icon. What goes under a row's
     /// words (pictures, lists, fields) starts there too.
-    static let textInset: CGFloat = 52
+    static let textInset: CGFloat = 14 // [savannah] no icon before the words (SettingRow); was 52
     /// A list under a row's words starts this far in, its lines adding
     /// their own 14 to reach textInset.
     static let listInset: CGFloat = textInset - 14
@@ -167,7 +172,9 @@ struct SettingsPanel: View {
         }
         .onChange(of: query) { _, words in
             if let tabID { browser.settingsQueries[tabID] = words.isEmpty ? nil : words }
+            if inWindow, words.isEmpty { SettingsWindowModel.shared.query = "" } // [savannah] a result gone to empties the sidebar's field
         }
+        .onChange(of: found) { _, words in if inWindow { query = words ?? "" } } // [savannah] the window's sidebar finds
         // Advanced open in a tab stays open when the tab is gone back to,
         // so the place kept in it is still there.
         .onAppear { if let tabID, let kept = browser.settingsAdvanced[tabID] { advancedOpen.formUnion(kept) } }
@@ -175,6 +182,7 @@ struct SettingsPanel: View {
             if let tabID { browser.settingsAdvanced[tabID] = open.isEmpty ? nil : open }
         }
         .onAppear { if page == .whatsNew { sawNews() } }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsLook.probeGo)) { go(to: ($0.object as? String).flatMap(SettingsIndex.item)) } // [savannah] the bench's settings go
         .onChange(of: page) { _, page in if page == .whatsNew { sawNews() } }
     }
 
@@ -203,13 +211,14 @@ struct SettingsPanel: View {
     /// the rest.
     private var tabbed: some View {
         HStack(spacing: 0) {
-            if !railless { // [savannah]
+            if !railless, !inWindow { // [savannah] in its own window, the Mac's sidebar has the sections
             pages
             Rectangle().fill(Palette.hairline).frame(width: 1)
             } // [savannah]
             AnyView(content) // [savannah] erased: with savannah's rows, body's type was inferred in terms of itself (Swift 6.2)
-                .padding(.top, 26)
+                .padding(.top, inWindow ? 4 : 26) // [savannah] in a window, its title is the toolbar's
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background { SettingsPaneGround(inWindow: inWindow) } // [savannah] the cards stand off it
                 .environment(\.settingsCompact, SettingsFit.compactRows(tabWidth)) // [savannah]
         } // [savannah]
         // [savannah] begin: the pane's width, not the rows': a row that
@@ -218,7 +227,7 @@ struct SettingsPanel: View {
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Over the pane, not the section: a section wider than the pane had
         // the menu in its own middle, past the pane's edge.
-        .safeAreaInset(edge: .top, spacing: 0) { if railless { sectionMenu } }
+        .safeAreaInset(edge: .top, spacing: 0) { if railless && !inWindow { sectionMenu } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if finding, SettingsFit.railFits(width) != SettingsFit.railFits(tabWidth) { refind = true }
             tabWidth = width
@@ -238,6 +247,7 @@ struct SettingsPanel: View {
         .onChange(of: page) { _, page in
             Store.settings.set(page.rawValue, forKey: "settings.page")
             browser.settingsMoved(to: page)
+            if inWindow { SettingsWindowModel.shared.page = page } // [savannah] the sidebar follows
         }
     }
 
@@ -252,6 +262,7 @@ struct SettingsPanel: View {
             pages
             Rectangle().fill(Palette.hairline).frame(width: 1)
             content
+                .background(SettingsLook.pane) // [savannah] the cards stand off it
         }
         .frame(width: SettingsPanel.width, height: SettingsPanel.height)
         .background(Palette.ground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -303,8 +314,7 @@ struct SettingsPanel: View {
                 if let spot = spots[(whiteAt ?? page).railPage] {
                     let frame = geo[spot]
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Palette.ground)
-                        .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                        .fill(SettingsLook.accent) // [savannah] Ardia's: the section open in the accent colour
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                         // Searching, the counts say where to look: no white.
@@ -467,9 +477,7 @@ struct SettingsPanel: View {
         var body: some View {
             Button(action: act) {
                 HStack(spacing: 9) {
-                    Image(systemName: page.icon)
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(width: 16)
+                    SettingsPageTile(page: page) // [savannah] its coloured tile
                     Text(page.title)
                         .font(.system(size: 13, weight: on ? .medium : .regular))
                     Spacer(minLength: 0)
@@ -486,9 +494,9 @@ struct SettingsPanel: View {
                             .background(Palette.ground, in: Capsule())
                     }
                 }
-                .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.75) : Palette.muted))
+                .foregroundStyle(on ? Color.white : (hovering ? Palette.ink : Palette.ink.opacity(0.85))) // [savannah] white on the accent
                 .opacity(count == 0 ? 0.4 : 1)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 7) // [savannah] the tile nearer the edge
                 .frame(height: 30)
                 .background {
                     // The white is the rail's, laid under the rows (pages).
@@ -510,13 +518,9 @@ struct SettingsPanel: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                if !searching {
-                    Image(systemName: page.icon)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Palette.ink)
-                }
+                // [savannah] no icon before the title, as Ardia's
                 Text(searching ? "Settings matching “\(query.trimmingCharacters(in: .whitespaces))”" : page.title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 22, weight: .bold)) // [savannah] Ardia's bold title, no icon
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Spacer()
@@ -528,6 +532,7 @@ struct SettingsPanel: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: asTab ? SettingsPanel.column : .infinity)
             .frame(maxWidth: .infinity)
+            .modifier(SettingsDropped(when: inWindow)) // [savannah] in a window, the title is in its toolbar
 
             ScrollViewReader { reader in
                 ScrollView {
@@ -586,7 +591,6 @@ struct SettingsPanel: View {
         case .whatsNew:
             whatsNew
         default:
-            if page == .appearance { LookShowcase(prefs: prefs) } // [savannah] the looks, shown
             groups(of: page)
         }
         // Last on the page, under everything else it has.
@@ -655,7 +659,9 @@ struct SettingsPanel: View {
         ForEach(SettingsIndex.groups(of: page).filter { !SettingsIndex.items(in: $0.id).isEmpty } // [savannah]
                     .filter { $0.id != "updates" || Updater.enabled }) { group in // [savannah] no updater, no Updates
             GroupBlock(title: group.title, icon: group.icon) {
-                Card { rows(SettingsIndex.items(in: group.id).filter(shown), searched: false) }
+                if SettingsGroupTop.has(group.id) { SettingsGroupTop(group: group.id, prefs: prefs, browser: browser) } // [savannah] its pictures, for a space
+                let shownRows = SettingsIndex.items(in: group.id).filter(shown) // [savannah]
+                if !shownRows.isEmpty { Card { rows(shownRows, searched: false) } } // [savannah] no empty card
             }
         }
     }
@@ -679,9 +685,8 @@ struct SettingsPanel: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
-                        Text("ADVANCED")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .tracking(0.5)
+                        Text("Advanced") // [savannah] as the other headings
+                            .font(.system(size: 13, weight: .semibold)) // [savannah]
                         Text("\(all.filter(shown).count + earlier.count)")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(Palette.muted)
@@ -752,7 +757,7 @@ struct SettingsPanel: View {
             SettingRow(
                 icon: item.icon,
                 title: relabel(title(of: item)),
-                detail: relabel(counts ? detail(of: item) : SettingsIndex.needs(item, prefs)),
+                detail: relabel(counts ? detail(of: item) : SavannahSettings.named(SettingsIndex.needs(item, prefs))), // [savannah] savannah's name
                 more: counts ? item.more.map(relabel) : nil,
                 wide: item.kind == .wide,
                 lit: lit == item.id
@@ -761,7 +766,7 @@ struct SettingsPanel: View {
             }
             if !under.isEmpty {
                 lines(of: item)
-                    .padding(.leading, SettingsFit.compactRows(tabWidth) ? 14 : 52) // [savannah] narrow: from the row's edge
+                    .padding(.leading, SettingsFit.compactRows(tabWidth) ? 14 : 28) // [savannah] narrow: from the row's edge; else a step in, the rows having no icon
                     .padding(.trailing, 14)
                     .padding(.bottom, 10)
             }
@@ -954,7 +959,7 @@ struct SettingsPanel: View {
     private func pageControl(_ item: SettingsItem) -> some View {
         switch item.page {
         case .general: generalControl(item.id)
-        case .appearance: appearanceControl(item.id)
+        case .appearance, .glass: appearanceControl(item.id) // [savannah] glass
         case .themes: ThemesPage(prefs: prefs)
         case .tabs: tabsControl(item.id)
         case .browsing: browsingControl(item.id)
@@ -1110,7 +1115,7 @@ struct SettingsPanel: View {
                                                            set: { place in withAnimation(Motion.glide) { prefs.addressPlace = place } }))
         case "window.glass": Switch(on: $prefs.glass)
         case "window.glass.style": Segmented(options: GlassStyle.allCases.map { ($0, $0.title) }, selection: $prefs.glassStyle)
-        case "window.glass.clear": Slider(value: $prefs.glassClear, in: 0...1).controlSize(.small).frame(width: 160)
+        case "window.glass.clear": Slider(value: GlassSpace.clear(browser, prefs), in: 0...1).controlSize(.small).frame(width: 160) // [savannah] the space's own (GlassSpace)
         case "window.glass.grain": Slider(value: $prefs.glassGrain, in: 0...1).controlSize(.small).frame(width: 160)
         case "toolbar.left": Switch(on: $prefs.navigationLeft)
         case "tabs.compact":
@@ -1422,7 +1427,7 @@ struct SettingsPanel: View {
             Switch(on: Binding(get: { prefs.fillsCards }, set: { on in
                 guard on else { prefs.fillsCards = false; return }
                 guard CardKeeper.usable else {
-                    browser.announce("This copy of Search can't keep cards in the keychain")
+                    browser.announce("This copy of \(BrowserBrand.name) can't keep cards in the keychain") // [savannah] its name
                     return
                 }
                 prefs.fillsCards = true
@@ -1559,7 +1564,7 @@ struct SettingsPanel: View {
         case "bench":
             if prefs.bench, !Store.testing {
                 Rule()
-                Line("Bench token", "Copy it after opening the bench or restarting Search") {
+                Line("Bench token", "Copy it after opening the bench or restarting \(BrowserBrand.name)") { // [savannah] its name
                     Pill("Copy Token") { browser.copyBenchToken() }
                 }
                 .under()
@@ -1805,9 +1810,9 @@ struct SettingsPanel: View {
     private var versionTitle: String {
         switch updater.stage {
         case .none: return "Updates"
-        case .fetching(let next): return "Search \(next.version) is downloading…"
-        case .ready(let next): return "Search \(next.version) is ready"
-        case .offered(let next), .waiting(let next): return "Search \(next.version) is out"
+        case .fetching(let next): return "\(BrowserBrand.name) \(next.version) is downloading…" // [savannah] its name
+        case .ready(let next): return "\(BrowserBrand.name) \(next.version) is ready" // [savannah] its name
+        case .offered(let next), .waiting(let next): return "\(BrowserBrand.name) \(next.version) is out" // [savannah] its name
         }
     }
 
@@ -1819,7 +1824,7 @@ struct SettingsPanel: View {
         case .fetching(let next):
             return next.notes ?? "Quietly, in the background. Nothing you have set is touched"
         case .ready(let next):
-            return next.notes ?? "It's there the next time you open Search"
+            return next.notes ?? "It's there the next time you open \(BrowserBrand.name)" // [savannah] its name
         case .offered(let next):
             return next.notes ?? "Open the disk image, the same as the first time"
         case .waiting(let next):
@@ -1923,15 +1928,13 @@ struct GroupBlock<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
-                Text(title.uppercased())
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.5)
-            }
-            .foregroundStyle(Palette.ink.opacity(0.62))
-            .padding(.leading, 2)
+            // [savannah] begin: Ardia's bold heading, as written, no icon
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Palette.ink)
+                .padding(.leading, 2)
+                .padding(.top, 4)
+            // [savannah] end
             content()
         }
     }
@@ -1995,11 +1998,7 @@ struct SettingRow<Control: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Palette.ink.opacity(0.78))
-                    .frame(width: 26, height: 26)
-                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                // [savannah] no icon tile: Ardia's rows are their words
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(title)
@@ -2038,8 +2037,7 @@ struct SettingRow<Control: View>: View {
                 if !wide && !compact { control() } // [savannah] compact: under the words
             }
             if wide || compact { // [savannah]
-                control()
-                    .padding(.leading, 38)
+                control() // [savannah] from the row's edge: no icon to step past
             }
         }
         .padding(.leading, 14)
@@ -2076,7 +2074,7 @@ struct Pictures<Option: Hashable>: View {
                 Button { withAnimation(Motion.settle) { selection = option } } label: {
                     VStack(spacing: 6) {
                         picture
-                            .frame(width: 76, height: 50)
+                            .frame(width: 84, height: 56) // [savannah] a little larger
                             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -2085,9 +2083,18 @@ struct Pictures<Option: Hashable>: View {
                             .padding(3)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 9.5, style: .continuous)
-                                    .strokeBorder(on ? Palette.ink : .clear, lineWidth: 2)
+                                    .strokeBorder(on ? SettingsLook.accent : .clear, lineWidth: 2) // [savannah]
                             )
-                        Text(title)
+                        // [savannah] begin: Ardia's tick by the one picked
+                        HStack(spacing: 4) {
+                            if on {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(SettingsLook.accent)
+                            }
+                            Text(title)
+                        }
+                        // [savannah] end
                             .font(.system(size: 11.5, weight: on ? .medium : .regular))
                             .foregroundStyle(on ? Palette.ink : Palette.muted)
                     }
@@ -2313,10 +2320,12 @@ struct Ticks: View {
 struct Switch: View {
     @Binding var on: Bool
     @Environment(\.switchLabel) private var label // [savannah]
+    @Environment(\.settingsInWindow) private var inWindow // [savannah]
 
     var body: some View {
+        if inWindow { NativeSwitch(on: $on, label: label) } else { // [savannah] the Mac's own, in its own window
         Capsule()
-            .fill(on ? Palette.ink : Palette.faint)
+            .fill(on ? SettingsLook.accent : Palette.faint) // [savannah] Ardia's: in the accent colour
             .frame(width: 30, height: 18)
             .overlay(alignment: on ? .trailing : .leading) {
                 Circle()
@@ -2337,6 +2346,7 @@ struct Switch: View {
             .focusable()
             .onKeyPress(.space) { withAnimation(Motion.settle) { on.toggle() }; return .handled }
             // [savannah] end
+        } // [savannah]
     }
 }
 

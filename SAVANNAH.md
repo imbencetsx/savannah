@@ -21,6 +21,44 @@ Embedded Framework archive for the target architecture. The archive and
 helper build stay under `.build/`. Run `python3 Tests/savannah/chromium.py`
 after building to test both engines in a disposable profile.
 
+## Releasing and updates
+
+savannah updates itself from this repository's GitHub releases
+(`Sources/Search/Savannah/SavannahUpdates.swift`), through Search's own
+updater: it looks at launch and every hour, fetches the newest release's
+disk image, checks it and swaps it in where the app is. **Restart to
+Update** in the app's menu finishes it, or the next launch does.
+
+Builds are signed ad hoc, with no Developer ID, so a release is trusted by
+an Ed25519 key instead: `savannah-update.json` names each chip's disk image
+and its SHA-256, and is signed with a private key kept in this Mac's
+Keychain. The app checks it against the public half compiled in, then the
+image's hash, then that the app inside is savannah, the build named, newer,
+and with its signature whole.
+
+- `./savannah.sh release-key`, once: makes the key (login Keychain,
+  "savannah release key") and puts its public half in the app. Back the
+  key up: without it, apps already out there accept no new release.
+- `./savannah.sh release "What's new"`, from a committed and pushed tree:
+  builds the DMG for Apple silicon (`SAVANNAH_RELEASE_ARCHS="arm64 x86_64"`
+  adds Intel's, under the same build number, once Chromium's helper builds
+  for Intel: today it is built for arm64 only and build.sh stops), writes
+  and signs one `savannah-update.json` naming each, pushes the tag `v<version>-<build>`
+  at this commit and publishes them as the latest release on that tag
+  (needs `gh`, signed in).
+
+What the app holds to: the files only from github.com over https; no
+answer read past its size limit, the disk image exactly the size signed
+for; the image's app a real folder on it; one install at a time, never
+over a build as new already in place; and the swap one exchange of the two
+bundles, so there is never a moment with no app where it is. A disk-image
+build (`SavannahReleaseBuild` in Info.plist) never takes a test feed or key,
+whatever environment it is started with.
+- `python3 Tests/savannah/update_e2e.py OLD/Search.app build/Savannah-…dmg`
+  tests the whole path against a local server shaped like GitHub's API.
+
+A disk image uploaded by hand, without its signed file, is never installed.
+
 ## What savannah adds
 
 ### Browser engine
@@ -72,7 +110,8 @@ Feature changes apply to open pages at once, frames included, without a reload.
 | Feature | What websites see |
 | --- | --- |
 | Focus & document visibility | The page is always visible and focused; blur/focus, visibility and the pointer leaving the page are hidden. |
-| Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden; when the share ends it goes back to the window's size. Real fullscreen requests still work. |
+| Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden. Real fullscreen requests still work. |
+| Resolution lock (with Fullscreen lock; off by default) | As in oasis, the page is held that way all the time, not only while sharing, in or out of full screen. The display is taken when the page is first locked and kept, through a share too, until Spoof Mode or its settings change. |
 | Selective keyboard listener filtering | Plain keys reach the page, in text boxes or not (typing, Space, the arrows, a player's own keys); shortcuts held with ⌘, ⌃ or ⌥, a modifier on its own and the function keys stay hidden. |
 | Clipboard event protection | Copy, cut and paste events are hidden from page scripts. |
 | Force enable right-click menu | Pages cannot block the context menu. |
@@ -98,11 +137,16 @@ HTTPS page. Spoof Mode is best effort.
 ### Type Clipboard
 
 **Edit › Type Clipboard** (`⌃⌘V`) types the clipboard into the focused field one
-character at a time on a website with Spoof Mode enabled. With the default
-shortcut, press `⌘9` or `⌃⌘9` in a page field to start or stop typing. Outside
-the field, `⌘9` keeps its tab or space action. Any other key or click stops
-typing. Adjust the speed in Settings › Spoof Mode. In OneNote the text goes
-in all at once to keep it in order when the editor resets its caret.
+character at a time, on any website, Spoof Mode on for it or not. With the
+default shortcut, press `⌘9` or `⌃⌘9` in a page field to start or end typing.
+Outside the field, `⌘9` keeps its tab or space action. Any other key or click,
+or the field losing focus, pauses typing. While it runs, a row above the space
+buttons at the sidebar's foot shows how far it has got, with Pause or Resume
+and an X that ends it; Resume brings the tab back, focuses the field and goes
+on where it stopped. Set the speed on the slider in Settings › Spoof Mode
+(Slow, Normal, Fast and Faster marked, anything between); it applies while
+typing too. In OneNote the text goes in all at once to keep it in order when
+the editor resets its caret.
 
 ### New tab
 

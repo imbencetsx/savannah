@@ -342,6 +342,10 @@ enum ArdiaFolder {
         let hovering: Bool
         /// Put its pages down: none awake, none.
         let unload: (() -> Void)?
+        /// A tab group's colour (ArdiaGroups.tint), else the space's.
+        var tint: TabGlow.RGBA? = nil
+        /// A tab group's x, where a pin folder has its minus.
+        var close: (() -> Void)? = nil
         @ViewBuilder let name: (Color) -> Name
 
         var body: some View {
@@ -355,7 +359,9 @@ enum ArdiaFolder {
                         .frame(width: mark, height: mark)
                 } else {
                     ArdiaFolder.Folder(target: open || target ? 1 : holdsShown ? ArdiaFolder.ajar : 0,
-                                       palette: lit.folder, side: mark)
+                                       palette: tint.map { ArdiaFolder.palette(tint: $0, dark: lit.sidebarDark,
+                                                                               profileTint: lit.accent, backdrops: lit.tint) } ?? lit.folder,
+                                       side: mark)
                 }
                 HStack(spacing: ArdiaFolder.chevronGap) {
                     name(ink).layoutPriority(-1)
@@ -370,6 +376,8 @@ enum ArdiaFolder {
                 Spacer(minLength: 4)
                 if hovering, let unload {
                     ArdiaFolder.Unload(colour: ink, action: unload)
+                } else if hovering, let close {
+                    ArdiaFolder.Unload(colour: ink, symbol: "xmark", tip: "Close Group", action: close)
                 }
             }
             .padding(.leading, ArdiaFolder.contentLeft)
@@ -387,12 +395,14 @@ enum ArdiaFolder {
     /// `close_control`'s Unload: a minus, where a tab's close is.
     struct Unload: View {
         let colour: Color
+        var symbol = "minus"
+        var tip = "Unload Tabs"
         let action: () -> Void
         @State private var over = false
 
         var body: some View {
             Button(action: action) {
-                Image(systemName: "minus")
+                Image(systemName: symbol)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(colour.opacity(over ? 0.9 : 0.6))
                     .frame(width: 20, height: 20)
@@ -401,7 +411,7 @@ enum ArdiaFolder {
             }
             .buttonStyle(.plain)
             .onHover { over = $0 }
-            .help("Unload Tabs")
+            .help(tip)
         }
     }
 
@@ -543,23 +553,82 @@ enum ArdiaFolder {
     }
 }
 
-// [savannah] How Ardia's folders work (group_list.rs `header`): a click on
-// a folded folder still showing the page you are on puts that page away
-// first (its `shown_tab_ids` cleared); the next opens it.
+// [savannah] How Ardia's folders work (shown_tabs.rs, model.rs
+// `kept_children`, group_list.rs `header`): a folded folder keeps in sight
+// the page in front and every page you went to while it was folded, until
+// a press on its heading puts those away (the page in front stays). Going
+// to another tab no longer takes the page you were on out of the column.
 extension Browser {
-    /// The tab drawn even inside a folded folder: the one in front, unless
-    /// its folder was pressed to put it away.
-    var pinShowing: Tab.ID? {
-        guard let activeID else { return nil }
-        return TabGlow.on(prefs) && pinShownAway == activeID ? nil : activeID
+    /// The tab drawn even inside a folded folder or group: the one in front.
+    var pinShowing: Tab.ID? { activeID }
+
+    /// The pages kept in sight inside folded folders and groups, besides the
+    /// one in front: Ardia's `shown_tab_ids`. A pinned page asleep is let go,
+    /// as Ardia's is, unless it is in front.
+    var foldShown: Set<Tab.ID> {
+        guard TabGlow.on(prefs), !foldKept.isEmpty else { return [] }
+        return Set(tabs.filter { foldKept.contains($0.id) && !($0.pin != nil && $0.asleep && $0.id != activeID) }.map(\.id))
     }
 
-    /// Folded, with the page in front drawn under it.
+    /// The folders a pin is inside, its own first.
+    private func pinFolderChain(_ tab: Tab) -> [UUID] {
+        guard !tab.everywhere, var at = tab.pinFolder else { return [] }
+        let folders = pinFolders
+        var chain: [UUID] = []
+        while !chain.contains(at), let folder = folders.first(where: { $0.id == at }) {
+            chain.append(at)
+            guard let parent = folder.parent else { break }
+            at = parent
+        }
+        return chain
+    }
+
+    /// Hidden by a fold were it not kept: in a folded folder or group.
+    private func inFold(_ tab: Tab) -> Bool {
+        if tab.pin != nil {
+            let folders = pinFolders
+            return pinFolderChain(tab).contains { id in folders.first { $0.id == id }?.collapsed == true }
+        }
+        return tab.groupID.flatMap { id in tabGroups.first { $0.id == id } }?.collapsed == true
+    }
+
+    /// A tab come to the front (activeID): kept while its fold lasts.
+    func keepInFold(_ id: Tab.ID?) {
+        guard let id, TabGlow.on(prefs), !foldKept.contains(id),
+              let tab = tabs.first(where: { $0.id == id }), inFold(tab) else { return }
+        foldKept.insert(id)
+    }
+
+    /// A folder folded or opened: what it kept goes (Ardia's `toggled`),
+    /// and folded over the page in front, that page is kept.
+    func pinFolderToggled(_ id: UUID) {
+        let ids = pinFolderSubtree(id)
+        let inside = tabs.filter { $0.pin != nil && !$0.everywhere && $0.pinFolder.map(ids.contains) == true }.map(\.id)
+        if !foldKept.isDisjoint(with: inside) { foldKept.subtract(inside) }
+        keepInFold(activeID)
+    }
+
+    /// A group folded or opened, likewise.
+    func tabGroupToggled(_ id: UUID?) {
+        let inside = tabs.filter { tab in tab.groupID != nil && (id == nil || tab.groupID == id) }.map(\.id)
+        if !foldKept.isDisjoint(with: inside) { foldKept.subtract(inside) }
+        keepInFold(activeID)
+    }
+
+    /// Folded, with a page drawn under it: the folder's icon stands ajar.
     func pinFolderHoldsShown(_ folder: PinFolder) -> Bool {
-        guard folder.collapsed, let shown = pinShowing,
-              let tab = listedPins.first(where: { $0.id == shown }), !tab.everywhere,
-              let home = tab.pinFolder else { return false }
-        return pinFolderSubtree(folder.id).contains(home)
+        guard folder.collapsed else { return false }
+        let ids = pinFolderSubtree(folder.id)
+        let held = foldShown.union(pinShowing.map { [$0] } ?? [])
+        return listedPins.contains { held.contains($0.id) && !$0.everywhere && $0.pinFolder.map(ids.contains) == true }
+    }
+
+    /// Folded, keeping pages besides the one in front (`shows_extra_tabs`).
+    func pinFolderShowsExtra(_ folder: PinFolder) -> Bool {
+        guard folder.collapsed else { return false }
+        let ids = pinFolderSubtree(folder.id)
+        let kept = foldShown.subtracting(activeID.map { [$0] } ?? [])
+        return listedPins.contains { kept.contains($0.id) && !$0.everywhere && $0.pinFolder.map(ids.contains) == true }
     }
 
     /// The pins in it, and in the folders in it, with a page up.
@@ -568,15 +637,14 @@ extension Browser {
         return listedPins.filter { !$0.everywhere && $0.pinFolder.map(ids.contains) == true && $0.built != nil }
     }
 
-    /// A press on a folder's heading, as Ardia's.
+    /// A press on a folder's heading, as Ardia's: folded and keeping pages
+    /// besides the one in front, those go; otherwise it opens or folds.
     func pressPinFolder(_ folder: PinFolder) {
-        if TabGlow.on(prefs), pinFolderHoldsShown(folder) {
-            pinShownAway = activeID
+        if TabGlow.on(prefs), pinFolderShowsExtra(folder) {
+            let ids = pinFolderSubtree(folder.id)
+            foldKept.subtract(tabs.filter { $0.pin != nil && $0.pinFolder.map(ids.contains) == true }.map(\.id))
             return
         }
-        if folder.collapsed, let away = pinShownAway,
-           let home = listedPins.first(where: { $0.id == away })?.pinFolder,
-           pinFolderSubtree(folder.id).contains(home) { pinShownAway = nil }
         togglePinFolder(folder.id)
     }
 

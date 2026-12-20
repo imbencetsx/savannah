@@ -70,8 +70,15 @@ struct SpoofSettingsPage: View {
                     Rule()
                     feature("spoof.fullscreen", "arrow.up.left.and.arrow.down.right", "Fullscreen lock",
                             "The page always reports fullscreen; its events are hidden",
-                            "Screen and window sizes follow the page area, so they never disagree. Real fullscreen requests still work.",
+                            "Screen and window sizes follow the page area, so they never disagree. While sharing, the page is held at your display's full-screen size. Real fullscreen requests still work.",
                             \.fullscreen)
+                    Rule()
+                    // Fullscreen lock's own option: under it, set in, and
+                    // greyed out while Fullscreen lock is off.
+                    feature("spoof.resolutionLock", "aspectratio", "Resolution lock",
+                            "The page keeps your display's full-screen resolution all the time",
+                            "Needs Fullscreen lock. Laid out at your display's full-screen size and scaled to fit the window with bars beside it, so its size and shape never change in or out of full screen, or with the sidebar shown or hidden. A share shows the whole page in that shape. Off, this happens only while sharing.",
+                            \.resolutionLock, under: true, enabled: store.settings.fullscreen)
                     Rule()
                     feature("spoof.keyboard", "keyboard", "Selective keyboard listener filtering",
                             "Keys pressed on the page reach it; ⌘, ⌃ and ⌥ shortcuts don't",
@@ -112,13 +119,12 @@ struct SpoofSettingsPage: View {
             GroupBlock(title: "Type Clipboard", icon: "keyboard.badge.ellipsis") {
                 Card {
                     SettingRow(icon: "text.cursor", title: "Typing speed",
-                               detail: "Edit › Type Clipboard (\(ShortcutStore.shared.key(for: "edit.typeClipboard")?.display ?? "")) types the clipboard into the focused field on a spoofed site",
+                               detail: "Edit › Type Clipboard (\(ShortcutStore.shared.key(for: "edit.typeClipboard")?.display ?? "")) types the clipboard into the focused field on any website",
                                more: ShortcutStore.shared.isChanged("edit.typeClipboard")
-                                   ? "Any key or click stops typing."
-                                   : "Press ⌘9 or ⌃⌘9 in a page field to start or stop typing. Any other key or click stops it too.",
+                                   ? "Any other key or click pauses typing; the row above the space buttons in the sidebar resumes it or ends it. The speed can change while it types."
+                                   : "Press ⌘9 or ⌃⌘9 in a page field to start or end typing. Any other key or click pauses it; the row above the space buttons in the sidebar resumes it or ends it. The speed can change while it types.",
                                wide: true) {
-                        Segmented(options: [(0.5, "Slow"), (1.0, "Normal"), (2.0, "Fast"), (4.0, "Faster")],
-                                  selection: $typingSpeed, wide: true)
+                        TypingSpeedSlider(speed: $typingSpeed)
                     }
                 }
             }
@@ -174,11 +180,27 @@ struct SpoofSettingsPage: View {
         Binding(get: { store.settings[keyPath: path] }, set: { store.settings[keyPath: path] = $0 })
     }
 
+    /// `under`: an option of the row above, set in under it; `enabled`
+    /// false greys it out while that row is off.
     private func feature(_ id: String, _ icon: String, _ title: String, _ detail: String, _ more: String?,
-                         _ path: WritableKeyPath<SpoofSettings, Bool>) -> some View {
+                         _ path: WritableKeyPath<SpoofSettings, Bool>,
+                         under: Bool = false, enabled: Bool = true) -> some View {
         SettingRow(icon: icon, title: title, detail: detail, more: more, lit: lit == id) {
             Switch(on: binding(path))
         }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.42)
+        .padding(.leading, under ? 24 : 0)
+        .overlay(alignment: .leading) {
+            if under {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Palette.muted.opacity(enabled ? 0.9 : 0.45))
+                    .padding(.leading, 16)
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(Motion.quick, value: enabled)
         .id(id)
     }
 
@@ -281,5 +303,113 @@ struct SpoofSettingsPage: View {
             guard nameWidth > 0, controlsWidth > 0 else { return }
             wants = 26 + 10 + nameWidth + 10 + 8 + 10 + controlsWidth
         }
+    }
+}
+
+/// Type Clipboard's speed on a slider: Slow, Normal, Fast and Faster marked
+/// on it, and any speed between them. Each mark is twice as fast as the one
+/// before, so they sit evenly along it (0.5×, 1×, 2×, 4×).
+struct TypingSpeedSlider: View {
+    @Binding var speed: Double
+    @State private var ticks: [CGFloat] = []
+
+    static let marks: [(multiplier: Double, name: String)] = [(0.5, "Slow"), (1, "Normal"), (2, "Fast"), (4, "Faster")]
+    /// The slider's position, 0 at Slow to 3 at Faster, for a speed.
+    static func position(_ multiplier: Double) -> Double {
+        min(3, max(0, log2(ClipboardTypingSpeed.normalized(multiplier) / 0.5)))
+    }
+    /// The speed at a position; within a hair of a mark, the mark's own.
+    static func multiplier(_ position: Double) -> Double {
+        let nearest = position.rounded()
+        let at = abs(position - nearest) < 0.05 ? nearest : position
+        return ((0.5 * pow(2, at)) * 100).rounded() / 100
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                TickSlider(value: Binding(get: { Self.position(speed) }, set: { speed = Self.multiplier($0) }),
+                           range: 0...3, ticks: Self.marks.count) { ticks = $0 }
+                    .frame(height: 24)
+                    .accessibilityLabel("Typing speed")
+                    .accessibilityValue(speed.formatted(.number.precision(.fractionLength(0...2))) + " times")
+                // Each mark's name under it, as the slider draws it.
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(Self.marks.enumerated()), id: \.offset) { index, mark in
+                        Button { speed = mark.multiplier } label: {
+                            Text(mark.name)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(abs(speed - mark.multiplier) < 0.005 ? Palette.ink : Palette.muted)
+                                .fixedSize()
+                        }
+                        .buttonStyle(.plain)
+                        .alignmentGuide(.leading) { box in
+                            guard index < ticks.count else { return 0 }
+                            // Centred on its mark; the end ones kept inside.
+                            let centred = box.width / 2 - ticks[index]
+                            if index == 0 { return min(centred, 0) }
+                            return centred
+                        }
+                        .help("\(mark.name): \(mark.multiplier.formatted(.number.precision(.fractionLength(0...1))))×")
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 14, alignment: .topLeading)
+            }
+            .frame(maxWidth: 340)
+            Text(speed.formatted(.number.precision(.fractionLength(0...2))) + "×")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Palette.muted)
+                .frame(width: 44, alignment: .trailing)
+                .padding(.top, 4)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// AppKit's slider, for its tick marks, sliding freely between them. It
+/// says where it draws each mark, so the names can go under them.
+private struct TickSlider: NSViewRepresentable {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let ticks: Int
+    let onTicks: ([CGFloat]) -> Void
+
+    final class Slider: NSSlider {
+        var onTicks: (([CGFloat]) -> Void)?
+        private var reported: [CGFloat] = []
+        override func layout() {
+            super.layout()
+            let marks = (0..<numberOfTickMarks).map { rectOfTickMark(at: $0).midX }
+            guard marks != reported else { return }
+            reported = marks
+            let onTicks = onTicks
+            DispatchQueue.main.async { onTicks?(marks) }
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var parent: TickSlider
+        init(_ parent: TickSlider) { self.parent = parent }
+        @objc func changed(_ sender: NSSlider) { parent.value = sender.doubleValue }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> Slider {
+        let slider = Slider(value: value, minValue: range.lowerBound, maxValue: range.upperBound,
+                            target: context.coordinator, action: #selector(Coordinator.changed(_:)))
+        slider.numberOfTickMarks = ticks
+        slider.allowsTickMarkValuesOnly = false
+        slider.tickMarkPosition = .below
+        slider.controlSize = .small
+        slider.isContinuous = true
+        slider.onTicks = onTicks
+        return slider
+    }
+
+    func updateNSView(_ slider: Slider, context: Context) {
+        context.coordinator.parent = self
+        slider.onTicks = onTicks
+        if abs(slider.doubleValue - value) > 0.0005 { slider.doubleValue = value }
     }
 }

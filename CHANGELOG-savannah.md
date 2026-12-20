@@ -9,6 +9,57 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Intel Macs: every release has a disk image for Intel beside Apple
+  silicon's, and Intel Macs update themselves from it. The Intel app's
+  Chromium helpers were built for Apple silicon, so its Chromium engine
+  couldn't start; they're Intel now, and the release checks every program
+  in each app is for its chip. `./savannah.sh test-intel` builds the Intel
+  app and runs savannah's tests for Intel under Rosetta.
+
+- `./savannah.sh copy Play` makes a second savannah, "[savannah] Play", to
+  try settings in beside the one you use: its own settings (yours to start
+  with), sign-ins, tabs and data folder, and it never updates itself.
+
+- Glass is a page of its own in Settings, and sets the glass of one space
+  at a time: a Space menu over the pictures (the one you're in first), so
+  each space keeps its own Smoky or not and its own Transparency, and
+  Settings never seems to do nothing because a space had its own already.
+  For a Smoky space, Transparency is how little of its colour shows. Off,
+  and Frosted or Liquid Glass, stay the window's, for every space.
+- Tab groups as Ardia's, with the Ardia look: each heading a folder in the
+  group's colour with its name and a chevron, a row tall, an x on hover that
+  closes the group, and its tabs set in under it; no box round it, the
+  colour is the folder's alone. Folded, it keeps showing every page you went
+  to while it was folded, as Ardia's does; a press puts those away (the page
+  you're on stays), the next opens the group.
+- Settings opens in a window of its own, a native Mac one like System
+  Settings: a sidebar of sections with Find a setting at the top, plain
+  icons, the page's title in the toolbar, Mac switches, and ⌘W or Escape to
+  close it. It remembers where it was put.
+- Send Feedback opens an issue on savannah's GitHub, with the version, build
+  and macOS filled in, instead of writing to Search's makers.
+
+- Settings in Ardia's manner: each section's icon in the sidebar,
+  the one open filled in the Mac's accent colour, a bold title, bold
+  headings over grouped cards on a soft pane, rows without icons, and every
+  choice marked in the accent colour. Glass has a group of its own on
+  Appearance, picked by live pictures (Off, Frosted, Liquid Glass, Smoky)
+  with Transparency, Glass tuning (its looks as pictures too), Glass in the
+  sidebar and Glass on pinned squares under them. The tab you're on (Grey,
+  Liquid Glass, Glow) and Space around the page are pictures too.
+- savannah updates itself from its GitHub releases: it looks at launch and
+  every hour, downloads the newest disk image, checks it against a file
+  signed with savannah's release key and swaps the new build in; Restart to
+  Update finishes it. `./savannah.sh release` makes and publishes a release
+  (Apple silicon; Intel too when asked for). Downloads stop at the size signed for,
+  and the new build goes in by one exchange, never leaving no app behind.
+- Quicker spaces and closes. Resting the pointer on a space's button
+  loads the page it opens on, so it is drawn by the click. A space a click
+  or a key brings in is taken as its rows come to rest (0.15 s), while
+  nothing moves, not 0.8 s later or as you reach for a tab, when its work
+  held up the hover and the click; spaces of more than 60 tabs keep the
+  wait. Rows close up after ⌘W on a 0.16 s ease-out, not a half-second
+  spring: a close keeps the main thread busy 155 ms, not 217 (50 tabs).
 - Smoky glass, from Ardia's own code: the window's glass as the Mac's blur
   in Ardia's material (its private dark one, the HUD's in light mode), a
   smoky base, the space's colours as much as its Intensity and
@@ -319,6 +370,40 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- One look, Roomy: the Classic, Card and Roomy pictures are gone from
+  Settings › Appearance and the welcome, and so are the Page on a card and
+  Roomy sidebar switches. Roomy is the default and stays on.
+
+- A new savannah starts as its maker's is set up: Ardia's look and glass,
+  Liquid Glass as clear as it goes, the first space Smoky, the sidebar on the
+  right at 248 points, the clean look's sizes (now the ones set by hand in
+  Sidebar sizing, which starts off), new tabs on top, videos in the Mac's own
+  picture in picture. A choice already made stands.
+
+- A folded pin folder keeps showing every page you went to while it was
+  folded, as Ardia's does, until a press on it puts them away. Leaving a page
+  in a folded folder, for a new tab say, took it out of the column, as if
+  it had closed.
+- No tab called New Tab with nothing in it: ⌘T's empty field no longer
+  offers Open Blank Tab (Return there does nothing), a new window or space
+  with nothing in it is left empty with its field in the middle, and a blank
+  tab left from before doesn't come back at launch.
+
+- savannah says its own name where Search said "Search": the update notice,
+  the updater's steps, the keychain, the archive, spaces, bookmarks and the
+  launcher.
+- Settings no longer offers News by email or the iPhone beta, which signed
+  people up to Search's makers' lists.
+- No Sync with iCloud: it needs a paid Apple developer account. The welcome,
+  What's New and Settings leave it out; Handoff stays, under Other devices.
+- Type Clipboard (⌘9, ⌃⌘V) works on any website, not only with Spoof Mode,
+  in Chromium tabs as in WebKit's.
+  A key, a click or the field losing focus pauses it rather than ending it,
+  and a row above the space buttons in the sidebar shows its progress, with
+  Pause or Resume and an X to end it. Its speed is a slider, Slow, Normal,
+  Fast and Faster marked and anything between, and applies while typing.
+- Spoof Mode's Resolution lock is always listed, set in under Fullscreen
+  lock, and greyed out while Fullscreen lock is off.
 - Search 1.0.29 merged in, with savannah's patches kept: Search's shared
   sign-ins across spaces, verification codes from Messages, Markdown
   pages, the corner speaker that grows under the pointer, Show only the
@@ -468,6 +553,21 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Spoof Mode's Resolution lock (Settings › Spoof Mode, under Fullscreen
+  lock; off by default) works as in oasis: the page is held at the
+  display's full-screen resolution and shape all the time it is on, not
+  only while sharing, and stays so going in and out of full screen. A
+  share under it has the display's shape and shows the whole page at any
+  window size, with the sidebar or without, and keeps its last frame while
+  the page is refitted, so no jump, crop or empty corner is seen.
+  `python3 Tests/savannah/spoof_lock_share.py`
+- savannah builds with the macOS 26 SDK and Swift 6.3 (Xcode for Tahoe),
+  on Intel Macs too: its menu icons ask for their pictures through Search's
+  `showImageAlways()`, which leaves out the macOS 27 API where the SDK
+  hasn't it, and the window's long modifier chain is in two
+  (WindowLooks.swift, now with the lit tab, hover accent and popup glass
+  too), short enough for Swift 6.3 to type-check. The lit tab's colours
+  call `Self.lit` where a local of the same name hid it from Swift 6.3.
 - Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
 - Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
 - Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.

@@ -41,14 +41,14 @@ extension Browser {
 
     /// The pinned rows as drawn, folders and all.
     func pinRowLines() -> [PinRowLine] {
-        Browser.pinRowLines(listedPins, folders: pinFolders, showing: pinShowing) // [savannah] pinShowing (ArdiaFolder)
+        Browser.pinRowLines(listedPins, folders: pinFolders, showing: pinShowing, kept: foldShown) // [savannah] pinShowing, foldShown (ArdiaFolder)
     }
 
     /// `showing`: the tab in front, drawn even inside a folded folder.
-    static func pinRowLines(_ rows: [Tab], folders: [PinFolder], showing: Tab.ID?) -> [PinRowLine] {
+    static func pinRowLines(_ rows: [Tab], folders: [PinFolder], showing: Tab.ID?, kept: Set<Tab.ID> = []) -> [PinRowLine] { // [savannah] kept
         let byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return PinTree.lines(pins: rows.map { ($0.id, $0.everywhere ? nil : $0.pinFolder) },
-                             folders: folders, showing: showing)
+                             folders: folders, showing: showing, kept: kept) // [savannah] kept
             .compactMap { line -> PinRowLine? in
                 switch line {
                 case .folder(let folder, let depth): return .folder(folder, depth: depth)
@@ -156,6 +156,7 @@ extension Browser {
         guard let index = folders.firstIndex(where: { $0.id == id }), folders[index].collapsed != folded else { return }
         folders[index].collapsed = folded
         savePinFolders(folders)
+        pinFolderToggled(id) // [savannah] what it kept goes (ArdiaFolder)
     }
 
     func togglePinFolder(_ id: UUID) {

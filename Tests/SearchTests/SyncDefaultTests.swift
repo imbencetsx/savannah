@@ -202,13 +202,14 @@ final class SyncDefaultTests: XCTestCase {
         for version in ["1.0.17", "1.0.18"] {
             let rows = WhatsNew.rows(for: WhatsNew.Release(version: version), prefs: prefs)
             let first = (rows.leading + rows.own).map(\.title)
-            XCTAssertEqual(Array(first.prefix(2)), ["Sync with iCloud", "Handoff to your iPhone"], version)
+            XCTAssertEqual(Array(first.prefix(1)), ["Handoff to your iPhone"], version) // [savannah] no iCloud
+            XCTAssertFalse(first.contains("Sync with iCloud"), version) // [savannah] no iCloud
             XCTAssertFalse(rows.earlier.map(\.title).contains("Sync with iCloud"), version)
             XCTAssertFalse(rows.earlier.map(\.title).contains("Handoff to your iPhone"), version)
         }
         prefs.handoff = true
         let rows = WhatsNew.rows(for: WhatsNew.Release(version: "1.0.18"), prefs: prefs)
-        XCTAssertEqual(rows.leading.map(\.title), ["Sync with iCloud"])
+        XCTAssertEqual(rows.leading.map(\.title), []) // [savannah] no iCloud
     }
 
     func testEachSwitchIsOnTheCardOnce() {

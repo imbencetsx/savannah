@@ -4,7 +4,8 @@
 Build first (`./build.sh`), then `python3 Tests/savannah/spoof_lock_share.py`. Needs
 the network (a real HTTPS page: sharing is refused anywhere else).
 
-Fullscreen lock, only while sharing: the page is laid out at the display's full-screen size and
+Fullscreen lock, as in oasis, whenever it is on for the page, not only while
+sharing: the page is laid out at the display's full-screen size and
 drawn scaled to fit the room it has, letterboxed — so innerWidth, the screen,
 outerWidth and media queries all say the display's size, devicePixelRatio is
 the display's, and resizing the window changes none of it (no resize event).
@@ -56,7 +57,7 @@ try:
     sv.setup()
     sv.launch()
     sv.cmd({"do": "pages", "on": True})
-    spoof(site=SITE, on=True)
+    spoof(site=SITE, on=True, settings={"fullscreen": True, "resolutionLock": True})
     tab = sv.cmd({"do": "open", "url": "about:blank"})["id"]
     sv.sp("select", id=tab)
     spoof(id=tab, occlusion=False)
@@ -64,10 +65,13 @@ try:
     sv.cmd({"do": "wait", "id": tab, "seconds": 25})
     time.sleep(1.5)
 
-    # Not sharing: the page is laid out at its own size, nothing locked.
-    check("no share: nothing locked", not any(l["id"] == tab for l in spoof()["locked"]), str(spoof()["locked"]))
-    own = json.loads(ev(tab, "JSON.stringify({iw: innerWidth, sw: screen.width})"))
-    check("no share: laid out at the window's size", own["iw"] == own["sw"], str(own))
+    # Not sharing: locked all the same, at the display the tab holds.
+    held = next((l for l in spoof()["locked"] if l["id"] == tab), None)
+    check("no share: the page is locked", held is not None, str(spoof()["locked"]))
+    own = json.loads(ev(tab, "JSON.stringify({iw: innerWidth, ih: innerHeight, sw: screen.width, sh: screen.height})"))
+    if held:
+        check("no share: laid out at the display's size", [own["iw"], own["ih"]] == [int(held["size"][0]), int(held["size"][1])]
+              and [own["sw"], own["sh"]] == [own["iw"], own["ih"]], f"{own} vs {held['size']}")
 
     spoof(share="monitor")
     ev(tab, """(() => {
@@ -108,6 +112,8 @@ try:
         state = spoof()
         lock = next((l for l in state["locked"] if l["id"] == tab), None)
         check("lock: the page is locked", lock is not None, str(state["locked"]))
+        if lock and held:
+            check("lock: the share keeps the display the page held", lock["size"] == held["size"], f"{held['size']} -> {lock['size']}")
         size = lock["size"] if lock else [0, 0]
         page = json.loads(ev(tab, """JSON.stringify({iw: innerWidth, ih: innerHeight, sw: screen.width, sh: screen.height,
             ow: outerWidth, oh: outerHeight, cw: document.documentElement.clientWidth, dpr: devicePixelRatio,
@@ -153,11 +159,12 @@ try:
         time.sleep(1)
         check("share: stopping the track ends the share in the app", tab not in spoof()["sharing"])
 
-        # The share over: the lock lets go.
+        # The share over: the lock stays, at the same display.
         time.sleep(1.5)
-        check("share over: the lock lets go", not any(l["id"] == tab for l in spoof()["locked"]), str(spoof()["locked"]))
-        back = json.loads(ev(tab, "JSON.stringify({iw: innerWidth, sw: screen.width})"))
-        check("share over: laid out at the window's size again", back["iw"] == back["sw"] and back["iw"] < int(size[0]), str(back))
+        kept = next((l for l in spoof()["locked"] if l["id"] == tab), None)
+        check("share over: the lock stays", kept is not None and kept["size"] == size, str(spoof()["locked"]))
+        back = json.loads(ev(tab, "JSON.stringify({iw: innerWidth, ih: innerHeight})"))
+        check("share over: still laid out at the display's size", [back["iw"], back["ih"]] == [int(size[0]), int(size[1])], str(back))
 
     # Again, reported as a single tab.
     spoof(share="browser")

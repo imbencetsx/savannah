@@ -13,6 +13,17 @@ top:
 macOS 14 or later. Liquid Glass needs macOS 26; before that the glass is
 dark. Free and MIT licensed.
 
+## Install
+
+Download the newest disk image from
+[Releases](https://github.com/imbencetsx/savannah/releases/latest):
+`Savannah-<version>-arm64.dmg` for a Mac with Apple silicon,
+`Savannah-<version>-x86_64.dmg` for an Intel Mac. Open it
+and drag savannah to Applications. The build isn't notarized, so the first
+time only, Control-click it in Applications and choose Open. From then on
+savannah updates itself from the same page: it checks at launch and every
+hour, and **Restart to Update** finishes it.
+
 ---
 
 ## What savannah adds

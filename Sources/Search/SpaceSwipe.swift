@@ -380,6 +380,7 @@ final class SpaceSwipe {
     /// back to its own; one from further along (⌃1–⌃9) is drawn beside it
     /// (Browser.mapSlot).
     private func glide(_ browser: Browser, to id: UUID, step: Int, width: CGFloat) {
+        let byHand = letGoSpeed != nil // [savannah] fingers let go, not a click or a key (landSoon)
         SwipeGlide.pause()
         // One that came from further along is taken before going on.
         if let coming = browser.spaceComing, let at = browser.spaces.firstIndex(where: { $0.id == coming }),
@@ -422,7 +423,7 @@ final class SpaceSwipe {
             // not halfway: built there, a long Settings page held the slide,
             // a third of a second the first time.
             browser.aheadDrawn.value += 1
-            self.landSoon(browser)
+            self.landSoon(browser, after: byHand ? 0.8 : SpaceSwipe.landClicked(browser, id)) // [savannah] Search: always 0.8
         }
     }
 
@@ -433,7 +434,7 @@ final class SpaceSwipe {
     /// quick next stroke still ran into it, and started late or not at all.
     /// Its rows in the map are drawn as the column's will be, so nothing
     /// shows it.
-    private func landSoon(_ browser: Browser) {
+    private func landSoon(_ browser: Browser, after wait: TimeInterval = 0.8) { // [savannah] wait
         landing?.cancel()
         guard browser.spaceComing != nil else { return }
         // For the pointer's moves to be told (reached).
@@ -443,7 +444,7 @@ final class SpaceSwipe {
             self.land(browser)
         }
         landing = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work) // [savannah] Search: 0.8
     }
 
     /// The pointer moved: the space on its way in taken, once its rows

@@ -82,11 +82,14 @@ final class CleanLookTests: XCTestCase {
         XCTAssertTrue(prefs.foldButton, "the sidebar's button beside the lights")
         XCTAssertEqual(prefs.newTabPlace, .top)
         XCTAssertTrue(prefs.sideGlass)
-        XCTAssertEqual(prefs.sidebarSize(.addressHeight), 34)
-        XCTAssertEqual(prefs.sidebarSize(.pinHeight), 40)
-        XCTAssertEqual(prefs.sidebarSize(.lightsLeft), 25)
-        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 23.5)
+        // The sizes savannah's maker set by hand, with Sidebar sizing off.
+        XCTAssertEqual(prefs.sidebarSize(.addressHeight), 35.5)
+        XCTAssertEqual(prefs.sidebarSize(.pinHeight), 44.5)
+        XCTAssertEqual(prefs.sidebarSize(.lightsLeft), 18)
+        XCTAssertEqual(prefs.sidebarSize(.lightsTop), 24)
         XCTAssertEqual(prefs.sidebarSize(.inset), 9)
+        XCTAssertEqual(prefs.sidebarSize(.tabHeight), 34)
+        XCTAssertEqual(prefs.pinMark(in: 44.5), 15.5, "the pinned icon too")
 
         prefs.setCleanLook(false)
         XCTAssertFalse(prefs.cleanLook)

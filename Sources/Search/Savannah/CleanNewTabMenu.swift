@@ -66,7 +66,7 @@ enum CleanNewTabMenu {
         item.representedObject = action
         item.isEnabled = enabled
         item.image = image
-        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
+        item.showImageAlways()
         return item
     }
 
