@@ -190,3 +190,21 @@ extension EnvironmentValues {
     /// Ticks when the popup is asked for again while up (PopIn replays).
     @Entry var popAgain = 0
 }
+
+/// The recording pill (RecordingIndicator: "… is sharing your screen") on
+/// the popups' Liquid Glass, in the front window's colour. It is a panel of
+/// its own, outside every window, so it takes the front window's looks
+/// itself rather than from a window's environment. The panel draws its
+/// shadow, which the glass's own would be cut off at its edge.
+struct PillGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        let browser = Browsers.front
+        content
+            .paneGlass(in: shape, shadow: false)
+            .environment(\.popupTint, browser.flatMap(ToastTint.colour(for:)))
+            .environment(\.popupAmount, browser.map(ExactColour.popupAmount) ?? 1)
+            .environment(\.popupLiquid, true)
+    }
+}

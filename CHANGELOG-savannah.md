@@ -370,6 +370,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The pill at the foot of the screen that says a site is sharing your
+  screen (or an extension is recording) is on Liquid Glass in the front
+  window's colour, as savannah's other popups are, not a flat dark card.
+
 - One look, Roomy: the Classic, Card and Roomy pictures are gone from
   Settings › Appearance and the welcome, and so are the Page on a card and
   Roomy sidebar switches. Roomy is the default and stays on.
