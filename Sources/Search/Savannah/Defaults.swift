@@ -28,48 +28,98 @@ enum SavannahDefaults {
     /// bar's field opened over the bar, as Zen's (FloatingAddress).
     static let always: [String: Any] = ["address.shown": true, "newtab.floating": true, FloatingAddress.key: true]
 
-    /// savannah's look and ways, where they differ from Search's. The
-    /// sidebar stays on the left, Search's side.
+    /// savannah's look and ways: the setup savannah's maker uses (20 Dec
+    /// 2026), set as everyone's starting point. Nothing of one Mac's in it:
+    /// no sites, search engine, passwords or Spoof Mode's choices.
     static let look: [String: Any] = [
-        // The window on Liquid Glass, tuned darker and clearer.
+        // The window on Liquid Glass, as clear as it goes, with a little grain.
         "window.glass": true,
         "window.glass.style": "liquid",
-        "window.glass.clear": 0.75,
-        "window.glass.grain": 0.33,
-        GlassTune.onKey: true,
-        GlassTune.settingsKey: ["saturation": 1.37, "blur": 0.41, "brightness": -0.38, "tint": "#000000"] as [String: Any],
+        "window.glass.clear": 0.0,
+        "window.glass.grain": 0.22,
+        GlassTune.onKey: false,
+        GlassTune.settingsKey: ["blur": 2.7, "brightness": -0.36, "saturation": 0.72, "tint": "#252A37", "tintAmount": 0.35] as [String: Any],
         "window.menuBarOver": true,
-        // The column: the clean look, on glass, at 240, with the sidebar's
-        // button, and Sidebar sizing on at these sizes.
+        "window.lightsFullScreen": true,
+        "window.squareFolded": false,
+        CardGap.key: 5.0,
+        // The first space's own glass: Smoky, its colour turned well down.
+        "spaces.glass": firstSpaceGlass, // SpaceGlass.key
+        // Ardia's look, its glass and the glowing tab, on the clean look; the
+        // look's glass and sizes are these already, so it doesn't lay its own
+        // over them on the first launch (ArdiaLook.settle).
+        ArdiaLook.key: true,
+        ArdiaLook.appliedKey: true,
+        ArdiaGlass.key: true,
+        TabGlow.key: true,
         CleanLook.key: true,
+        ArcMode.key: false,
+        "look": "system",
+        // The column: on the right, on glass, hiding when the window is
+        // narrow, with the sidebar's button. Sidebar sizing is off: the clean
+        // look's own sizes are these (CleanLook.size), and they wait in it
+        // for when it is turned on.
+        "sidebar.position": "right",
         SideGlass.key: true,
-        "sidebar.width": 240.0,
+        SideGlass.tintKey: 0.8,
+        "sidebar.width": 248.0,
         "sidebar.foldButton": true,
-        SidebarMeasure.onKey: true,
-        SidebarMeasure.settingsKey: [
-            "inset": 5.5, "topBar": 39.5, "lightsLeft": 18.0, "lightsTop": 19.5,
-            "navigationButton": 28.5, "navigationIcon": 13.0,
-            "addressHeight": 35.5, "addressText": 13.5, "addressButton": 20.0,
-            "tabHeight": 31.0, "tabText": 13.0, "tabIcon": 15.5, "pinnedTabIcon": 15.0, "tabSpacing": 4.5,
-            "pinHeight": 44.5, "pinIcon": 15.5, "pinSpacing": 7.0,
-        ] as [String: Double],
+        "sidebar.hides": true,
+        "sidebar.slides": false,
+        "sidebar.doorsUp": false,
+        "sidebar.roomy": false,
+        "sidebar.icons": false,
+        "sidebar.icons.crossMiddle": false,
+        "sidebar.narrowIcons": true,
+        SidebarMeasure.onKey: false,
+        SidebarMeasure.settingsKey: CleanLook.sizes,
+        "layout.cards": true,
+        "column.newTab.hidden": false,
         // Its foot: no bookmarks, extensions or profile buttons.
         "foot.bookmarks.hidden": true,
         "foot.extensions.hidden": true,
         "foot.profile.hidden": true,
-        // Tabs: on glass, in high contrast, new ones on top.
-        "tabs.liquid": true,
+        // The address bar in the column, glowing as a page loads.
+        "address.place": "side",
+        AddressGlow.key: true,
+        "extensions.atAddress": false,
+        "bookmarks.bar": false,
+        // Tabs: in high contrast, glass on pins only, new ones on top; groups
+        // apart from the tabs; pins without colours.
+        "tabs.liquid": false,
+        "tabs.liquid.pins": true,
         "tabs.highContrast": true,
+        "tabs.memory": true,
         "tabs.newPlace": "top",
+        GroupsAmongTabs.key: false,
+        "pins.colours": false,
         "spaces": true,
+        "spaces.buttons": true,
+        "spaces.dots": true,
+        "spaces.links": false,
         // The loading line with the column folded, without the note of a
         // tab opened behind.
         "fold.loadingLine": true,
         "fold.saysOpenedBehind": false,
         "scrollbars.fade": true,
         "motion.downloads": true,
-        // Videos float in the Mac's own picture in picture, not on leaving.
+        "motion.snappySpaces": true,
+        "hiding.shapes": false,
+        "links.little": false,
+        "pages.dusk": false,
+        "home.theme": "off",
+        SelectionSearch.key: true,
+        "welcome.stage": false,
+        "start.fresh": false,
+        // Videos float in the Mac's own picture in picture, on leaving too.
         "float.style": "system",
-        "float.leave": false,
+        "float.leave": true,
+        "float.away": false,
     ]
+
+    /// The first space's glass (SpaceGlass, by Space.firstID): a new
+    /// install's one space.
+    static let firstSpaceGlass: Data = Data(#"""
+    {"\#(Space.firstID.uuidString)":{"ardia":true,"intensity":0.09,"clear":0.92,"passThrough":0.95,"controlOpacity":0.49,"grain":0,"tune":{"saturation":0,"tintAmount":0,"blur":0.48,"brightness":-1,"tint":"#1E1F1B"}}}
+    """#.utf8)
 }
