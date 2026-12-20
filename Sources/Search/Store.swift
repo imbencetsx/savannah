@@ -205,8 +205,8 @@ enum Store {
     static let folder: URL = {
         let support = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let home = support.appendingPathComponent(world.map { "Search (\($0))" } ?? "Search", isDirectory: true)
-        if !testing {
+        let home = support.appendingPathComponent(world.map { "Search (\($0))" } ?? SavannahCopy.folder ?? "Search", isDirectory: true) // [savannah] a second savannah's own (SavannahCopy)
+        if !testing, SavannahCopy.name == nil { // [savannah] a copy never takes the old folder
             let old = support.appendingPathComponent("Office Browser", isDirectory: true)
             let files = FileManager.default
             if !files.fileExists(atPath: home.path), files.fileExists(atPath: old.path) {
