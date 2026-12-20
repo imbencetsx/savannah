@@ -97,9 +97,15 @@ if [ "$DEV" = 1 ]; then
   esac
 fi
 VERSION="$(tr -d '[:space:]' < VERSION)"
+# [savannah] begin: a build for a disk image never takes a test feed or key
+case "$STEP" in
+  dmg|ship) RELEASE_BUILD_KEY="<key>SavannahReleaseBuild</key><true/>" ;;
+  *) RELEASE_BUILD_KEY="" ;;
+esac
+# [savannah] end
 # A build number that only ever goes up, so the updater can tell newer from
 # older without parsing version strings.
-BUILD="$(date +%Y%m%d%H%M)"
+BUILD="${SAVANNAH_BUILD:-$(date +%Y%m%d%H%M)}" # [savannah] one number for both chips' builds of a release
 # The oldest macOS this runs on — in the plist, and in the appcast so an
 # older Mac is not handed a build it can't open.
 MINIMUM="14.0"
@@ -288,6 +294,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHumanReadableCopyright</key><string>Based on Search by Office Commun</string> <!-- [savannah] -->
   <key>SearchAllowsUpstreamUpdates</key><false/> <!-- [savannah] -->
+  <key>SavannahUpdates</key><true/> <!-- [savannah] its own releases on GitHub (SavannahUpdates.swift) -->
+  $RELEASE_BUILD_KEY <!-- [savannah] -->
   <key>NSHighResolutionCapable</key><true/>
   <!-- Delivered codes belong in marked one-time-code fields, never in
        arbitrary text fields such as Search's address bar. -->

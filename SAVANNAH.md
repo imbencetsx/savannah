@@ -21,6 +21,44 @@ Embedded Framework archive for the target architecture. The archive and
 helper build stay under `.build/`. Run `python3 Tests/savannah/chromium.py`
 after building to test both engines in a disposable profile.
 
+## Releasing and updates
+
+savannah updates itself from this repository's GitHub releases
+(`Sources/Search/Savannah/SavannahUpdates.swift`), through Search's own
+updater: it looks at launch and every hour, fetches the newest release's
+disk image, checks it and swaps it in where the app is. **Restart to
+Update** in the app's menu finishes it, or the next launch does.
+
+Builds are signed ad hoc, with no Developer ID, so a release is trusted by
+an Ed25519 key instead: `savannah-update.json` names each chip's disk image
+and its SHA-256, and is signed with a private key kept in this Mac's
+Keychain. The app checks it against the public half compiled in, then the
+image's hash, then that the app inside is savannah, the build named, newer,
+and with its signature whole.
+
+- `./savannah.sh release-key`, once: makes the key (login Keychain,
+  "savannah release key") and puts its public half in the app. Back the
+  key up: without it, apps already out there accept no new release.
+- `./savannah.sh release "What's new"`, from a committed and pushed tree:
+  builds the DMG for Apple silicon (`SAVANNAH_RELEASE_ARCHS="arm64 x86_64"`
+  adds Intel's, under the same build number, once Chromium's helper builds
+  for Intel: today it is built for arm64 only and build.sh stops), writes
+  and signs one `savannah-update.json` naming each, pushes the tag `v<version>-<build>`
+  at this commit and publishes them as the latest release on that tag
+  (needs `gh`, signed in).
+
+What the app holds to: the files only from github.com over https; no
+answer read past its size limit, the disk image exactly the size signed
+for; the image's app a real folder on it; one install at a time, never
+over a build as new already in place; and the swap one exchange of the two
+bundles, so there is never a moment with no app where it is. A disk-image
+build (`SavannahReleaseBuild` in Info.plist) never takes a test feed or key,
+whatever environment it is started with.
+- `python3 Tests/savannah/update_e2e.py OLD/Search.app build/Savannah-…dmg`
+  tests the whole path against a local server shaped like GitHub's API.
+
+A disk image uploaded by hand, without its signed file, is never installed.
+
 ## What savannah adds
 
 ### Browser engine
