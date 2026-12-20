@@ -9,6 +9,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- `./savannah.sh copy Play` makes a second savannah, "[savannah] Play", to
+  try settings in beside the one you use: its own settings (yours to start
+  with), sign-ins, tabs and data folder, and it never updates itself.
+
 - Glass is a page of its own in Settings, and sets the glass of one space
   at a time: a Space menu over the pictures (the one you're in first), so
   each space keeps its own Smoky or not and its own Transparency, and

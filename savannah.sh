@@ -23,6 +23,13 @@
 #                             savannah-update.json for them and publish all
 #                             as the latest GitHub release: every savannah
 #                             out there updates itself to it
+#   ./savannah.sh copy [Name]  build a second savannah, "[savannah] Name"
+#                             (Play unless named), and put it in
+#                             /Applications beside the one you use: its own
+#                             bundle id, settings, sign-ins, tabs and data
+#                             folder, starting from your settings the first
+#                             time (SAVANNAH_COPY_FRESH=1: from none), and it
+#                             never updates itself (SavannahCopy.swift)
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
@@ -296,6 +303,42 @@ The first time only, macOS asks: Control-click savannah in Applications and choo
   gh api "repos/$RELEASE_REPO/releases/latest" --jq '.tag_name + " " + ([.assets[].name] | join(", "))'
 }
 
+copy() {
+  local name="${1:-Play}"
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9\ -]*$ ]] || { echo "copy: a name of letters, digits, spaces and dashes" >&2; exit 1; }
+  local id="com.officecommun.search.copy.$(printf '%s' "$name" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')"
+  local shown="[savannah] $name"
+  local out="build/copy/$shown.app" dest="/Applications/$shown.app"
+  ./build.sh
+  rm -rf "$out"; mkdir -p build/copy
+  ditto build/Search.app "$out"
+  local plist="$out/Contents/Info.plist" buddy=/usr/libexec/PlistBuddy
+  "$buddy" -c "Set :CFBundleIdentifier $id" -c "Set :CFBundleName $shown" -c "Set :CFBundleDisplayName $shown" \
+    -c "Set :SavannahUpdates false" "$plist"
+  "$buddy" -c "Delete :SavannahCopy" "$plist" 2>/dev/null || true
+  "$buddy" -c "Add :SavannahCopy string $name" "$plist"
+  local strings="$out/Contents/Resources/en.lproj/InfoPlist.strings"
+  [ -f "$strings" ] && printf '"CFBundleDisplayName" = "%s";\n"CFBundleName" = "%s";\n' "$shown" "$shown" > "$strings"
+  codesign --force --sign - --identifier "$id" "$out"
+  codesign --verify --deep --strict "$out"
+  # Its settings start as yours, the first time only; your tabs, sign-ins
+  # and data stay yours alone.
+  if ! defaults read "$id" >/dev/null 2>&1 && [ "${SAVANNAH_COPY_FRESH:-}" != 1 ]; then
+    defaults export com.officecommun.search - | defaults import "$id" -
+  fi
+  # Swapped in whole, as an update is: a copy left open keeps running.
+  local stage
+  stage="$(mktemp -d /Applications/.savannah-copy.XXXX)"; rmdir "$stage"
+  ditto "$out" "$stage"
+  if [ -e "$dest" ]; then
+    python3 -c 'import ctypes,sys; sys.exit(ctypes.CDLL(None).renamex_np(sys.argv[1].encode(), sys.argv[2].encode(), 2))' "$stage" "$dest"
+    mv "$stage" "build/copy/old-$(date +%s).app"   # the one before, maybe still open
+  else
+    mv "$stage" "$dest"
+  fi
+  echo "$shown is in /Applications ($id); its data: ~/Library/Application Support/Search (savannah $name)"
+}
+
 case "${1:-}" in
   footprint) footprint ;;
   untagged) untagged ;;
@@ -304,5 +347,6 @@ case "${1:-}" in
   test-all) shift; test_all "$@" ;;
   release-key) release_key ;;
   release) shift; release "${1:-}" ;;
+  copy) shift; copy "${1:-}" ;;
   *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

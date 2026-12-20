@@ -39,6 +39,8 @@ enum SavannahUpdates {
     /// release was out, every probe would have swapped build/'s app for it.
     nonisolated static var on: Bool {
         if Store.testing { return testFeed != nil }
+        // A second savannah (SavannahCopy) never: the update is the main app.
+        if SavannahCopy.name != nil { return false }
         return Bundle.main.infoDictionary?["SavannahUpdates"] as? Bool == true
     }
 
