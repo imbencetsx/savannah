@@ -363,6 +363,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- A new savannah starts as its maker's is set up: Ardia's look and glass,
+  Liquid Glass as clear as it goes, the first space Smoky, the sidebar on the
+  right at 248 points, the clean look's sizes (now the ones set by hand in
+  Sidebar sizing, which starts off), new tabs on top, videos in the Mac's own
+  picture in picture. A choice already made stands.
+
 - A folded pin folder keeps showing every page you went to while it was
   folded, as Ardia's does, until a press on it puts them away. Leaving a page
   in a folded folder, for a new tab say, took it out of the column, as if

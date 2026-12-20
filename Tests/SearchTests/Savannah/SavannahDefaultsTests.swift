@@ -18,9 +18,10 @@ final class SavannahDefaultsTests: XCTestCase {
         }
     }
 
-    func testTheSidebarOnTheLeftAndNothingOfThisMacs() {
-        let keys = Set(SavannahDefaults.registered(testing: false).keys)
-        XCTAssertFalse(keys.contains("sidebar.position"), "Search's left")
+    func testTheSidebarOnTheRightAndNothingOfThisMacs() {
+        let ours = SavannahDefaults.registered(testing: false)
+        let keys = Set(ours.keys)
+        XCTAssertEqual(ours["sidebar.position"] as? String, "right")
         // Nothing that tells a new install from an old one.
         for trace in SyncDefault.traces + SidebarDefault.traces + ["sidebar", "manner"] {
             XCTAssertFalse(keys.contains(trace), trace)
@@ -29,6 +30,26 @@ final class SavannahDefaultsTests: XCTestCase {
             XCTAssertFalse(key.hasPrefix("search.") || key.hasPrefix("passwords") || key.hasPrefix("icloud")
                 || key.hasPrefix("sync") || key.hasPrefix("NSWindow") || key.hasPrefix("spoof"), key)
         }
+    }
+
+    /// Sidebar sizing starts off, and the column is drawn at the same sizes
+    /// it would start at turned on.
+    func testSidebarSizingOffAtTheSameSizes() {
+        let ours = SavannahDefaults.registered(testing: false)
+        XCTAssertEqual(ours[SidebarMeasure.onKey] as? Bool, false)
+        let sizes = ours[SidebarMeasure.settingsKey] as? [String: Double] ?? [:]
+        for measure in SidebarMeasure.allCases where measure != .width {
+            XCTAssertEqual(sizes[measure.rawValue].map { CGFloat($0) }, CleanLook.size(measure), measure.rawValue)
+        }
+        XCTAssertEqual(ours["sidebar.width"] as? Double, Double(CleanLook.width))
+    }
+
+    /// The first space's glass reads back as SpaceGlass keeps it.
+    func testTheFirstSpacesGlass() throws {
+        let levels = try JSONDecoder().decode([String: SpaceGlass.Levels].self, from: SavannahDefaults.firstSpaceGlass)
+        let first = try XCTUnwrap(levels[Space.firstID.uuidString])
+        XCTAssertEqual(first.ardia, true)
+        XCTAssertEqual(first.clear, 0.92)
     }
 
     func testATestWorldStartsFromSearchsLook() {

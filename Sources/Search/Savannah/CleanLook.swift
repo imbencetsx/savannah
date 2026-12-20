@@ -24,7 +24,7 @@ enum CleanLook {
     /// What turning it on changed, to put back when it is turned off.
     static let beforeKey = "look.clean.before"
     /// The column's width while it is on.
-    static let width: CGFloat = 240
+    static let width: CGFloat = 248
 
     /// Whether the column is drawn the clean way now: on, with titles in the
     /// column.
@@ -32,27 +32,20 @@ enum CleanLook {
         prefs.cleanLook && prefs.sidebar && !prefs.iconColumn
     }
 
+    /// Its sizes, by Sidebar sizing's measures: the ones savannah's maker
+    /// set by hand (20 Dec 2026), so the column is drawn at them with
+    /// Sidebar sizing off. SavannahDefaults starts Sidebar sizing at them too.
+    static let sizes: [String: Double] = [
+        "inset": 9, "topBar": 47, "lightsLeft": 18, "lightsTop": 24,
+        "navigationButton": 36, "navigationIcon": 13.5,
+        "addressHeight": 35.5, "addressText": 13, "addressButton": 20,
+        "tabHeight": 34, "tabText": 13, "tabIcon": 16, "pinnedTabIcon": 16, "tabSpacing": 3,
+        "pinHeight": 44.5, "pinIcon": 15.5, "pinSpacing": 6,
+    ]
+
     /// Its size for one of the column's measures; nil for Search's own.
     static func size(_ measure: SidebarMeasure) -> CGFloat? {
-        switch measure {
-        case .width: return nil
-        case .inset: return 9
-        case .topBar: return 46
-        case .lightsLeft: return 25
-        case .lightsTop: return 23.5
-        case .navigationButton: return 32
-        case .navigationIcon: return 15
-        case .addressHeight: return 34
-        case .addressText: return 14
-        case .addressButton: return 24
-        case .tabHeight: return 33
-        case .tabText: return 13
-        case .tabIcon, .pinnedTabIcon: return 16
-        case .tabSpacing: return 4
-        case .pinHeight: return 40
-        case .pinIcon: return 17
-        case .pinSpacing: return 6
-        }
+        sizes[measure.rawValue].map { CGFloat($0) }
     }
 
     /// Back and forward as chevrons, the way the Mac's own toolbars draw them;
