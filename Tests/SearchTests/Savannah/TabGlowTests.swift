@@ -136,7 +136,8 @@ final class TabGlowTests: XCTestCase {
                 if TabGlow.lightnessDelta(lit.hover, lit.tint) < TabGlow.leastHover { fail("the hover hardly shows") }
             }
         }
-        let surfaces: [TabGlow.Surface] = [.smoky, .glass(colour: 0.3), .glass(colour: 0.65), .glass(colour: 1), .solid(colour: 1)]
+        let surfaces: [TabGlow.Surface] = [.smoky, .glass(colour: 0.3), .glass(colour: 0.65), .glass(colour: 1), .solid(colour: 1),
+                                           .glass(colour: 0.3, desktop: 0.9, clear: 1), .glass(colour: 0.3, desktop: 0.05, clear: 1)]
         for look in data["looks"] as! [[Any]] where (look[2] as! NSNumber).doubleValue == 0.6 {
             let stops = (look[0] as! [String]).map { hex -> [Double] in
                 let v = UInt32(hex, radix: 16)!

@@ -134,6 +134,7 @@ extension Browser {
 /// hairline rather than a tab's ground, so it never reads as one more tab.
 struct PlayerRow: View {
     @Environment(\.greys) private var greys
+    @Environment(\.sidebarQuiet) private var quiet // [savannah]
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
     @ObservedObject var tab: Tab
@@ -147,7 +148,7 @@ struct PlayerRow: View {
                 .font(.system(size: prefs.sideTitle))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : Palette.muted)
+                .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : quiet ?? Palette.muted) // [savannah] the sidebar's quiet ink, which reads on its colour (TabGlow)
             Spacer(minLength: 0)
             if tab.stilled && hovering {
                 // Paused from here and not wanted again: the row goes until
@@ -188,6 +189,7 @@ private struct PlayerButton: View {
     let symbol: String
     let help: String
     let act: () -> Void
+    @Environment(\.sidebarQuiet) private var quiet // [savannah]
 
     @State private var hovering = false
 
@@ -195,7 +197,7 @@ private struct PlayerButton: View {
         Button(action: act) {
             Image(systemName: symbol)
                 .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(quiet ?? Palette.muted) // [savannah] the sidebar's quiet ink (TabGlow)
                 .frame(width: 15, height: 15)
                 .background(Palette.ink.opacity(hovering ? 0.07 : 0), in: Circle())
                 .contentShape(Circle())
