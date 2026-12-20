@@ -94,6 +94,17 @@ struct ScreenQuestion: View {
                 Spacer(minLength: 8)
                 // A window gives away less than a whole screen: it is the
                 // one drawn as the answer.
+                // [savannah] begin: a Chromium page shares the whole screen or nothing (ChromiumCapture)
+                if ask.wholeScreen {
+                    Button { browser.shareScreen() } label: {
+                        Text("Share Your Screen")
+                            .foregroundStyle(Palette.ground)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Palette.ink, in: Capsule())
+                    }
+                } else {
+                // [savannah] end
                 Button { browser.shareScreen() } label: {
                     Text("Share a Screen")
                         .padding(.horizontal, 8)
@@ -107,6 +118,7 @@ struct ScreenQuestion: View {
                         .padding(.vertical, 7)
                         .background(Palette.ink, in: Capsule())
                 }
+                } // [savannah]
             }
             .font(.system(size: 12))
             .foregroundStyle(Palette.ink)

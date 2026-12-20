@@ -36,7 +36,14 @@ enum SavannahEngine {
         ChromiumExtensions.start(&configuration)
         // A test run's camera and microphone are Chromium's own fakes: no
         // device of the Mac, and no question from macOS (ChromiumCapture).
-        if Store.testing { configuration.extraCommandLineSwitches.updateValue(nil, forKey: "use-fake-device-for-media-stream") }
+        // Its fake screen is shared without asking anyone, so a probe that
+        // asks about the screen turns the fakes off and only ever says no.
+        if Store.testing, !Store.settings.bool(forKey: "savannah.probe.realDevices") {
+            configuration.extraCommandLineSwitches.updateValue(nil, forKey: "use-fake-device-for-media-stream")
+        }
+        // A probe's window is hidden and takes no click, which the screen
+        // otherwise needs before a page may ask for it.
+        if Store.testing { configuration.extraCommandLineSwitches["disable-blink-features"] = "GetDisplayMediaRequiresUserActivation" }
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
         } catch {

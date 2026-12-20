@@ -11,9 +11,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 - Calls in Chromium tabs: a page asking for the microphone or the camera
   (Instagram's calls, Meet, Discord) is asked on the same card as in
-  WebKit, and the answer is kept for the site in both engines. Chromium
-  used to refuse every such request without asking, so Instagram said the
-  microphone wasn't allowed.
+  WebKit, and the answer is kept for the site in both engines. Sharing
+  your screen is asked on the screen card, every time; Chromium shares
+  the whole screen, so the card offers Share Your Screen and no window.
+  Chromium used to refuse all of these without asking, so Instagram said
+  the microphone wasn't allowed and screen sharing failed.
 
 - Intel Macs: every release has a disk image for Intel beside Apple
   silicon's, and Intel Macs update themselves from it. The Intel app's

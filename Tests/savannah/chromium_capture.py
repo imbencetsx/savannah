@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A Chromium page asking for the microphone or the camera is asked on
-Search's card, as a WebKit page is (ChromiumCapture), and the answer is
-kept for the site: before, Chromium refused every request without asking,
-and Instagram's calls said the microphone wasn't allowed. A test run's
-devices are Chromium's fakes, so nothing of the Mac is touched."""
+"""A Chromium page asking for the microphone, the camera or the screen is
+asked on Search's card, as a WebKit page is (ChromiumCapture), and the
+camera's and microphone's answers are kept for the site: before, Chromium
+refused every request without asking, and Instagram's calls said the
+microphone wasn't allowed. A test run's devices and screen are Chromium's
+fakes, so nothing of the Mac is touched."""
 import subprocess
 import sys
 import threading
@@ -14,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import split_view as sv
 
-sv.use("chromium-microphone")
+sv.use("chromium-capture")
 
 PAGE = b"""<!doctype html><title>Page</title><p>call</p><script>
 document.title = window.chrome ? 'Chromium' : 'WebKit';
@@ -22,6 +23,14 @@ window.result = 'waiting';
 window.ask = (what) => {
   window.result = 'waiting';
   navigator.mediaDevices.getUserMedia(what)
+    .then(s => { window.result = 'live ' + s.getTracks().map(t => t.kind + ':' + t.readyState).join(','); s.getTracks().forEach(t => t.stop()); })
+    .catch(e => { window.result = 'refused ' + e.name; });
+};
+const plain = window.ask;
+window.ask = (what, screen) => {
+  if (!screen) return plain(what);
+  window.result = 'waiting';
+  navigator.mediaDevices.getDisplayMedia({video: true})
     .then(s => { window.result = 'live ' + s.getTracks().map(t => t.kind + ':' + t.readyState).join(','); s.getTracks().forEach(t => t.stop()); })
     .catch(e => { window.result = 'refused ' + e.name; });
 };
@@ -83,6 +92,7 @@ def main():
 
     sv.setup(sidebar=True)
     subprocess.run(["defaults", "write", sv.SUITE, "savannah.chromium", "-bool", "true"], check=True)
+    subprocess.run(["defaults", "delete", sv.SUITE, "savannah.probe.realDevices"], capture_output=True)
     with ThreadingHTTPServer(("127.0.0.1", 0), Page) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{server.server_port}"
@@ -119,6 +129,40 @@ def main():
             ok("allowed is kept: not asked again", asking() == "", asking())
             r = result()
             ok("and given at once", r == "live video:live", r)
+
+        finally:
+            sv.quit()
+
+        # The screen, on the Mac's own devices: Chromium's fake screen is
+        # shared without asking. Only ever answered no, so nothing of the
+        # screen is taken and macOS asks nothing.
+        subprocess.run(["defaults", "write", sv.SUITE, "savannah.probe.realDevices", "-bool", "true"], check=True)
+        try:
+            sv.launch()
+            sv.sp("open", url=base + "/call")
+            ok("the page is in Chromium again", until(lambda: any(
+                x["active"] and x["title"] == "Chromium" for x in sv.cmd({"do": "tabs"})["tabs"]), 20))
+
+            def share():
+                # No click: a test run's Chromium lets a page ask for the
+                # screen without one (its window is hidden and takes none).
+                js("window.ask(null, true); 'asked'")
+
+            share()
+            q = until(asking)
+            ok("the screen is asked on Search's card", q == "127.0.0.1 screen", q)
+            time.sleep(0.6)
+            sv.cmd({"do": "answer", "with": "noscreen"})
+            r = result()
+            ok("no refuses the screen", r.startswith("refused NotAllowed"), r)
+
+            share()
+            q = until(asking)
+            ok("the screen is asked every time, never kept", q == "127.0.0.1 screen", q)
+            time.sleep(0.6)
+            sv.cmd({"do": "answer", "with": "noscreen"})
+            r = result()
+            ok("and refused again", r.startswith("refused NotAllowed"), r)
         finally:
             sv.quit()
     print("ALL PASS" if not fails else f"{len(fails)} FAILED: {fails}")

@@ -2641,6 +2641,7 @@ final class Browser: NSObject, ObservableObject {
         var screen = false
         /// The page also asks for the Mac's own sound with the screen.
         var sound = false
+        var wholeScreen = false // [savannah] a Chromium page: the whole screen or nothing, Chromium names no window (ChromiumCapture)
         /// For a frame asking for its cookies: the site of the page it is in.
         var under = ""
         /// When it came up. A page can time a click to land where Allow is
@@ -12375,6 +12376,22 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         askedRevision = media.shy ? nil : revision
         askedMedia = media
         asking = card
+    }
+
+    /// A Chromium page's screen, on the screen card: only over its own tab
+    /// in front, with nothing else asking. False when it can't go up.
+    func showScreenCard(for tab: Tab, host: String, sound: Bool, reply: @escaping (Int) -> Void) -> Bool {
+        guard decideDisplay == nil, decide == nil, activeID == tab.id else { return false }
+        displayRequest = UUID()
+        displayTab = tab
+        decideDisplay = reply
+        asking = CaptureAsk(host: host, wants: "screen", screen: true, sound: sound, wholeScreen: true)
+        return true
+    }
+
+    /// The Chromium page's screen question taken back: its card goes.
+    func cancelScreenCard(for tab: Tab) {
+        if displayTab === tab { finishDisplay(0) }
     }
     // [savannah] end
 
