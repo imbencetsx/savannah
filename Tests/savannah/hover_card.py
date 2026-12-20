@@ -18,9 +18,8 @@ import split_view as sv  # noqa: E402
 
 sv.use("savannah-hovercard")
 
-# The card is 264 wide, in a panel with 24 points of room for its shadow
-# on each side.
-WIDTH = 264 + 2 * 24
+# The glass card is measured directly in the browser window.
+WIDTH = 264
 
 
 class Page(BaseHTTPRequestHandler):
@@ -43,7 +42,7 @@ def main():
     base = f"http://127.0.0.1:{server.server_port}"
     failures = []
     try:
-        sv.setup(**{"privacy.httpsFirst": False, "sidebar": True})
+        sv.setup(**{"privacy.httpsFirst": False, "sidebar": True, "window.glass": True, "sidebar.glass": True})
         sv.launch()
         tabs = [sv.cmd({"do": "open", "url": f"{base}/{name}"})["id"] for name in ("Mail", "Docs", "News", "Notes")]
         for tab in tabs:
@@ -54,7 +53,11 @@ def main():
         for look in ("light", "dark"):
             sv.cmd({"do": "ui", "look": look})
             time.sleep(0.8)
+            before = {w["number"] for w in sv.cmd({"do": "probe"})["windows"]}
             answer = sv.cmd({"do": "hovercard", "id": tabs[2]})
+            if any(w["number"] not in before and w["kind"] == "NSPanel"
+                   for w in sv.cmd({"do": "probe"})["windows"]):
+                failures.append(f"{look}: hover glass is in a separate, inactive panel")
             print(look, answer)
             if not answer.get("shown"):
                 failures.append(f"{look}: not shown: {answer}")

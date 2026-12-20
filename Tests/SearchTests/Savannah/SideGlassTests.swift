@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Search
 
@@ -46,6 +47,22 @@ final class SideGlassTests: XCTestCase {
             XCTAssertGreaterThan(SideGlass.favicon(dark: dark), 0.1, "the favourite you're on: its colour, to see at a glance")
             XCTAssertLessThanOrEqual(SideGlass.favicon(dark: dark), 0.2, "a slight tint: still glass, never vibrant")
         }
+    }
+
+    func testHoverKeepsTheSpaceHueAndIsPlainInAGreySpace() throws {
+        let gradient = SpaceGradient(colours: ["#071622", "#001A33"])
+        let blue = try XCTUnwrap(NSColor(SideGlass.hoverAccent(.gradient(gradient))).usingColorSpace(.sRGB))
+        XCTAssertGreaterThan(blue.blueComponent, blue.redComponent + 0.2)
+        XCTAssertEqual(SideGlass.hoverAccent(nil), SideGlass.neutralAccent, "no blue the space doesn't have")
+        XCTAssertEqual(SideGlass.hoverAccent(.colour(0)), SideGlass.hoverAccent(nil))
+    }
+
+    func testHoverCardPositionsOnEitherSideAndStaysInsideTheWindow() {
+        let bounds = CGRect(x: 0, y: 20, width: 900, height: 600)
+        let left = CGRect(x: 10, y: 70, width: 200, height: 30)
+        let right = CGRect(x: 690, y: 570, width: 200, height: 30)
+        XCTAssertEqual(TabHoverCard.origin(row: left, bounds: bounds, height: 108), CGPoint(x: 220, y: 46))
+        XCTAssertEqual(TabHoverCard.origin(row: right, bounds: bounds, height: 108), CGPoint(x: 416, y: 488))
     }
 
     func testSettingsHasItsSwitch() throws {

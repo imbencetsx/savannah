@@ -323,7 +323,7 @@ struct SideBar: View {
             // A right-click anywhere in the column with nothing of its own
             // there — under the tabs, between groups, the band at the top,
             // round the foot's buttons — brings up the column's menu.
-            DragStrip(reserved: 0, below: browser.makingSpace ? .greatestFiniteMagnitude : rowsEnd, onDoubleClick: { browser.newTabByHand() },
+            DragStrip(reserved: 0, below: browser.makingSpace ? .greatestFiniteMagnitude : rowsEnd, onDoubleClick: {}, // [savannah] a double-click in the column opens nothing (Search: { browser.newTabByHand() })
                       menu: browser.makingSpace ? nil : columnMenu)
 
             // The band the lights sit in is this mode's title bar: the window
@@ -382,8 +382,8 @@ struct SideBar: View {
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
                         if CleanLook.on(prefs), !spreadUp, !prefs.doorsUp, !prefs.toolbar, !helmBelow { Spacer(minLength: 0) } // [savannah] Clean look: at the far end
-                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, buttonWidth: navigationButton, iconSize: prefs.sidebarSize(.navigationIcon), spread: spreadUp).transition(.opacity) } // [savannah]
-                        if !spreadUp { Spacer(minLength: 0) }
+                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, buttonWidth: navigationButton, iconSize: prefs.sidebarSize(.navigationIcon), spread: spreadUp, gap: spreadUp ? 4 : SideBar.helmGap(prefs)).transition(.opacity) } // [savannah]
+                        if !spreadUp, !(CleanLook.on(prefs) && !prefs.doorsUp && !prefs.toolbar && !helmBelow) { Spacer(minLength: 0) } // [savannah] Clean look: held to the far end however wide the column
                     }
                     .frame(height: Metrics.strip)
                     .padding(.horizontal, 10 - inset) // [savannah]
@@ -433,6 +433,9 @@ struct SideBar: View {
                         AddressLine(browser: browser, height: prefs.sidebarSize(.addressHeight), inSidebar: true, towardsWindow: false, // [savannah]
                                     trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: contentWidth, // [savannah]
                                                                                      beside: true, shown: inColumn || onEdge || browser.folded)) : nil)
+                            .modifier(SpaceAddressSlide(browser: browser, width: width) { tab in // [savannah] slides with its space
+                                AddressLine(browser: browser, height: prefs.sidebarSize(.addressHeight), inSidebar: true, towardsWindow: false, tab: tab, travelling: true) // [savannah]
+                            }) // [savannah]
                             .padding(.bottom, 6)
                             // Its suggestions hang over the rows below.
                             .zIndex(1)
@@ -1026,6 +1029,7 @@ struct SideBar: View {
                     // The live tab as a pane of Liquid Glass, held to the
                     // room (LiquidTab.swift). Nothing unless it is on.
                     .liveLens(browser, motion: lens, spills: .horizontal)
+                    .tabGlowLight(browser) // [savannah] the lit tab's light, gliding (TabGlow)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         room.height = $0
                         refit()
@@ -1641,7 +1645,8 @@ struct SideBar: View {
                     // A split pinned whole as a split, as among the tabs.
                     rowItem(tab, tabs: browser.tabs, splits: browser.splits, activeID: browser.activeID,
                             interactive: true, pill: pill, close: { browser.close(tab) })
-                        .padding(.leading, icons ? 0 : CGFloat(depth) * PinFolderHeading.indent)
+                        .padding(.leading, icons ? 0 : CGFloat(depth) * (TabGlow.on(prefs) ? ArdiaFolder.indent : PinFolderHeading.indent)) // [savannah] Ardia's indent
+                        .padding(.trailing, TabGlow.on(prefs) ? CGFloat(depth) * ArdiaFolder.inset : 0) // [savannah]
                     .overlay(alignment: drop?.after == true ? .bottom : .top) {
                         if let drop, drop.anchor == tab.id {
                             PinFolderMark().offset(y: (drop.after ? 1 : -1) * (SideBar.gap / 2 + 1))
@@ -1665,6 +1670,8 @@ struct SideBar: View {
                 }
             }
         }
+        .modifier(ArdiaFolder.Lighting(lines: ArdiaFolder.lines(lines, steps: lineSteps), gap: SideBar.gap, // [savannah] the box round a folder (ArdiaFolder)
+                                       target: drop.flatMap { $0.anchor == nil ? $0.folder : nil } ?? move?.parent, on: TabGlow.on(prefs))) // [savannah]
         .coordinateSpace(name: "listed")
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named("column")) }) { [frames] in frames.listed = $0 }
         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { if Store.testing { SideBar.drawnPinTop = $0 } }
@@ -2810,7 +2817,7 @@ private struct PinSquare: View, Equatable {
     }
     private var showsSpeaker: Bool { !lettering && CornerSpeaker.shows(for: tab) }
     private var speakerSize: CGFloat { min(18, max(12, scale * 0.48)) }
-    private var speakerOffset: CGFloat { min(iconSize * 0.44, (scale - speakerSize) / 2 - 1) }
+    private var speakerInset: CGFloat { max(2, scale * 0.06) }
     // [savannah] end
 
     /// Pinned squares in colour, in the column with titles only (#1867):
@@ -2944,13 +2951,11 @@ private struct PinSquare: View, Equatable {
         // [savannah] Search's corner speaker here: savannah's, after MiddleClick, below
         // Put down, like ⌘W: close() is what knows a pin isn't removed.
         .overlay { MiddleClick { browser.close(tab) } }
-        // [savannah] begin: its page plays sound, or was muted: the speaker,
-        // a press muting it, with its own click above the square's, and
-        // room left for the unread count at the top right.
-        .overlay {
+        // [savannah] begin: the pin's own speaker sits below its unread badge.
+        .overlay(alignment: .bottomTrailing) {
             if showsSpeaker {
-                CornerSpeaker(tab: tab, iconBadgeSize: speakerSize)
-                    .offset(x: unreadCount == nil ? speakerOffset : -speakerOffset, y: -speakerOffset)
+                CornerSpeaker(tab: tab, size: speakerSize, tileCorner: true)
+                    .padding(speakerInset)
             }
         }
         .animation(Motion.quick, value: showsSpeaker)
@@ -3047,8 +3052,11 @@ enum RowCross {
 }
 
 private struct SideRow: View, Equatable {
+    @Environment(\.sideGlass) private var sideGlass // [savannah]
     @Environment(\.liquidTabs) private var liquid
     @Environment(\.greys) private var greys
+    @Environment(\.tabGlowBehind) private var glowBehind // [savannah]
+    @Environment(\.sidebarQuiet) private var sidebarQuiet // [savannah] the titles at rest (TabGlow)
     @Environment(\.tabShortcutNumbers) private var shortcutNumbers
     let browser: Browser
     @ObservedObject var prefs: Preferences
@@ -3130,7 +3138,7 @@ private struct SideRow: View, Equatable {
     private var peeking: Bool { !editing && peek != nil }
     /// Where the page is, said on the row you're on (Settings › Tabs › Show
     /// the address on the tab you're on).
-    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: ArcMode.saysAddress(prefs)) : nil } // [savannah] Arc mode: the title, with the address in sight
+    private var rest: AtRest? { live && !editing ? AtRest.said(tab.restAddress, always: ArcMode.saysAddress(prefs)) : nil } // [savannah] the title, with the address bar in sight
     private var atRest: Bool { rest != nil }
     /// A pin already put down has nothing left to put down: no minus (#1050).
     /// Its cross, which deletes it (idea 1453), still has something to do.
@@ -3395,6 +3403,9 @@ private struct SideRow: View, Equatable {
 
     @ViewBuilder
     private var ground: some View {
+        if live, TabGlow.on(prefs) { // [savannah] begin: lit as Ardia's, one light gliding row to row (TabGlow.Light)
+            TabGlow.Spot(tab: tab.id, height: prefs.sidebarSize(.tabHeight))
+        } else // [savannah] end
         if live {
             ZStack(alignment: .leading) {
                 // Under a pane of Liquid Glass, the glass is its ground.
@@ -3422,6 +3433,11 @@ private struct SideRow: View, Equatable {
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(greys.wash)
+        } else if hovering && TabGlow.on(prefs) { // [savannah] the glowing highlight's hover, a plain wash as Ardia's
+            TabGlow.Hover(height: prefs.sidebarSize(.tabHeight)) // [savannah]
+        } else if hovering && sideGlass && interactive { // [savannah] begin: tinted hover on the row itself
+            SideGlassTile(role: .hoveredTab, corner: 9)
+            // [savannah] end
         } else if hovering {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(greys.hover)
@@ -3432,7 +3448,9 @@ private struct SideRow: View, Equatable {
     /// as a fade of its own (TitleAtRest.dim), as a sleeping title does,
     /// since the ink changes at once under the pointer.
     private var ink: Color {
-        SidebarTabInk.colour(prefs, greys: greys, hovering: hovering, live: live) // [savannah] shared with New Tab
+        if live, TabGlow.on(prefs) { return TabGlow.lit(glowBehind).ink.color } // [savannah] the lit row's title, as Ardia's adaptive ink
+        if !hovering, TabGlow.on(prefs), let sidebarQuiet { return sidebarQuiet } // [savannah] at rest, read on the sidebar
+        return SidebarTabInk.colour(prefs, greys: greys, hovering: hovering, live: live) // [savannah] shared with New Tab
     }
 
     private var colour: Color { putAway ? ink.opacity(0.45) : ink }
@@ -3538,16 +3556,17 @@ struct SpaceHeading: View {
     static let height: CGFloat = 28
     let space: Space
     let size: CGFloat
+    @Environment(\.sidebarQuiet) private var quiet // [savannah] read on the sidebar (TabGlow)
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: space.symbol)
                 .font(.system(size: size - 1, weight: .medium))
-                .foregroundStyle(space.tint ?? Palette.muted)
+                .foregroundStyle(space.tint ?? quiet ?? Palette.muted) // [savannah] quiet
                 .frame(width: 16)
             Text(space.name)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(quiet ?? Palette.muted) // [savannah] quiet
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)

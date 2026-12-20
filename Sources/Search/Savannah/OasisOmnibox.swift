@@ -2,18 +2,16 @@ import AppKit
 import SwiftUI
 
 // [savannah] oasis's ⌘T field, in place of Search's (Omnibox, in
-// Omnibox.swift, which is kept as Search has it): a capsule of the Mac's
-// Liquid Glass over the page from macOS 26 (dark glass before it), larger
-// type centred in it, a send button at its end, the suggestions on the same
-// glass under it, and a coloured glow while typing.
+// Omnibox.swift): the address field and suggestions share one pane
+// over the page. Return submits the text.
 // Laid out a little above the middle, the same height for a blank tab and
 // a page, so HomeGrid, HomeTiles, OpenTabs (Welcome.swift) and the iPhone
 // line hang under it by `fieldBottom`. Made wherever Search made its
 // Omnibox: ContentView (App.swift), SplitStage (SplitView.swift) and the
 // address line's list (AddressLine.swift).
 //
-// It shares with Search's field the AddressField under the text (centred,
-// in the colour asked for), the list's rows (Omnibox.Row, on glass) and the
+// It shares with Search's field the AddressField under the text,
+// the list's rows (Omnibox.Row, on glass) and the
 // shake when an address is refused. A fix Search makes to its own Omnibox
 // doesn't reach this one by itself: see PATCHES.md.
 
@@ -23,9 +21,9 @@ struct OasisOmnibox: View {
     /// Raised over a page by a shortcut, or standing on an empty tab.
     let over: Bool
 
-    nonisolated private static let fieldHeight: CGFloat = 76
-    /// The field's corners: a squircle's, not a pill's.
-    nonisolated static let fieldCorner: CGFloat = 24
+    nonisolated private static let fieldHeight: CGFloat = 58
+    /// The panel's corners: the field and its list are one pane, as Zen's.
+    nonisolated static let fieldCorner: CGFloat = 16
     nonisolated static let maximumWidth: CGFloat = 640
 
     /// Over a peek, room kept either side for its buttons beside the panel
@@ -58,7 +56,6 @@ struct OasisOmnibox: View {
 
     @State private var shake: CGFloat = 0
     @State private var refused = false
-    @State private var typingGlow = 0.0
 
     private var glass: Bool { !reduceTransparency }
     /// The Mac's own Liquid Glass, from macOS 26: the field and its list
@@ -101,7 +98,7 @@ struct OasisOmnibox: View {
     var squareTop = false
 
     nonisolated static let anchoredHeight: CGFloat = 44
-    /// The least the words typed get beside a site chip and the send button.
+    /// The minimum room for text beside a site chip.
     nonisolated static let wordsRoom: CGFloat = 120
     nonisolated static let anchoredWidth: CGFloat = 600
 
@@ -175,25 +172,22 @@ struct OasisOmnibox: View {
                 let showsList = !browser.offers.isEmpty || browser.siteOffer != nil || browser.switcherNote != nil
                 let showsTiles = over && HomeTiles.showing(browser)
 
-                field(tight: Self.tight(width))
-                    .frame(width: width)
-                    // In ⌘T's floating field, site chips sit under the list
-                    // (or right under the field when there is none), so
-                    // typing never shifts the list up (#1951).
-                    .overlay(alignment: .top) {
-                        if (showsList && listHeight > 0) || showsTiles {
-                            VStack(spacing: 12) {
-                                if showsList, listHeight > 0 {
-                                    centeredList(maxHeight: listHeight)
-                                }
-                                if showsTiles {
-                                    HomeTiles(browser: browser, floating: true, floatingWidth: width)
-                                        .transition(.opacity)
-                                }
-                            }
-                            .offset(y: Self.fieldHeight + 12)
-                        }
+                // One pane, the field on top and its list under a hairline,
+                // as Zen's: laid out as tall as the field alone, so the
+                // field stays where it is as the list comes and goes, and
+                // the list and the site chips hang down from it.
+                VStack(spacing: 12) {
+                    panel(tight: Self.tight(width), listHeight: showsList ? listHeight : 0)
+                    if showsTiles {
+                        HomeTiles(browser: browser, floating: true, floatingWidth: width)
+                            .transition(.opacity)
                     }
+                }
+                    .frame(width: width)
+                    // Room for the list and the chips under the field, then
+                    // laid out as the field alone.
+                    .frame(height: Self.fieldHeight + max(listHeight, 0) + 420, alignment: .top)
+                    .frame(height: Self.fieldHeight, alignment: .top)
                     .animation(Motion.quick, value: showsList)
                     .animation(Motion.quick, value: showsTiles)
                     .animation(Motion.settle, value: refused)
@@ -349,93 +343,36 @@ struct OasisOmnibox: View {
 
     // MARK: - in the middle
 
-    /// A field narrower than this (a blank page of 192 points) keeps its
-    /// words and its send button inside it: less air, a smaller least
-    /// room for the words, no word of where Return goes.
+    /// A narrow field uses tighter spacing and hides the destination hint.
     nonisolated static let tightField: CGFloat = 300
     nonisolated static func tight(_ width: CGFloat) -> Bool { width < tightField }
 
-    private func field(tight: Bool) -> some View {
-        // A squircle, as Apple draws its fields, matching the AppKit
-        // backdrop's corners beneath the fill.
-        let capsule = Squircle.shape(Self.fieldCorner)
-        let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return HStack(spacing: 8) {
-            if let site = browser.siteChip {
-                GlassSiteChip(site: site, glass: dark)
-                    .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
-            }
-            AddressField(browser: browser, tab: tab, size: 23, centered: true, textColor: dark ? .white : Palette.NS.ink)
-                .frame(minWidth: tight ? 48 : Self.wordsRoom, maxWidth: .infinity)
-                .layoutPriority(1)
-                .frame(height: 32)
-            // Where Return goes, while there are words to send: ⌘T's field
-            // and ⌘L's look the same, and ⌘T over ⌘L keeps the words; over
-            // a peek, the peek.
-            if hasWords, browser.active?.isBlank == false, !tight {
-                Text(browser.launching || browser.summoning ? "New tab" : browser.editingPeek ? "Peek" : "This tab")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(dark ? Color.white.opacity(0.7) : Palette.ink.opacity(0.62))
-                    .lineLimit(1)
-                    .fixedSize()
+    /// The field and, under a hairline, its list: one pane of the popups'
+    /// glass (PaneGlass).
+    private func panel(tight: Bool, listHeight: CGFloat) -> some View {
+        let shape = Squircle.shape(Self.fieldCorner)
+        return VStack(spacing: 0) {
+            fieldRow(tight: tight)
+            if listHeight > 0 {
+                Rectangle()
+                    .fill(dark ? Color.white.opacity(0.08) : Palette.hairline)
+                    .frame(height: 0.5)
+                    .padding(.horizontal, 12)
                     .transition(.opacity)
-                    .accessibilityHidden(true)
-            }
-            Button {
-                browser.submit()
-            } label: {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(width: 38, height: 38)
-                    .background((dark ? Color.white : .primary).opacity(0.08), in: Squircle.shape(12))
-                    .contentShape(Squircle.shape(12))
-                    .opacity(hasWords ? 1 : 0.4)
-            }
-            .buttonStyle(.plain)
-            .disabled(!hasWords)
-            .help("Open website or search")
-            .accessibilityLabel("Open website or search")
-        }
-        .foregroundStyle(dark ? Color.white : Palette.ink)
-        .animation(Motion.quick, value: browser.siteChip)
-        .frame(minHeight: Self.fieldHeight)
-        .padding(.leading, tight ? 14 : 28)
-        .padding(.trailing, tight ? 8 : 19)
-        .background {
-            if dark && !liquid {
-                capsule.fill(
-                    LinearGradient(stops: [
-                        .init(color: .black.opacity(0.96), location: 0),
-                        .init(color: .black.opacity(0.75), location: 0.28),
-                        .init(color: .black.opacity(0.32), location: 0.60),
-                        .init(color: .clear, location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
-                )
-                .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
-                .background { SearchFieldBackdrop(cornerRadius: Self.fieldCorner).allowsHitTesting(false).accessibilityHidden(true) }
-            } else if !liquid {
-                capsule.fill(Color(nsColor: .windowBackgroundColor))
-                    .shadow(color: .black.opacity(0.10), radius: 24, y: 8)
+                list(maxHeight: listHeight)
+                    .transition(.opacity)
             }
         }
-        .modifier(FieldGlass(on: liquid, shape: capsule, interactive: true))
+        .background { if !glass { shape.fill(Color(nsColor: .windowBackgroundColor)) } }
+        .modifier(FieldGlass(on: glass, shape: shape))
         .environment(\.colorScheme, dark ? .dark : colorScheme)
         .overlay {
-            if glass {
-                capsule.strokeBorder(glow, lineWidth: 2).blur(radius: 7)
-                    .opacity(0.15 + (moves ? typingGlow * 0.09 : 0))
-                    .allowsHitTesting(false)
-                capsule.strokeBorder(glow, lineWidth: 0.8).opacity(0.18)
-                    .allowsHitTesting(false)
-            }
-            capsule.strokeBorder(.red.opacity(refused ? 0.35 : 0))
-                .allowsHitTesting(false)
+            shape.strokeBorder(.red.opacity(refused ? 0.35 : 0)).allowsHitTesting(false)
         }
         .modifier(Shake(travel: shake))
         .onAppear {
             shake = 0
             refused = false
-            typingGlow = 0
         }
         .onChange(of: browser.refusals) { _, _ in
             shake = 0
@@ -444,20 +381,64 @@ struct OasisOmnibox: View {
         }
         .onChange(of: browser.typed) { _, _ in
             withAnimation(Motion.quick) { refused = false }
-            if moves, glass { withAnimation(.easeOut(duration: 0.12)) { typingGlow = 1 } }
-        }
-        .task(id: browser.typed) {
-            guard moves, glass else { typingGlow = 0; return }
-            do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
-            withAnimation(.easeOut(duration: 0.3)) { typingGlow = 0 }
         }
     }
 
-    private var glow: AngularGradient {
-        AngularGradient(
-            colors: dark || colorScheme == .dark ? [.white, .white] : [.red, .orange, .pink, .purple, .red],
-            center: .center
-        )
+    /// A glass, the words from the left, and where Return goes at the end.
+    /// No send button: Return sends.
+    private func fieldRow(tight: Bool) -> some View {
+        let hasWords = !browser.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let quiet = dark ? Color.white.opacity(0.5) : Palette.ink.opacity(0.5)
+        return HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(quiet)
+                .accessibilityHidden(true)
+            if let site = browser.siteChip {
+                GlassSiteChip(site: site, glass: dark)
+                    .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+            }
+            AddressField(browser: browser, tab: tab, size: 18, textColor: dark ? .white : Palette.NS.ink, styled: true)
+                .frame(minWidth: tight ? 48 : Self.wordsRoom, maxWidth: .infinity)
+                .layoutPriority(1)
+                .frame(height: 26)
+            // Where Return goes, while there are words to send: ⌘T's field
+            // and ⌘L's look the same, and ⌘T over ⌘L keeps the words; over
+            // a peek, the peek.
+            if hasWords, browser.active?.isBlank == false, !tight {
+                Text(browser.launching || browser.summoning ? "New tab" : browser.editingPeek ? "Peek" : "This tab")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(quiet)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(dark ? Color.white : Palette.ink)
+        .animation(Motion.quick, value: browser.siteChip)
+        .animation(Motion.quick, value: hasWords)
+        .frame(height: Self.fieldHeight)
+        .padding(.leading, tight ? 12 : 18)
+        .padding(.trailing, tight ? 12 : 18)
+    }
+
+    /// The list in the pane, scrolling once it is taller than the room.
+    private func list(maxHeight: CGFloat) -> some View {
+        let rows = suggestions(glass: dark).padding(6)
+        return CappedHeight(most: maxHeight) {
+            ViewThatFits(in: .vertical) {
+                rows.fixedSize(horizontal: false, vertical: true)
+                ScrollViewReader { scroller in
+                    ScrollView { rows }
+                        .onChange(of: browser.picked, initial: true) { _, picked in
+                            if let picked, browser.offers.indices.contains(picked) {
+                                scroller.scrollTo(browser.offers[picked].id)
+                            }
+                        }
+                }
+            }
+        }
     }
 
     /// How much of the window's ground lies on the glass where the field
@@ -523,6 +504,25 @@ struct OasisOmnibox: View {
             }
         }
         .environment(\.colorScheme, glass ? .dark : colorScheme)
+    }
+}
+
+/// Offers its view no more than `most` of the height, and is as tall as
+/// the view then is: the list as tall as its rows, up to the room, where
+/// a frame's `maxHeight` would stretch it to the room.
+private struct CappedHeight: Layout {
+    let most: CGFloat
+
+    private func offer(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width, height: min(proposal.height ?? most, most))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(offer(proposal)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: offer(proposal))
     }
 }
 
@@ -711,15 +711,8 @@ private struct FieldGlass<S: Shape>: ViewModifier {
     static var tint: Color { DarkGlass.tint }
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *), on {
-            let dark = scheme == .dark
-            let glass = Glass.regular.tint(dark ? Self.tint : .white.opacity(DarkGlass.frost))
-            content
-                .glassEffect(interactive ? glass.interactive() : glass, in: shape)
-                .shadow(color: .black.opacity(dark ? 0 : 0.12), radius: 18, y: 6)
-        } else {
-            content
-        }
+        // The popups' glass (PaneGlass), the window's own in small.
+        if on { content.paneGlass(in: shape) } else { content }
     }
 }
 

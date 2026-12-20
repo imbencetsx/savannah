@@ -18,4 +18,11 @@ final class ChromiumCanvasTests: XCTestCase {
         // Any background the page sets beats `:where(html)`.
         XCTAssertTrue(ChromiumCanvas.script.contains(":where(html){background-color:#fff}"))
     }
+
+    func testPagesAreHeldDarkUntilTheirDocumentIsIn() {
+        // Whitened only once loaded: at DOMContentLoaded a site's styles and
+        // theme may still be on their way.
+        XCTAssertTrue(ChromiumCanvas.script.contains("html{background:rgb(30,30,30)!important}"))
+        XCTAssertFalse(ChromiumCanvas.script.contains("addEventListener('DOMContentLoaded', check)"))
+    }
 }

@@ -25,6 +25,13 @@ final class SpaceGlass: ObservableObject {
         var controlOpacity: Double?
         /// Blur, saturation, brightness and a colour of the space's own.
         var tune: GlassTune?
+        /// Ardia's glass (ArdiaGlass): how much of the colour, and how
+        /// much of the desktop through it.
+        var intensity: Double?
+        var passThrough: Double?
+        /// Frosted (Ardia's) glass or Liquid (savannah's own); nil is
+        /// Settings' choice.
+        var ardia: Bool?
     }
 
     @Published private(set) var levels: [UUID: Levels]
@@ -45,8 +52,12 @@ final class SpaceGlass: ObservableObject {
         space.flatMap { levels[$0]?.grain } ?? prefs.glassGrain
     }
 
+    // A visible pane on spaces that haven't moved the slider. An explicit
+    // zero leaves the marks alone, with no glass or specular edge.
+    nonisolated static let defaultControlOpacity = 0.65
+
     func controlOpacity(_ space: UUID) -> Double {
-        min(1, max(0, levels[space]?.controlOpacity ?? 0))
+        min(1, max(0, levels[space]?.controlOpacity ?? Self.defaultControlOpacity))
     }
 
     /// The space's Glass tuning: its own, or Settings' (none while
@@ -86,6 +97,43 @@ final class SpaceGlass: ObservableObject {
                     if tune.tintAmount == 0 { tune.tintAmount = 0.5 }
                     self.setTune(tune, for: space)
                 })
+    }
+
+    /// The space's Intensity and Pass-through blur on Ardia's glass: its
+    /// own, or Ardia's defaults.
+    func intensity(_ space: UUID?) -> Double {
+        space.flatMap { levels[$0]?.intensity } ?? ArdiaGlass.defaultIntensity
+    }
+
+    func passThrough(_ space: UUID?) -> Double {
+        space.flatMap { levels[$0]?.passThrough } ?? ArdiaGlass.defaultPassThrough
+    }
+
+    /// Whether the space's glass is Frosted (Ardia's), its own choice or
+    /// Settings'.
+    func ardia(_ space: UUID?) -> Bool {
+        space.flatMap { levels[$0]?.ardia } ?? ArdiaGlass.byDefault
+    }
+
+    func ardiaBinding(_ space: UUID) -> Binding<Bool> {
+        Binding(get: { self.ardia(space) }, set: { value in
+            self.levels[space, default: Levels()].ardia = value
+            self.save()
+        })
+    }
+
+    func intensityBinding(_ space: UUID) -> Binding<Double> {
+        Binding(get: { self.intensity(space) }, set: { value in
+            self.levels[space, default: Levels()].intensity = min(1, max(0, value))
+            self.save()
+        })
+    }
+
+    func passThroughBinding(_ space: UUID) -> Binding<Double> {
+        Binding(get: { self.passThrough(space) }, set: { value in
+            self.levels[space, default: Levels()].passThrough = min(1, max(0, value))
+            self.save()
+        })
     }
 
     func setClear(_ value: Double, for space: UUID) {

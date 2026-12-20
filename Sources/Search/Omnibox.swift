@@ -347,12 +347,16 @@ struct Omnibox: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background {
-                if picked {
+                if picked, glass { // [savannah] glass: the popups' pick
+                    PanePick() // [savannah] on the popups' glass, a breath of the space's colour
+                } else if picked { // [savannah]
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(glass ? Color.white.opacity(0.12) : Palette.wash) // [savannah] glass
+                        .fill(Palette.wash)
+                } else if hovering, glass { // [savannah]
+                    PanePick(hovering: true) // [savannah]
                 } else if hovering {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(glass ? Color.white.opacity(0.07) : Palette.hover) // [savannah] glass
+                        .fill(Palette.hover)
                 }
             }
             .onHover { hovering = $0 }

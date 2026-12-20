@@ -95,6 +95,32 @@ enum SavannahEngine {
       window.__savannahMedia = true;
       var told = false, askedOpen = false, refusedLicensed = false;
       var licensed = /avc1|avc3|mp4a|hvc1|hev1|h264|aac|mp3|mpeg/i, open = /vp8|vp9|vp09|av01|opus|vorbis|webm/i;
+      // The pin's speaker only needs to know whether a player is making sound.
+      // Update from media events; idle pages do not need a poll.
+      var lastPlaying, retry = 0, leaving = false, retryPending = false;
+      function reportPlayback() {
+        var playing = !leaving && Array.from(document.querySelectorAll('video,audio')).some(function (m) {
+          return !m.paused && !m.ended && !m.muted && m.volume > 0 && m.readyState >= 2;
+        });
+        if (playing === lastPlaying) return;
+        var bridge = window.\(mediaBridgeName);
+        if (!bridge || !bridge.playback) {
+          if (!leaving && retry < 10 && !retryPending) {
+            retry++;
+            retryPending = true;
+            setTimeout(function () { retryPending = false; reportPlayback(); }, 100);
+          }
+          return;
+        }
+        retry = 0;
+        lastPlaying = playing;
+        bridge.playback({ playing: playing }).catch(function () {});
+      }
+      ['playing', 'pause', 'ended', 'emptied', 'volumechange'].forEach(function (name) {
+        document.addEventListener(name, reportPlayback, true);
+      });
+      window.addEventListener('pageshow', function () { leaving = false; reportPlayback(); });
+      window.addEventListener('pagehide', function () { leaving = true; reportPlayback(); });
       function tell(why, tries) {
         if (told) return;
         var bridge = window.\(mediaBridgeName);
@@ -171,6 +197,7 @@ final class ChromiumPage: CefPageDelegate {
     weak var tab: Tab?
     let page: CefPage
     let view: CefWindowedPageView
+    private var veil: ChromiumVeil? // [savannah] dark over a new page till it paints
     private var lastFind: CefPage.FindResult?
 
     init(tab: Tab, url: URL) {
@@ -182,8 +209,10 @@ final class ChromiumPage: CefPageDelegate {
         let browser = tab.delegate as? Browser
         let dark = ChromiumCanvas.isDark(browser?.window?.effectiveAppearance ?? NSApp.effectiveAppearance)
         config.backgroundColor = ChromiumCanvas.colour(dark: dark)
+        let painted = CefBridge(name: ChromiumVeil.bridgeName)
         if dark {
             config.userScripts.append(CefUserScript(source: ChromiumCanvas.script, injectionTime: .documentStart, frames: .mainFrame))
+            config.bridges.append(painted)
         }
         // A space with independent sign-ins has its own persistent store.
         if let identifier = tab.store.identifier {
@@ -202,11 +231,20 @@ final class ChromiumPage: CefPageDelegate {
         config.bridges.append(media)
         page = CefPage(configuration: config)
         view = CefWindowedPageView(page: page)
+        if dark {
+            veil = ChromiumVeil(over: view, colour: ChromiumCanvas.dark)
+            painted.handle("painted") { [weak self] (_: [String: String]) in self?.veil?.lift() }
+        }
         page.delegate = self
         page.profile.delegate = ChromiumProfilePolicy.shared
         ChromiumExtensions.saw(page.profile)
         EngineCookies.pair(tab.store, page.profile)
         load(url)
+        media.handle("playback") { [weak self] (message: [String: Bool]) in
+            guard let self, !self.isClosing, let tab = self.tab,
+                  let playing = message["playing"], tab.noisy != playing else { return }
+            tab.noisy = playing
+        }
         media.handle("unsupported") { [weak self] (_: [String: String]) in
             guard let self, !self.isClosing, let tab = self.tab, let url = self.page.url,
                   SavannahEngine.supports(url) else { return }
@@ -379,6 +417,7 @@ final class ChromiumPage: CefPageDelegate {
             DispatchQueue.main.async { [self] in released() }
             return
         }
+        tab?.noisy = false
         tab?.showConnectionFailure("Chromium closed this page. Reopen it to try again.")
     }
 
@@ -404,12 +443,14 @@ final class ChromiumPage: CefPageDelegate {
 
     func page(_ page: CefPage, didFailLoad error: CefLoadError) {
         guard !error.isCancellation, let tab else { return }
+        tab.noisy = false
         tab.failed(at: error.url)
         tab.showConnectionFailure(error.message)
         tab.uncover()
     }
 
     func page(_ page: CefPage, renderProcessDidTerminate reason: CefTerminationReason) {
+        tab?.noisy = false
         tab?.showConnectionFailure("The Chromium page stopped responding. Reload to try again.")
     }
 

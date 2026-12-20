@@ -177,6 +177,7 @@ struct GlassGround: View {
     static let mostGrain = 0.113
 
     var body: some View {
+        if ArdiaGlass.on(prefs, space: space) { ardia } else { // [savannah] Ardia's own glass with its look on
         ZStack {
             // [savannah] begin: the backing, Transparency's range and Glass
             // tuning (Search: material, then the tint at (1 - clear) * mostTint)
@@ -199,9 +200,40 @@ struct GlassGround: View {
         }
         .allowsHitTesting(false)
         .animation(Motion.quick, value: look)
-    }
+        } // [savannah]
+    } // [savannah] the body's end, after Ardia's glass or Search's
 
     // [savannah] begin
+    /// The window's glass as Ardia draws its own (ArdiaGlass.swift): its
+    /// material behind the window, a base of black (white), the space's
+    /// colours as much as Intensity and Pass-through blur say, then grain.
+    private var ardia: some View {
+        // Dark or light as Ardia shows the space (ProfileTheme::shown): a
+        // deep colour dark on a light Mac, a pale one taken down on a dark.
+        let shown = TabGlow.lit(TabGlow.Behind(look: look, space: space, appDark: scheme == .dark))
+        let dark = shown.dark
+        let intensity = mix.now?.glassLevel { spaceGlass.intensity($0) } ?? spaceGlass.intensity(space)
+        let pass = mix.now?.glassLevel { spaceGlass.passThrough($0) } ?? spaceGlass.passThrough(space)
+        let base = look == nil ? ArdiaGlass.plainBase(dark: dark)
+            : ArdiaGlass.baseAlpha(intensity: intensity, passThrough: pass, dark: dark)
+        return ZStack {
+            BehindWindow(holed: !frosted && floatingCorner == nil, material: ArdiaGlass.material(dark: dark),
+                         appearance: dark ? .darkAqua : .aqua)
+                .clipShape(RoundedRectangle(cornerRadius: floatingCorner ?? 0, style: .continuous))
+            (dark ? Color.black : Color.white).opacity(base)
+            if look != nil {
+                WashCrossfade(mix: mix, look: look) { tint($0).opacity($1) }
+                    .colorMultiply(Color(.sRGB, white: shown.darkened ? TabGlow.ThemeLook.darkenedKeep : 1)) // Ardia's `darkened`
+                    .opacity(ArdiaGlass.colourAlpha(intensity: intensity, passThrough: pass))
+            }
+            if grain > 0 {
+                Image(nsImage: Grain.tile).resizable(resizingMode: .tile).opacity(grain * Self.mostGrain)
+            }
+        }
+        .animation(Motion.quick, value: look)
+        .allowsHitTesting(false) // only to see
+    } // ardia
+
     /// Glass tuning (experimental, GlassTune.swift): your colour, then
     /// lighter or darker, over the tint and under the grain.
     @ViewBuilder private var tuning: some View {
@@ -311,6 +343,10 @@ private struct BehindWindow: NSViewRepresentable {
     var holed = false
     // [savannah] begin: Glass tuning on each pane
     var tune = GlassTune.standard
+    /// Another material for the panes, and the appearance it is drawn in:
+    /// Ardia's glass (ArdiaGlass).
+    var material: NSVisualEffectView.Material = .underWindowBackground
+    var appearance: NSAppearance.Name?
 
     func makeNSView(context: Context) -> NSView {
         let view: NSView = holed ? GlassPanes() : GlassPanes.pane()
@@ -321,9 +357,11 @@ private struct BehindWindow: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         if let panes = view as? GlassPanes {
             panes.tune = tune
+            panes.dress(material, appearance)
             panes.unsettle()
-        } else {
-            (view as? TunedEffectView)?.tune = tune
+        } else if let pane = view as? TunedEffectView {
+            pane.tune = tune
+            GlassPanes.dress(pane, material, appearance)
         }
     }
     // [savannah] end
@@ -357,6 +395,16 @@ final class GlassPanes: NSView {
     static let calm: TimeInterval = 0.3
 
     private let panes = (0..<4).map { _ in GlassPanes.pane() }
+    // [savannah] begin: another material for the panes (ArdiaGlass)
+    func dress(_ material: NSVisualEffectView.Material, _ appearance: NSAppearance.Name?) {
+        for pane in panes { Self.dress(pane, material, appearance) }
+    }
+
+    static func dress(_ pane: NSVisualEffectView, _ material: NSVisualEffectView.Material, _ appearance: NSAppearance.Name?) {
+        if pane.material != material { pane.material = material }
+        if pane.appearance?.name != appearance { pane.appearance = appearance.flatMap(NSAppearance.init(named:)) }
+    }
+    // [savannah] end
     /// Glass tuning, for each pane (GlassTune.swift). // [savannah]
     var tune = GlassTune.standard { // [savannah]
         // [savannah] begin

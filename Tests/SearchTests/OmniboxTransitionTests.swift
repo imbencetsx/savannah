@@ -105,11 +105,11 @@ final class OmniboxTransitionTests: XCTestCase {
             return field.convert(field.bounds, to: content)
         }
 
-        // [savannah] The field's capsule has its send button on the right
+        // [savannah] The field's pane has a search glass on the left and
         // [savannah] begin
-        // (38 wide, 8 from the text, 19 in from the edge, against 28 on
-        // the left): the text sits that much left of the capsule's middle.
-        let lean: CGFloat = -(38 + 8 + 19 - 28) / 2
+        // nothing on the right (PaneGlass, Zen's way): the text, measured,
+        // sits right of the pane's middle.
+        let lean: CGFloat = 13.75
         // [savannah] end
         for side in [SidebarPosition.left, .right] {
             prefs.sidePosition = side

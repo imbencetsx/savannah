@@ -830,14 +830,15 @@ struct Helm: View {
     /// together at its start, they left the rest of it empty. A row's only:
     /// one above the other, it only widens each door.
     var spread = false
+    var gap: CGFloat = 4 // [savannah] between the doors (SideBar.helmGap)
 
     var body: some View {
         if let tab = tab ?? browser.active {
-            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, spread: spread, buttonWidth: buttonWidth, iconSize: iconSize) // [savannah]
+            Wheel(browser: browser, tab: tab, nav: tab.nav, vertical: vertical, spread: spread, gap: gap, buttonWidth: buttonWidth, iconSize: iconSize) // [savannah]
         } else {
             // Nowhere to go and nothing to reload: the doors stay in place,
             // greyed, so the row doesn't shift when a tab arrives.
-            Helm.stack(vertical, spread: spread) {
+            Helm.stack(vertical, spread: spread, gap: gap) { // [savannah] gap
                 // [savannah] arrows, not chevrons, at Sidebar sizing's width
                 // [savannah] begin
                 if !browser.prefs.hidesBack { Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), width: buttonWidth, iconSize: iconSize) {} }
@@ -850,8 +851,8 @@ struct Helm: View {
         }
     }
 
-    static func stack<Content: View>(_ vertical: Bool, spread: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+    static func stack<Content: View>(_ vertical: Bool, spread: Bool = false, gap: CGFloat = 4, @ViewBuilder _ content: () -> Content) -> some View { // [savannah] gap
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: gap)) // [savannah] gap (Search: 4)
         return layout {
             // The group's frame goes to each door in it, after its overlay,
             // menu and dimming: the stack shares the row out between them,
@@ -869,13 +870,14 @@ struct Helm: View {
         @ObservedObject var nav: Navigation
         var vertical = false
         var spread = false
+        var gap: CGFloat = 4 // [savannah]
         let buttonWidth: CGFloat // [savannah]
         let iconSize: CGFloat? // [savannah]
 
         var body: some View {
             let back = !tab.isBlank && nav.canGoBack
             let forward = !tab.isBlank && nav.canGoForward
-            Helm.stack(vertical, spread: spread) {
+            Helm.stack(vertical, spread: spread, gap: gap) { // [savannah] gap
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
                     Door(icon: CleanLook.door(back: true, clean: CleanLook.on(browser.prefs)), help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }, width: buttonWidth, iconSize: iconSize) { // [savannah]

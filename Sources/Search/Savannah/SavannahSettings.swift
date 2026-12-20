@@ -1,7 +1,7 @@
 import Foundation
 
 // [savannah] Savannah's part of Settings' index: the rows Search doesn't
-// have (Spoof Mode, Arc mode, Glass tuning, Sidebar sizing), the few of Search's rows
+// have (Spoof Mode, Page on a card, Glass tuning, Sidebar sizing), the few of Search's rows
 // savannah says differently, and the name. SettingsIndex keeps Search's rows
 // as Search writes them and calls in here from five tagged lines: `groups`,
 // `items`, `applies`, `needs`, and the bench's `values` and `apply`.
@@ -34,7 +34,7 @@ enum SavannahSettings {
     /// Rows that go after a row of Search's.
     private static let beside: [(SettingsItem, after: String)] = [
         (SettingsItem(id: QuitAgain.key, group: "browser", icon: "command",
-                      title: "Press ⌘Q twice to quit", detail: "The first ⌘Q says to press it again, as in Chrome",
+                      title: "Press ⌘Q twice to quit", detail: "The first ⌘Q asks for a second, so a slip doesn't close every window",
                       more: "A single ⌘Q, pressed by mistake for ⌘W or ⌘A, no longer closes every window: it puts up Press ⌘Q again to quit, and a second ⌘Q while that is up quits. Holding ⌘Q down doesn't count as twice. Quit from the menu or the Dock still quits at once.",
                       keys: [QuitAgain.key], words: ["quit", "cmd q", "command q", "twice", "again", "chrome", "accident", "mistake"]),
          after: "quit.confirm"),
@@ -44,44 +44,58 @@ enum SavannahSettings {
                       keys: [SavannahEngine.key], words: ["chromium", "chrome", "webkit", "rendering"]),
          after: "general.default"),
         (SettingsItem(id: "look.arc", group: "window", icon: "sparkles",
-                      title: "Arc mode", detail: "Tabs in a column, the page on a soft card, the window in colour",
-                      more: "How the window looks, drawn the way Arc, Zen and Dia draw theirs: the tab you're on raised off the column, the pinned squares as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. It changes the look only: for how Arc behaves, see Coming from Arc? in Spaces & Pins.",
+                      title: "Page on a card", detail: "Tabs down the side, the page raised on a soft card, the window in colour",
+                      more: "How the window looks: the tab you're on raised off the column, the pinned squares as tiles, roomier rows, a gradient where a space has no colour of its own. Turning it on puts the tabs on the left and the page on a card; turning it off puts back what was there. With Liquid Glass on, the rows and tiles are glass. It changes the look only.",
                       keys: [ArcMode.key],
-                      words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"]),
+                      words: ["arc", "zen", "dia", "theme", "look", "style", "vertical tabs", "card", "gradient", "colour", "color", "favorites", "essentials"],
+                      findOnly: true), // chosen by its picture at the page's top (LookShowcase)
          after: "tabs.layout"),
         (SettingsItem(id: CleanLook.key, group: "window", icon: "rectangle.leadinghalf.inset.filled",
-                      title: "Clean look", detail: "A roomy sidebar on Liquid Glass, with chevrons and a dashed line",
+                      title: "Roomy sidebar", detail: "More room around the rows, chevrons at the far end, a dashed line under the pins",
                       more: "The sidebar drawn plainly and roomily: the window's buttons set in from the corner with the sidebar's button beside them, back, forward and reload at the far end as chevrons, the site alone in the address bar with its buttons under the pointer, a dashed line between the pinned tiles and the tabs, and New Tab on top. With Liquid Glass on, the address bar, the tiles and the tab you're on are glass. Turning it off puts back what it changed.",
                       keys: [CleanLook.key],
-                      words: ["clean", "simple", "minimal", "ardia", "dia", "arc", "glass", "liquid glass", "spacing", "roomy", "chevrons", "theme", "look", "style", "dashed"]),
+                      words: ["clean", "simple", "minimal", "ardia", "dia", "arc", "glass", "liquid glass", "spacing", "roomy", "chevrons", "theme", "look", "style", "dashed"],
+                      findOnly: true), // chosen by its picture at the page's top (LookShowcase)
          after: "look.arc"),
         (SettingsItem(id: ArdiaLook.key, group: "window", icon: "paintbrush.pointed",
-                      title: "Ardia look", detail: "Ardia's glass and row sizes, softer titles that fade out at their end",
-                      more: "The window's glass as Ardia's sidebar: what is behind the window blurred hard, toned down and a little smoky, so the desktop's colours come through soft. Titles other than the tab you're on are a little softer, and a long one fades out at its end instead of ending in an ellipsis. A press on a tab springs back as Ardia's does. Turning it on sets Glass tuning to its Ardia look and Sidebar sizing to Ardia's sizes (rows 34 points tall and 3 apart, 16-point icons, 41-point pinned tiles); change either after as you like.",
+                      title: "Soft sidebar", detail: "Taller rows, softer titles that fade out at their end, a springy press",
+                      more: "Titles other than the tab you're on are a little softer, and a long one fades out at its end instead of ending in an ellipsis. A press on a tab springs back. Turning it on sets Sidebar sizing to its sizes (rows 34 points tall and 3 apart, 16-point icons, 41-point pinned tiles), Glass tuning to its Smoky look and Glass to Smoky glass; change any of them after as you like.",
                       keys: [ArdiaLook.key],
                       words: ["ardia", "dia", "arc", "glass", "blur", "smoky", "sizes", "fade", "look", "style", "theme"]),
          after: CleanLook.key),
+        (SettingsItem(id: ArdiaGlass.key, group: "window", icon: "smoke",
+                      title: "Smoky glass", detail: "A soft, dark blur tinted by the space's colours. Each space can choose its own",
+                      more: "The Mac's darkest blur of what is behind the window, a smoky base, then the space's colours as much as its Intensity and Pass-through blur say, and its grain. A space's Colour… sets those two, and Glass: Smoky or the Glass style above, for that space alone. Off, spaces that haven't chosen wear the Glass style, with Transparency and Glass tuning.",
+                      keys: [ArdiaGlass.key],
+                      words: ["ardia", "smoky", "glass", "blur", "intensity", "pass-through", "material", "transparency", "dark"],
+                      parent: "window.glass"),
+         after: "window.glass.style"),
+        (SettingsItem(id: CardGap.key, group: "window", icon: "rectangle.inset.filled",
+                      title: "Space around the page", detail: "How far the page sits from the window's edges and the sidebar",
+                      keys: [CardGap.key],
+                      words: ["border", "gap", "margin", "padding", "edge", "inset", "card", "page", "webview", "thin", "small"]),
+         after: ArdiaLook.key),
         (SettingsItem(id: MenuIcons.key, group: "window", icon: "contextualmenu.and.cursorarrow",
                       title: "Icons in right-click menus", detail: "A symbol beside each item, in every menu a right-click brings up",
                       more: "The tabs', the pins', the sidebar's and the page's menus each show a symbol beside every item, so the one you want is found at a glance. The menu bar's menus are left as the Mac draws them.",
                       keys: [MenuIcons.key],
                       words: ["menu", "context menu", "right click", "icons", "symbols", "clean", "simple"]),
-         after: CleanLook.key),
+         after: CardGap.key),
         (SettingsItem(id: GreyLights.key, group: "window", icon: "circle.grid.3x3.circle",
-                      title: "Grey traffic lights", detail: "The window's close, minimise and zoom buttons grey until the pointer is on them",
+                      title: "Grey window buttons", detail: "Close, minimise and zoom stay grey until the pointer is on them",
                       keys: [GreyLights.key],
                       words: ["traffic lights", "window buttons", "close", "minimize", "minimise", "zoom", "grey", "gray", "colour", "color"]),
          after: MenuIcons.key),
         (SettingsItem(id: FloatingAddress.id, group: "window", icon: "macwindow.and.cursorarrow",
-                      title: "Clicking the address opens the floating field",
-                      detail: "As in Zen: the address over the page, chosen, to type over",
+                      title: "Floating address field",
+                      detail: "A click on the address opens it over the page, ready to type over",
                       more: "A click on the address bar, or ⌘L, brings up the floating field in the middle of the page with the page's address chosen. Type to search or go somewhere else, and Return goes there in the same tab; Escape puts it away. Off, the address is edited where it stands, with its suggestions under it.",
                       keys: [FloatingAddress.key],
                       words: ["zen", "arc", "address bar", "url bar", "url", "floating", "command bar", "cmd l", "click", "popup", "centre", "center", "liquid glass"],
                       parent: "address.shown"),
          after: "address.place"),
         (SettingsItem(id: AddressGlow.key, group: "window", icon: "sparkle",
-                      title: "Glow when a page loads", detail: "Show a soft glow around the address bar while a page loads",
+                      title: "Glow while loading", detail: "A soft glow around the address bar while a page loads",
                       keys: [AddressGlow.key], words: ["address bar", "glow", "loading"], parent: "address.shown"),
          after: FloatingAddress.id),
         (SettingsItem(id: WelcomeStyle.key, group: "window", icon: "sun.horizon",
@@ -90,48 +104,54 @@ enum SavannahSettings {
          after: GreyLights.key),
         (SettingsItem(id: CleanCopy.key, group: "links", icon: "link.badge.plus",
                       title: "Copy links without trackers", detail: "⇧⌘C and Copy as Markdown Link leave out what only tracks a click",
-                      more: "As Dia copies: the address you copy loses the parameters that only say where a click came from, like utm_source or fbclid, and the line that says it was copied says so too. Anything that might matter to the page stays, and an address with a signature is copied as it is.",
+                      more: "The address you copy loses the parameters that only say where a click came from, like utm_source or fbclid, and the line that says it was copied says so too. Anything that might matter to the page stays, and an address with a signature is copied as it is.",
                       keys: [CleanCopy.key],
                       words: ["copy", "link", "url", "address", "clean", "trackers", "tracking", "utm", "fbclid", "dia", "markdown", "privacy"]),
          after: "links.little.tabs"),
         (SettingsItem(id: SelectionSearch.key, group: "links", icon: "text.magnifyingglass",
                       title: "Search button on selected words", detail: "Select words on a page and a Search button comes up over them",
-                      more: "As in Dia and Arc: select some words with the mouse and a small Search button comes up over them, on dark glass. A click searches them with your search engine in a new tab. It goes again with the selection, or on a click, a key or a scroll. Words in a field you type in are left alone.",
+                      more: "Select some words with the mouse and a small Search button comes up over them, on dark glass. A click searches them with your search engine in a new tab. It goes again with the selection, or on a click, a key or a scroll. Words in a field you type in are left alone.",
                       keys: [SelectionSearch.key],
                       words: ["select", "selection", "highlight", "search", "look up", "lookup", "words", "text", "dia", "arc", "popup", "bubble"]),
          after: CleanCopy.key),
         (SettingsItem(id: "window.glass.tuning", group: "window", icon: "slider.horizontal.3",
-                      title: "Glass tuning (Experimental)", detail: "Set the glass's own blur, saturation, brightness and colour. Not finished yet",
+                      title: "Glass tuning", detail: "Experimental: the glass's own blur, saturation, brightness and colour",
                       keys: [GlassTune.onKey],
                       words: ["glass", "liquid glass", "blur", "saturation", "brightness", "colour", "color", "tint", "customize", "experimental", "beta"],
                       parent: "window.glass"),
          after: "window.glass.grain"),
         (SettingsItem(id: "sidebar.sizing", group: "tablook", icon: "slider.horizontal.3",
-                      title: "Sidebar sizing (Experimental)", detail: "Set the sidebar's own sizes in points. Not finished yet",
+                      title: "Sidebar sizing", detail: "Experimental: the sidebar's own sizes, in points",
                       keys: [SidebarMeasure.onKey],
                       words: ["size", "width", "height", "spacing", "density", "customize", "experimental", "beta"]),
          after: "tabs.liquid.pins"),
+        (SettingsItem(id: TabGlow.key, group: "tablook", icon: "light.max",
+                      title: "Glowing tab highlight", detail: "The tab you're on lit in soft white, with a fine edge and a glow",
+                      more: "The tab you're on stands on a soft white, with a hairline edge and a faint glow beneath it, and the light glides from tab to tab as you move. It takes the place of the Liquid Glass tab's pane and the grey. Pinned squares keep their own look.",
+                      keys: [TabGlow.key],
+                      words: ["highlight", "selected", "current tab", "active tab", "glow", "light", "white", "ardia", "row"]),
+         after: "tabs.liquid"),
         (SettingsItem(id: SideGlass.key, group: "tablook", icon: "square.stack.3d.up",
-                      title: "Liquid Glass sidebar", detail: "The address bar, pinned squares and the tab you're on as panes of glass",
+                      title: "Glass in the sidebar", detail: "The address bar, pinned squares and the tab you're on as panes of glass",
                       more: "Everything in the sidebar that stood on grey stands on the Mac's own Liquid Glass: the address bar and each pinned square are clear glass, and the pinned square and the tab you're on are the fuller glass, with a breath of white. Only while the window is Liquid Glass, with titles in the column.",
                       keys: [SideGlass.key],
                       words: ["glass", "liquid glass", "sidebar", "pins", "pinned", "favourites", "favorites", "address bar", "tiles", "arc", "zen", "dia", "translucent"]),
          after: "tabs.liquid.pins"),
         (SettingsItem(id: SideGlass.tintKey, group: "tablook", icon: "drop.halffull",
-                      title: "Glass tint", detail: "How much tint lies on the sidebar's glass, as Ardia's Glass tint",
+                      title: "Glass tint", detail: "How strongly the sidebar's glass is tinted",
                       keys: [SideGlass.tintKey],
                       words: ["glass", "tint", "amount", "opacity", "ardia", "liquid glass"],
                       parent: SideGlass.key),
          after: SideGlass.key),
         (SettingsItem(id: TabHoverCard.key, group: "pins", icon: "rectangle.and.hand.point.up.left",
-                      title: "Tab hover card", detail: "Rest the pointer on a tab for its site, with Pin, Bookmark and Split",
-                      more: "As Ardia's: after the pointer rests on a tab in the sidebar for a moment, a card beside the sidebar shows its icon, title and site, with buttons to pin it, bookmark it and open it in split view. Move onto the card to use it. It takes the place of Preview every tab on hover for rows; pinned squares keep their preview.",
+                      title: "Tab card on hover", detail: "Rest the pointer on a tab for its site, with Pin, Bookmark and Split",
+                      more: "After the pointer rests on a tab in the sidebar for a moment, a card beside the sidebar shows its icon, title and site, with buttons to pin it, bookmark it and open it in split view. Move onto the card to use it. It takes the place of Preview every tab on hover for rows; pinned squares keep their preview.",
                       keys: [TabHoverCard.key],
                       words: ["hover", "card", "preview", "peek", "ardia", "pin", "bookmark", "split", "tooltip"]),
          after: "tabs.preview"),
         (SettingsItem(id: GroupsAmongTabs.key, group: "tablook", icon: "square.stack",
                       title: "Tab groups among the tabs", detail: "Under the dashed line, each on a card of its own, not up with the pins",
-                      more: "A group lies under the line and over the New Tab row, as Dia and Chrome keep groups with the tabs, set apart by a soft card, a rail down its tabs in its colour and a dot by its name. Folded, it shows its tabs' icons and how many there are. Clear still keeps it. Off, groups stand above the line with the pins.",
+                      more: "A group lies under the line and over the New Tab row, with the tabs, set apart by a soft card, a rail down its tabs in its colour and a dot by its name. Folded, it shows its tabs' icons and how many there are. Clear still keeps it. Off, groups stand above the line with the pins.",
                       keys: [GroupsAmongTabs.key],
                       words: ["groups", "tab groups", "folders", "dia", "chrome", "pins", "pinned", "line", "sidebar"]),
          after: "sidebar.sizing"),
@@ -183,7 +203,7 @@ enum SavannahSettings {
     /// One line under Glass tuning for each knob, its colour and its reset.
     private static let tuning: [SettingsItem] = [
         SettingsItem(id: GlassLook.settingsID, group: "window", icon: "sparkles.rectangle.stack",
-                     title: "Looks", detail: "Mac, Smoky (as Ardia's sidebar), Frosted or Clear, with one click",
+                     title: "Looks", detail: "Mac, Smoky, Frosted or Clear, with one click",
                      keys: [GlassTune.settingsKey],
                      words: ["glass tuning", "glass", "preset", "look", "ardia", "smoky", "dark", "frosted", "clear", "arc", "dia"],
                      within: "window.glass.tuning"),
@@ -260,6 +280,8 @@ enum SavannahSettings {
         case SideGlass.key: return SideGlass.available(prefs)
         case SideGlass.tintKey: return SideGlass.on(prefs)
         case TabHoverCard.key: return prefs.sidebar && !prefs.sideIcons
+        case TabGlow.key: return prefs.sidebar && !prefs.sideIcons
+        case ArdiaGlass.key: return prefs.glass
         // The glass rides the sidebar as icons only too.
         case "tabs.liquid": return LiquidTab.available
         // In Settings with spaces on too, not only in a space's Colour…: it is
@@ -274,8 +296,9 @@ enum SavannahSettings {
         if item.id.hasPrefix(SidebarMeasure.idPrefix) { return "Only with Sidebar sizing on and titles in the column" }
         if item.id.hasPrefix(GlassTune.idPrefix) { return "Only with Glass and Glass tuning on" }
         switch item.id {
-        case "sidebar.sizing", CleanLook.key: return "Only with titles in the column"
+        case "sidebar.sizing", CleanLook.key, TabGlow.key: return "Only with titles in the column"
         case SideGlass.key: return "Only with Liquid Glass on and titles in the column"
+        case ArdiaGlass.key: return "Only with Glass on"
         case FloatingAddress.id, AddressGlow.key: return "Only with the address bar on"
         case "window.glass.tuning": return "Only with Glass on"
         case QuitAgain.key: return "Confirm before quitting asks instead"
@@ -304,6 +327,9 @@ enum SavannahSettings {
             QuitAgain.key: QuitAgain.wanted,
             ArdiaLook.key: ArdiaLook.wanted,
             TabHoverCard.key: TabHoverCard.wanted,
+            TabGlow.key: TabGlow.wanted,
+            CardGap.key: Double(CardGap.points),
+            ArdiaGlass.key: ArdiaGlass.wanted,
             GroupsAmongTabs.key: GroupsAmongTabs.on,
             "sidebar.glass.on": prefs.sideGlass,
             "sidebar.sizing.on": prefs.sidebarSizing,
@@ -373,6 +399,18 @@ enum SavannahSettings {
         case TabHoverCard.key:
             guard let on = value as? Bool else { return false }
             TabHoverCard.wanted = on
+            prefs.objectWillChange.send()
+        case TabGlow.key:
+            guard let on = value as? Bool else { return false }
+            TabGlow.wanted = on
+            prefs.objectWillChange.send()
+        case ArdiaGlass.key:
+            guard let on = value as? Bool else { return false }
+            ArdiaGlass.wanted = on
+            prefs.objectWillChange.send()
+        case CardGap.key:
+            guard let points = value as? Double, points.isFinite else { return false }
+            CardGap.set(CGFloat(points))
             prefs.objectWillChange.send()
         case GroupsAmongTabs.key:
             guard let on = value as? Bool else { return false }

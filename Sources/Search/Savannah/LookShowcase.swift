@@ -13,17 +13,17 @@ enum WindowLook: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .plain: return BrowserBrand.name
-        case .arc: return "Arc mode"
-        case .clean: return "Clean look"
+        case .plain: return "Classic"
+        case .arc: return "Card"
+        case .clean: return "Roomy"
         }
     }
 
     var detail: String {
         switch self {
         case .plain: return "As it comes"
-        case .arc: return "Raised tab, colour, a card"
-        case .clean: return "Roomy, glass, dashes"
+        case .arc: return "Raised tab, colour, a soft card"
+        case .clean: return "Room to breathe, glass, a dashed line"
         }
     }
 
