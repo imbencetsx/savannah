@@ -2075,9 +2075,9 @@ struct SideBar: View {
             GroupHeading(browser: browser, group: group, members: browser.tabs(in: group.id), compact: icons) // [savannah]
             groupRows(group, members: members, ghost: ghost)
         }
-        .background { if !icons { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift
+        .background { if !icons && !ardiaGroups { GroupCard(colour: group.colour, open: !members.isEmpty, heading: GroupHeading.height, corner: 9) } } // [savannah] GroupPolish.swift; none with Ardia's groups (ArdiaGroups)
         .background(alignment: .top) {
-            groupWash(group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above
+            groupWash(ardiaGroups ? nil : group.colour, coveredByCard: !icons && GroupCard.glass) // [savannah] the card is drawn above; no wash with Ardia's groups
                 .frame(height: members.isEmpty && ghost == nil
                        ? (icons ? GroupHeading.compactHeight : GroupHeading.height) : nil)
         }
@@ -2166,8 +2166,8 @@ struct SideBar: View {
                 rowItem(tab, tabs: browser.tabs, splits: browser.splits,
                         activeID: browser.activeID, interactive: true, pill: pill,
                         close: { browser.close(tab) })
-                    .padding(.leading, icons ? 0 : 14)
-                    .padding(.trailing, inset)
+                    .padding(.leading, icons ? 0 : ardiaGroups ? ArdiaGroups.indent : 14) // [savannah] Ardia's GROUP_INDENT
+                    .padding(.trailing, ardiaGroups ? ArdiaGroups.inset : inset) // [savannah] and GROUP_INSET
                     .modifier(Carried(index: index, steps: memberSteps, vertical: true,
                                       space: "rows", onDropTab: { source, point in drop(source, at: point) },
                                       groupDestination: { source, point in destination(source, at: point) },
@@ -2181,8 +2181,8 @@ struct SideBar: View {
             // A pin carried over its heading goes in at the end.
             if let carried = ghost {
                 RowGhost(tab: carried, height: rowHeight, size: prefs.sideTitle)
-                    .padding(.leading, icons ? 0 : 14)
-                    .padding(.trailing, inset)
+                    .padding(.leading, icons ? 0 : ardiaGroups ? ArdiaGroups.indent : 14) // [savannah] Ardia's GROUP_INDENT
+                    .padding(.trailing, ardiaGroups ? ArdiaGroups.inset : inset) // [savannah] and GROUP_INSET
             }
         }
         // With icons only, the group's tiles held by a thin bracket in the
@@ -2191,6 +2191,8 @@ struct SideBar: View {
             if icons && !members.isEmpty { IconGroupBracket(folded: group.collapsed).offset(x: -6) }
         }
     }
+
+    private var ardiaGroups: Bool { !icons && ArdiaGroups.on(prefs) } // [savannah] ArdiaGroups.swift
 
     private func groupRowInset(_ group: TabGroup) -> CGFloat {
         !icons && Spaces.wash(group.colour, dark: colourScheme == .dark) != nil ? Self.groupInset : 0

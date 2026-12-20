@@ -9,6 +9,11 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Tab groups as Ardia's, with the Ardia look: each heading a folder in the
+  group's colour with its name and a chevron, a row tall, an x on hover that
+  closes the group, and its tabs set in under it; no box round it, the
+  colour is the folder's alone. Folded, it still shows the page you're on; a press puts that
+  away, the next opens the group.
 - Settings opens in a window of its own, a native Mac one like System
   Settings: a sidebar of sections with Find a setting at the top, plain
   icons, the page's title in the toolbar, Mac switches, and ⌘W or Escape to
