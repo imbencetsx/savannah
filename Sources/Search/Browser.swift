@@ -12363,6 +12363,21 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         }, drop: { decisionHandler(.deny) })
     }
 
+    // [savannah] begin: a Chromium page's camera or microphone on the same card (ChromiumCapture.swift)
+    func showCaptureCard(_ card: CaptureAsk, for tab: Tab, key: String, revision: UInt,
+                         media: (type: WKMediaCaptureType, site: String, shy: Bool),
+                         decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        guard media.shy || revision == CaptureChoices.revision(for: "capture." + key) else { return decisionHandler(.deny) }
+        guard !permissionBusy else { return decisionHandler(.deny) }
+        decide = decisionHandler
+        decideTab = tab
+        askedAbout = media.shy ? "" : key
+        askedRevision = media.shy ? nil : revision
+        askedMedia = media
+        asking = card
+    }
+    // [savannah] end
+
     /// navigator.permissions.query({name: 'camera' | 'microphone'}): denied
     /// when Search would refuse the site, prompt otherwise — a site Search
     /// lets straight in included, except on Meet's page (below). WebKit itself says "granted" once the page

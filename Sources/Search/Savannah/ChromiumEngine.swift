@@ -34,6 +34,9 @@ enum SavannahEngine {
         // The extensions you installed, in Chromium too (ChromiumExtensions).
         configuration.isOffscreenRenderingEnabled = true // Extension popovers only.
         ChromiumExtensions.start(&configuration)
+        // A test run's camera and microphone are Chromium's own fakes: no
+        // device of the Mac, and no question from macOS (ChromiumCapture).
+        if Store.testing { configuration.extraCommandLineSwitches.updateValue(nil, forKey: "use-fake-device-for-media-stream") }
         do {
             try CefRuntime.shared.initialize(configuration: configuration)
         } catch {
@@ -452,6 +455,12 @@ final class ChromiumPage: CefPageDelegate {
     func page(_ page: CefPage, renderProcessDidTerminate reason: CefTerminationReason) {
         tab?.noisy = false
         tab?.showConnectionFailure("The Chromium page stopped responding. Reload to try again.")
+    }
+
+    /// The camera or the microphone, asked on Search's card (ChromiumCapture).
+    func page(_ page: CefPage, decidePermissionFor request: CefPermissionRequest) async -> CefPermissionDecision {
+        guard !isClosing, let tab else { return .deny }
+        return await ChromiumCapture.decide(request, in: tab)
     }
 
     func page(_ page: CefPage, decidePolicyFor navigation: CefNavigationAction) -> CefNavigationDecision {
