@@ -3624,6 +3624,7 @@ final class Bench {
                     answer(["error": "settings set ID VALUE: unknown id or value"]); return
                 }
             }
+            if let row = request["go"] as? String { NotificationCenter.default.post(name: SettingsLook.probeGo, object: row) } // [savannah] Settings to that row
             var reply: [String: Any] = ["values": SettingsIndex.values(browser.prefs),
                                         "settingsPage": browser.settingsPage.rawValue]
             if let words = request["find"] as? String {

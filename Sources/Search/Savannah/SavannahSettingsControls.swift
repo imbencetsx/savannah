@@ -81,13 +81,7 @@ struct SavannahSettingsControl: View {
             Switch(on: Binding(get: { ArdiaGlass.wanted },
                                set: { on in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, on, to: prefs) } }))
         case CardGap.key:
-            Picker("Space around the page", selection: Binding(get: { Double(CardGap.points) },
-                                                     set: { points in withAnimation(Motion.quick) { _ = SavannahSettings.apply(id, points, to: prefs) } })) {
-                ForEach(CardGap.choices, id: \.points) { choice in Text(choice.name).tag(Double(choice.points)) }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
+            CardGapPictures(prefs: prefs)
         case SideGlass.tintKey:
             HStack(spacing: 10) {
                 Slider(value: Binding(get: { SideGlass.tintAmount },
@@ -149,7 +143,7 @@ struct SavannahSettingsControl: View {
         case GlassTune.resetID:
             Pill("Reset") { prefs.glassTune = .standard }
         case GlassLook.settingsID:
-            GlassLookPicker(current: prefs.glassTune) { prefs.glassTune = $0.tune }
+            GlassLookTiles(current: prefs.glassTune) { prefs.glassTune = $0.tune }
         case GlassTune.tintID:
             ColorPicker("Glass colour", selection: Binding(
                 get: { prefs.glassTune.tintColour },

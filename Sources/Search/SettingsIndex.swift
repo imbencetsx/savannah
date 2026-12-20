@@ -65,7 +65,7 @@ struct SettingsItem: Identifiable {
 enum SettingsIndex {
     // MARK: - groups
 
-    static let groups: [SettingsGroup] = [
+    static let groups: [SettingsGroup] = SavannahSettings.placed([ // [savannah] its groups among Search's
         .init(id: "browser", page: .general, title: "Your browser", icon: "globe.desk"),
         .init(id: "devices", page: .general, title: "Sync and other devices", icon: "icloud"),
         .init(id: "downloads", page: .general, title: "Downloads", icon: "arrow.down.circle"),
@@ -112,7 +112,7 @@ enum SettingsIndex {
 
         // Drawn by ExtensionsPage itself; here so the find field reaches it.
         .init(id: "extensions", page: .extensions, title: "Installed", icon: "puzzlepiece.extension"),
-    ] + SavannahSettings.groups // [savannah]
+    ]) // [savannah]
 
     static func group(_ id: String) -> SettingsGroup? { groups.first { $0.id == id } }
     static func groups(of page: SettingsPanel.Page) -> [SettingsGroup] { groups.filter { $0.page == page } }

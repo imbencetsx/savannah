@@ -9,6 +9,14 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Settings in Ardia's manner: each section a coloured tile in the sidebar,
+  the one open filled in the Mac's accent colour, a bold title, bold
+  headings over grouped cards on a soft pane, rows without icons, and every
+  choice marked in the accent colour. Glass has a group of its own on
+  Appearance, picked by live pictures (Off, Frosted, Liquid Glass, Smoky)
+  with Transparency, Glass tuning (its looks as pictures too), Glass in the
+  sidebar and Glass on pinned squares under them. The tab you're on (Grey,
+  Liquid Glass, Glow) and Space around the page are pictures too.
 - savannah updates itself from its GitHub releases: it looks at launch and
   every hour, downloads the newest disk image, checks it against a file
   signed with savannah's release key and swaps the new build in; Restart to
