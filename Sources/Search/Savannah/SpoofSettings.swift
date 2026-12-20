@@ -7,6 +7,10 @@ struct SpoofSettings: Codable, Equatable, Hashable, Sendable {
 
     var focusVisibility = true
     var fullscreen = true
+    /// With the fullscreen lock: the page held at the display's full-screen
+    /// resolution and shape all the time, as in oasis, not only while it
+    /// shares (Spoof.swift, SpoofLock). Off unless turned on.
+    var resolutionLock = false
     var keyboard = true
     var clipboardEvents = true
     var rightClick = true
@@ -33,6 +37,7 @@ struct SpoofSettings: Codable, Equatable, Hashable, Sendable {
         }
         focusVisibility = flag(.focusVisibility)
         fullscreen = flag(.fullscreen)
+        resolutionLock = flag(.resolutionLock, defaultValue: false)
         keyboard = flag(.keyboard)
         clipboardEvents = flag(.clipboardEvents)
         rightClick = flag(.rightClick)

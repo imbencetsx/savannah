@@ -110,7 +110,8 @@ Feature changes apply to open pages at once, frames included, without a reload.
 | Feature | What websites see |
 | --- | --- |
 | Focus & document visibility | The page is always visible and focused; blur/focus, visibility and the pointer leaving the page are hidden. |
-| Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden; when the share ends it goes back to the window's size. Real fullscreen requests still work. |
+| Fullscreen lock | The page always reports fullscreen. While the tab is screen sharing, it is laid out at your display's full-screen size and drawn scaled to fit the window (letterboxed), so screen, window, viewport and root-element sizes match a full-screen browser and never change, and resize events are hidden. Real fullscreen requests still work. |
+| Resolution lock (with Fullscreen lock; off by default) | As in oasis, the page is held that way all the time, not only while sharing, in or out of full screen. The display is taken when the page is first locked and kept, through a share too, until Spoof Mode or its settings change. |
 | Selective keyboard listener filtering | Plain keys reach the page, in text boxes or not (typing, Space, the arrows, a player's own keys); shortcuts held with ⌘, ⌃ or ⌥, a modifier on its own and the function keys stay hidden. |
 | Clipboard event protection | Copy, cut and paste events are hidden from page scripts. |
 | Force enable right-click menu | Pages cannot block the context menu. |
@@ -136,11 +137,16 @@ HTTPS page. Spoof Mode is best effort.
 ### Type Clipboard
 
 **Edit › Type Clipboard** (`⌃⌘V`) types the clipboard into the focused field one
-character at a time on a website with Spoof Mode enabled. With the default
-shortcut, press `⌘9` or `⌃⌘9` in a page field to start or stop typing. Outside
-the field, `⌘9` keeps its tab or space action. Any other key or click stops
-typing. Adjust the speed in Settings › Spoof Mode. In OneNote the text goes
-in all at once to keep it in order when the editor resets its caret.
+character at a time, on any website, Spoof Mode on for it or not. With the
+default shortcut, press `⌘9` or `⌃⌘9` in a page field to start or end typing.
+Outside the field, `⌘9` keeps its tab or space action. Any other key or click,
+or the field losing focus, pauses typing. While it runs, a row above the space
+buttons at the sidebar's foot shows how far it has got, with Pause or Resume
+and an X that ends it; Resume brings the tab back, focuses the field and goes
+on where it stopped. Set the speed on the slider in Settings › Spoof Mode
+(Slow, Normal, Fast and Faster marked, anything between); it applies while
+typing too. In OneNote the text goes in all at once to keep it in order when
+the editor resets its caret.
 
 ### New tab
 

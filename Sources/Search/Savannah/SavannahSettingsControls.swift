@@ -22,6 +22,7 @@ struct SavannahSettingsControl: View {
     /// shows for them, as they stand, rather than Always on.
     nonisolated(unsafe) static let spoofFeatures: [String: WritableKeyPath<SpoofSettings, Bool>] = [
         "spoof.stayActive": \.stayActive, "spoof.focus": \.focusVisibility, "spoof.fullscreen": \.fullscreen,
+        "spoof.resolutionLock": \.resolutionLock,
         "spoof.keyboard": \.keyboard, "spoof.clipboard": \.clipboardEvents, "spoof.rightClick": \.rightClick,
         "spoof.selection": \.selection, "spoof.screenshare": \.screenshare, "spoof.cursor": \.screenshareCursor,
         "spoof.drm": \.drm, "spoof.os": \.osPlatform, "spoof.browser": \.browserIdentity,
@@ -183,6 +184,9 @@ private struct SpoofFeatureSwitch: View {
     var body: some View {
         Switch(on: Binding(get: { store.settings[keyPath: feature] },
                            set: { store.settings[keyPath: feature] = $0 }))
+            // Resolution lock is Fullscreen lock's: greyed out without it.
+            .disabled(feature == \SpoofSettings.resolutionLock && !store.settings.fullscreen)
+            .opacity(feature == \SpoofSettings.resolutionLock && !store.settings.fullscreen ? 0.42 : 1)
     }
 }
 

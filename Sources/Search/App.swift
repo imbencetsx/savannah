@@ -1365,7 +1365,7 @@ struct ContentView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder private var dressed: some View { // [savannah] Search: var body: some View {
         let _ = Bench.count("content")
         window_
             // The column folded away, and out again at the edge (see Fold.swift).
@@ -1440,15 +1440,7 @@ struct ContentView: View {
             .environment(\.washAmount, ExactColour.washAmount(browser)) // [savannah] full screen, the colour as the glass wears it
             // The live tab as a pane of Liquid Glass, where the Mac has it.
             .environment(\.liquidTabs, browser.prefs.liquidTabs && LiquidTab.available)
-            .environment(\.sideGlass, SideGlass.on(browser.prefs)) // [savannah] Liquid Glass sidebar
-            .modifier(SideGlassOpacity(space: browser.space.id)) // [savannah] the space's glass controls
-            .environment(\.hoverAccent, SideGlass.hoverAccent(browser.wash)) // [savannah] shared by the row and its card
-            .modifier(TabGlow.Surroundings(look: browser.wash, space: browser.washSpace.id, appDark: appScheme == .dark, surface: { [browser] in TabGlow.Surface.of(browser, space: $0) }, mix: browser.washMix)) // [savannah] the lit tab's colours, as Ardia works them out, the swipe's too
-            .environment(\.sideGlassTab, browser.active) // [savannah] the pane's favicon colour
-            .environment(\.cleanLook, CleanLook.on(browser.prefs)) // [savannah] Clean look
-            .environment(\.popupTint, ToastTint.colour(for: browser)) // [savannah] popups tinted the space's colour (PopupGlass)
-            .environment(\.popupAmount, ExactColour.popupAmount(browser)) // [savannah] as much of it as the window's glass wears (PaneGlass)
-            .environment(\.popupLiquid, browser.glassy && browser.prefs.glassStyle.usesLiquidGlass) // [savannah] Liquid Glass popups on a Liquid Glass window
+            .modifier(WindowLooks(browser, appDark: appScheme == .dark)) // [savannah] Liquid Glass sidebar, the lit tab, Clean look, tinted popups (WindowLooks.swift)
             // The field comes on its spring, and goes quickly: once Return
             // is pressed the page is on its way, and the field is not what
             // there is to watch.
@@ -1499,6 +1491,13 @@ struct ContentView: View {
                 guard sideOnRight else { return }
                 DispatchQueue.main.async { Lights.refresh(window); measureLights() }
             }
+    // [savannah] begin: Search's body chain in two, too long for Swift 6.3 to
+    // type-check whole; the rest of it below, as Search has it.
+    }
+
+    var body: some View {
+        dressed
+    // [savannah] end
             // [savannah] GreyLights stand in for the window's buttons all the
             // time, not only while away (Search's RestingLights came up here). // [savannah]
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in

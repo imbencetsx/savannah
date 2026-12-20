@@ -19,6 +19,26 @@ struct WebViewCaptureFraming: Sendable {
         height = max(2, Int(contentSize.height * scale))
     }
 
+    /// The page drawn over the whole canvas: under Spoof Mode's fullscreen
+    /// lock the view always has the canvas's shape, whatever its size, so
+    /// it is scaled to fill rather than anchored and cropped. `cursorScale`:
+    /// canvas pixels to one of the view's points.
+    func imageFilling(_ image: CGImage, cursor: WebViewCaptureCursor?, cursorScale: CGFloat) -> CGImage? {
+        guard let context = CGContext(data: nil, width: width, height: height,
+                                      bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        if let cursor {
+            let origin = CGPoint(x: (cursor.position.x - cursor.hotSpot.x) * cursorScale,
+                                 y: CGFloat(height) - (cursor.position.y - cursor.hotSpot.y + cursor.size.height) * cursorScale)
+            context.draw(cursor.image, in: CGRect(origin: origin,
+                size: CGSize(width: cursor.size.width * cursorScale, height: cursor.size.height * cursorScale)))
+        }
+        return context.makeImage()
+    }
+
     func scaledSourceSize(_ size: CGSize) -> CGSize {
         CGSize(width: max(2, Int(size.width * scale)), height: max(2, Int(size.height * scale)))
     }

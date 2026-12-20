@@ -99,8 +99,9 @@ enum MenuIcons {
             item.image = image
         }
         // From macOS 27 the Mac hides a menu item's picture unless the item
-        // asks for it to be seen.
-        if #available(macOS 27, *), item.preferredImageVisibility != .visible { item.preferredImageVisibility = .visible }
+        // asks for it to be seen. Through Search's own helper (MenuImages.swift),
+        // which leaves it out where the macOS 27 SDK isn't there to build with.
+        if !item.drawsImage { item.showImageAlways() }
     }
 
     private static func inMenuBar(_ menu: NSMenu) -> Bool {
