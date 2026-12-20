@@ -181,8 +181,6 @@ extension View {
 }
 
 extension EnvironmentValues {
-    /// Whether the look cards stand on panes of glass, as on the welcome.
-    @Entry var glassCards = false
     /// Whether glass is left as the flat ground it would stand on (the
     /// welcome, in its plain monochrome look: WelcomeStyle).
     @Entry var plainGlass = false

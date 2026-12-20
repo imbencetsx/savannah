@@ -73,13 +73,11 @@ struct WelcomeLooks: View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 8) {
                 SerifHeading(text: "Make it yours.")
-                Text("Pick how the window looks. All of it can be changed any time in Settings › Appearance.")
+                Text("Pick light or dark and a colour. All of it can be changed any time in Settings › Appearance.")
                     .font(.system(size: 13.5))
                     .foregroundStyle(WelcomeContrast.detail)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LookChoices(prefs: prefs)
-                .environment(\.glassCards, true)
             VStack(alignment: .leading, spacing: 8) {
                 label("Colour")
                 WelcomeColour(browser: browser)

@@ -363,6 +363,10 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- One look, Roomy: the Classic, Card and Roomy pictures are gone from
+  Settings › Appearance and the welcome, and so are the Page on a card and
+  Roomy sidebar switches. Roomy is the default and stays on.
+
 - A new savannah starts as its maker's is set up: Ardia's look and glass,
   Liquid Glass as clear as it goes, the first space Smoky, the sidebar on the
   right at 248 points, the clean look's sizes (now the ones set by hand in
