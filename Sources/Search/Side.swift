@@ -471,7 +471,7 @@ struct SideBar: View {
             }
             .padding(.bottom, CGFloat(browser.players.count) * (rowHeight + SideBar.playerGap)
                      + (!icons ? agentCards : 0)
-                     + (updateHere ? rowHeight + SideBar.playerGap : 0)
+                     + (updateHere ? rowHeight + SideBar.playerGap : 0) // [savannah] its ) after Type Clipboard's row
                      + (typingHere ? rowHeight + SideBar.playerGap : 0)) // [savannah]
 
             VStack(spacing: 0) {
