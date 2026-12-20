@@ -207,7 +207,7 @@ final class WhatsNewTests: XCTestCase {
         prefs.handoff = false
         let first = WhatsNew.worthALook(prefs, store)
         XCTAssertTrue(first.contains("handoff"))
-        XCTAssertEqual(first.contains("icloud"), !ICloudSync.shared.on && !Sync.shared.on)
+        XCTAssertFalse(first.contains("icloud")) // [savannah] no iCloud
         for id in first { XCTAssertNotNil(SettingsIndex.item(id), id) }
         XCTAssertEqual(WhatsNew.toggles.filter(\.lead).compactMap(\.settingsID), ["icloud", "handoff"])
         // Turned on: not offered.

@@ -1240,7 +1240,7 @@ extension Browser {
         guard let space = spaces.first(where: { $0.id == id }) else { return }
         if id == Space.firstID, !shared {
             Ask.tell("“\(space.name)” Stays Signed In",
-                     detail: "It is the first space, where Search keeps the sign-ins it had before spaces. Make a space of its own to start signed out, with its own cookies.")
+                     detail: "It is the first space, where \(BrowserBrand.name) keeps the sign-ins it had before spaces. Make a space of its own to start signed out, with its own cookies.") // [savannah] its name
             return
         }
         guard Spaces.ownsStore(id) != !shared else { return }
@@ -2402,7 +2402,7 @@ enum Ask {
     static func newBookmark(title: String, address: String, invalid: Bool, then: @escaping (String, String) -> Void) {
         let alert = NSAlert()
         alert.messageText = "New Bookmark"
-        if invalid { alert.informativeText = "Enter an address Search can open, such as https://example.com." }
+        if invalid { alert.informativeText = "Enter an address \(BrowserBrand.name) can open, such as https://example.com." } // [savannah] its name
 
         let nameField = NSTextField(frame: NSRect(x: 0, y: 32, width: 260, height: 24))
         nameField.placeholderString = "Name (optional)"

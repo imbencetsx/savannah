@@ -120,14 +120,16 @@ struct WelcomePanel: View {
     private var devices: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 14) {
+                if SavannahSettings.iCloud { // [savannah] no iCloud
                 Choice("Sync with iCloud", "Open tabs, pins, spaces, bookmarks and a few settings, on your iPhone and other Macs. End-to-end encrypted, in your own iCloud.", on: $syncs, plain: true)
                 Rule(inset: 0)
+                } // [savannah] no iCloud
                 Choice("Handoff", "The page in front shows up on your iPhone and iPad.", on: $handsOff, plain: true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .realGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous), otherwise: Palette.wash) // [savannah] Search: on Palette.wash
-            Text("Nothing starts until you leave this welcome. Both are in Settings › General.")
+            Text(SavannahSettings.iCloud ? "Nothing starts until you leave this welcome. Both are in Settings › General." : "Nothing starts until you leave this welcome. It's in Settings › General.") // [savannah] no iCloud
                 .font(.system(size: 11.5))
                 .foregroundStyle(WelcomeContrast.detail) // [savannah] contrast on glass
                 .padding(.horizontal, 4)
@@ -403,7 +405,7 @@ struct WelcomePanel: View {
     }
 
     private func finish() {
-        SyncDefault.welcomeLeft(sync: syncs, handoff: handsOff, prefs: prefs, icloud: ICloudSync.shared)
+        SyncDefault.welcomeLeft(sync: syncs && SavannahSettings.iCloud, handoff: handsOff, prefs: prefs, icloud: ICloudSync.shared) // [savannah] no iCloud
         prefs.welcomed = true
         withAnimation(Motion.settle) { browser.welcoming = false }
     }

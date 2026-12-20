@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-// [savannah] Settings as Ardia has its own: each section a coloured tile
-// in the rail, the one open filled in the Mac's accent colour, bold
+// [savannah] Settings as Ardia has its own: each section's symbol in the
+// rail, the one open filled in the Mac's accent colour, bold
 // headings, grouped cards, and the choices that change how the browser
 // looks shown as small live pictures to pick from. Settings.swift calls in
 // here from tagged lines (the rail's rows, the heading, a group's top).
@@ -19,43 +19,15 @@ enum SettingsLook {
     static let probeGo = Notification.Name("savannah.settings.go")
 }
 
-extension SettingsPanel.Page {
-    /// The colour of the section's tile in the rail.
-    var tint: Color {
-        switch self {
-        case .general: return Color(red: 0.56, green: 0.56, blue: 0.58)
-        case .appearance: return Color(red: 0.0, green: 0.48, blue: 1.0)
-        case .themes: return Color(red: 0.69, green: 0.32, blue: 0.87)
-        case .tabs: return Color(red: 1.0, green: 0.58, blue: 0.0)
-        case .browsing: return Color(red: 0.2, green: 0.68, blue: 0.9)
-        case .spaces: return Color(red: 0.35, green: 0.34, blue: 0.84)
-        case .signIns: return Color(red: 0.2, green: 0.78, blue: 0.35)
-        case .passwords: return Color(red: 0.39, green: 0.39, blue: 0.4)
-        case .privacy: return Color(red: 0.04, green: 0.52, blue: 1.0)
-        case .spoof: return Color(red: 1.0, green: 0.18, blue: 0.33)
-        case .ai: return Color(red: 0.75, green: 0.35, blue: 0.95)
-        case .extensions: return Color(red: 1.0, green: 0.23, blue: 0.19)
-        case .keyboard: return Color(red: 0.5, green: 0.52, blue: 0.56)
-        case .about: return Color(red: 0.42, green: 0.47, blue: 0.55)
-        case .whatsNew: return Color(red: 1.0, green: 0.76, blue: 0.0)
-        }
-    }
-}
-
-/// A section's tile: its symbol in white on its colour, a little lighter
-/// at the top, as the Mac's own settings draw theirs.
+/// A section's symbol in the rail, plain, in the row's own ink, as the
+/// Mac's own sidebars draw theirs.
 struct SettingsPageTile: View {
     let page: SettingsPanel.Page
     var size: CGFloat = 20
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(LinearGradient(colors: [page.tint.opacity(0.85), page.tint], startPoint: .top, endPoint: .bottom))
-            .overlay {
-                Image(systemName: page.icon)
-                    .font(.system(size: size * 0.52, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+        Image(systemName: page.icon)
+            .font(.system(size: size * 0.62, weight: .medium))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -384,5 +356,34 @@ struct GlassTunePicture: View {
                 .brightness(tune.brightness * 0.6)
             Color(nsColor: GlassTune.colour(hex: tune.tint) ?? .systemBlue).opacity(tune.tintAmount * 0.8)
         }
+    }
+}
+
+/// Behind the pages: the soft pane, or in a window of its own the Mac's
+/// window ground, as System Settings has it.
+struct SettingsPaneGround: View {
+    let inWindow: Bool
+    var body: some View {
+        if inWindow { Color(nsColor: .windowBackgroundColor) } else { SettingsLook.pane }
+    }
+}
+
+/// Left out where `when` holds.
+struct SettingsDropped: ViewModifier {
+    let when: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if !when { content }
+    }
+}
+
+/// The Mac's own switch, small, named after its row for VoiceOver.
+struct NativeSwitch: View {
+    @Binding var on: Bool
+    let label: String?
+    var body: some View {
+        Toggle(label ?? "", isOn: $on)
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .controlSize(.small)
     }
 }

@@ -248,8 +248,9 @@ final class Browser: NSObject, ObservableObject {
     /// Settings, in its own tab (see InternalPages.swift). True while the
     /// window has one; set, it is shown or closed.
     var tuning: Bool {
-        get { pageTab(.settings) != nil }
+        get { pageTab(.settings) != nil || SettingsWindow.isOpen } // [savannah] or its own window
         set {
+            if SettingsWindow.take(self, opening: newValue) { return } // [savannah] in its own window
             guard newValue else { leaveSpread(.settings); return putAway(.settings) }
             // With the spaces out, in their place beside the tray instead.
             if takenBySpread(.settings) { settingsFind += 1; return }
@@ -1387,7 +1388,7 @@ final class Browser: NSObject, ObservableObject {
             return
         }
         cardsChanged &+= 1
-        announce("\(offer.title) saved in Search")
+        announce("\(offer.title) saved in \(BrowserBrand.name)") // [savannah] its name
     }
 
     func dropCardOffer() { cardOffering = nil }
@@ -2103,7 +2104,7 @@ final class Browser: NSObject, ObservableObject {
         let many = count == 1 ? "1 password" : "\(count) passwords"
         Ask.sure(
             count == 1 ? "Remove 1 Password?" : "Remove \(count) Passwords?",
-            detail: "They're taken out of your keychain. Only the passwords Search keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.",
+            detail: "They're taken out of your keychain. Only the passwords \(BrowserBrand.name) keeps are removed: password managers, other apps and other browsers keep theirs. This can't be undone.", // [savannah] its name
             confirm: "Remove",
             returnCancels: true
         ) { [weak self] in
@@ -2243,7 +2244,7 @@ final class Browser: NSObject, ObservableObject {
         } else {
             panel.allowedContentTypes = [.html, .commaSeparatedText, .plainText, .zip, .json]
             panel.prompt = "Bring In"
-            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a Search spaces or settings file (.json)."
+            panel.message = "Choose bookmarks (.html), passwords (.csv), a Safari browsing data export (.zip), or a \(BrowserBrand.name) spaces or settings file (.json)." // [savannah] its name
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if !replacing, takeSettingsFile(url) { return }
@@ -4057,12 +4058,12 @@ final class Browser: NSObject, ObservableObject {
             if prefs.bench {
                 Bench.shared.start(for: self)
             } else if prefs.benchRefused {
-                announce("“Let a script drive Search” was turned on outside Settings, and stays off")
+                announce("“Let a script drive \(BrowserBrand.name)” was turned on outside Settings, and stays off") // [savannah] its name
             }
             if prefs.agents {
                 AgentControl.shared.start()
             } else if prefs.agentsRefused {
-                announce("“Let coding agents use Search” was turned on outside Settings, and stays off")
+                announce("“Let coding agents use \(BrowserBrand.name)” was turned on outside Settings, and stays off") // [savannah] its name
             }
             welcoming = !prefs.welcomed
             newsShowing = WhatsNew.due(prefs: prefs, welcoming: welcoming)
@@ -4499,7 +4500,7 @@ final class Browser: NSObject, ObservableObject {
                 guard let self else { return }
                 if on {
                     Bench.shared.start(for: self)
-                    announce(Bench.shared.running ? "Scripts can drive Search — see ./bench" : "The bench couldn't open")
+                    announce(Bench.shared.running ? "Scripts can drive \(BrowserBrand.name) — see ./bench" : "The bench couldn't open") // [savannah] its name
                 } else {
                     Bench.shared.stop()
                     announce("The bench is closed")
