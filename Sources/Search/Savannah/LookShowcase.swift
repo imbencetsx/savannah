@@ -1,11 +1,9 @@
 import SwiftUI
 
-// The look, shown (Settings › Appearance, savannah): the window's three
-// looks side by side, each a small picture of the window drawn as it would
-// be, so one is chosen by seeing it rather than by reading about it. A click
-// on one turns it on, as its own switch further down does.
-//
-// Settings' appearance page draws it at its top from one tagged line.
+// The window's looks. savannah has one now, Roomy (CleanLook), on by
+// default: the picker that showed Classic, Card and Roomy side by side is
+// gone from Settings and the welcome (20 Dec 2026). WindowLookPicture still
+// draws a small window in a look, for the welcome's light and dark pictures.
 
 enum WindowLook: String, CaseIterable, Identifiable {
     case plain, arc, clean
@@ -50,79 +48,6 @@ enum WindowLook: String, CaseIterable, Identifiable {
             if both { prefs.setCleanLook(false) }
             prefs.setCleanLook(true)
         }
-    }
-}
-
-/// The three looks, each a picture of the window, the one on now ringed.
-struct LookShowcase: View {
-    @ObservedObject var prefs: Preferences
-
-    var body: some View {
-        GroupBlock(title: "Look", icon: "paintpalette") {
-            LookChoices(prefs: prefs)
-        }
-    }
-}
-
-/// The three looks side by side, for Settings and the welcome.
-struct LookChoices: View {
-    @ObservedObject var prefs: Preferences
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(WindowLook.allCases) { look in
-                LookCard(look: look, chosen: WindowLook.current(prefs) == look) {
-                    withAnimation(Motion.glide) { look.choose(prefs) }
-                }
-            }
-        }
-    }
-}
-
-private struct LookCard: View {
-    let look: WindowLook
-    let chosen: Bool
-    let act: () -> Void
-    @State private var hovering = false
-    /// On the welcome, each card is a pane of real glass.
-    @Environment(\.glassCards) private var glassCards
-
-    var body: some View {
-        Button(action: act) {
-            VStack(alignment: .leading, spacing: 8) {
-                WindowLookPicture(look: look)
-                    .aspectRatio(1.55, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(chosen ? Color.accentColor : Palette.hairline, lineWidth: chosen ? 2.5 : 1)
-                    )
-                    .scaleEffect(hovering && !chosen ? 1.02 : 1)
-                HStack(spacing: 6) {
-                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 12))
-                        .foregroundStyle(chosen ? Color.accentColor : (glassCards ? WelcomeContrast.quiet : Palette.muted))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(look.title)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Palette.ink)
-                        Text(look.detail)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(glassCards ? WelcomeContrast.detail : Palette.muted)
-                    }
-                }
-            }
-            .padding(glassCards ? 8 : 0)
-            .modifier(CardGlass(on: glassCards, chosen: chosen))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .onHover { hovering = $0 }
-        .animation(Motion.quick, value: hovering)
-        .animation(Motion.quick, value: chosen)
-        .accessibilityLabel(look.title)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -298,21 +223,6 @@ struct WindowLookPicture: View {
     private struct Line: Shape {
         func path(in rect: CGRect) -> Path {
             Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
-        }
-    }
-}
-
-/// A look card's pane of glass on the welcome, the chosen one tinted.
-private struct CardGlass: ViewModifier {
-    let on: Bool
-    let chosen: Bool
-
-    func body(content: Content) -> some View {
-        if on {
-            content.realGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous),
-                              tint: chosen ? Color.accentColor.opacity(0.18) : nil, interactive: true)
-        } else {
-            content
         }
     }
 }

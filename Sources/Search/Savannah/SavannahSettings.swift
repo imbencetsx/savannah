@@ -314,9 +314,10 @@ enum SavannahSettings {
         if item.id.hasPrefix(SidebarMeasure.idPrefix) { return prefs.sidebar && !prefs.sideIcons && prefs.sidebarSizing }
         if item.id.hasPrefix(GlassTune.idPrefix) { return prefs.glass && prefs.glassTuning }
         switch item.id {
-        case "look.arc": return true
+        // One look, Roomy (CleanLook): Card and Classic are no longer offered.
+        case "look.arc": return false
         case QuitAgain.key: return !prefs.confirmsQuit
-        case CleanLook.key: return prefs.sidebar && !prefs.sideIcons
+        case CleanLook.key: return false
         case FloatingAddress.id, AddressGlow.key: return prefs.addressLine
         case "sidebar.sizing": return prefs.sidebar && !prefs.sideIcons
         case SideGlass.key: return SideGlass.available(prefs)
