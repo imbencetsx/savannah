@@ -30,7 +30,7 @@ final class ClipboardTypingTests: XCTestCase {
         XCTAssertFalse(ClipboardTyping.oasisKey(try event([.command, .option])))
     }
 
-    func testNineOnlyInSpoofedPageEditor() throws {
+    func testNineInAnyPageEditor() throws {
         let browser = Browser(record: WindowRecord())
         let window = KeyWindow(contentRect: NSRect(x: -5000, y: 0, width: 320, height: 200),
                                styleMask: .titled, backing: .buffered, defer: false)
@@ -47,11 +47,9 @@ final class ClipboardTypingTests: XCTestCase {
         defer { typing.stop(); board.releaseGlobally() }
         board.setString("sample", forType: .string)
         let nine = try event(.command, window: window)
-        XCTAssertFalse(typing.takeNine(nine, in: browser, board: board))
-        let site = SpoofSite(host: "typing.example.invalid", includeSubdomains: false)
-        SpoofStore.shared.add(site)
-        defer { SpoofStore.shared.remove(site) }
-        typing.start(text: "sample", in: window, spoofModeEnabled: true)
+        // Spoof Mode is off for the site: ⌘9 types all the same.
+        XCTAssertFalse(SpoofStore.shared.applies(to: tab.pageAddress))
+        typing.start(text: "sample", in: window)
         XCTAssertTrue(typing.isTyping)
         XCTAssertTrue(typing.takeNine(try event(.command, window: window, held: true), in: browser, board: board))
         XCTAssertTrue(typing.isTyping)
@@ -97,11 +95,72 @@ final class ClipboardTypingTests: XCTestCase {
         let typing = ClipboardTyping()
         defer { typing.stop() }
         let sample = "Árvíz 42 👋"
-        typing.start(text: sample, in: window, spoofModeEnabled: true, speedMultiplier: 10)
+        typing.start(text: sample, in: window, speedMultiplier: 10)
         for _ in 0..<200 where typing.isTyping { try await Task.sleep(nanoseconds: 10_000_000) }
         let result = try await web.evaluateJavaScript("document.getElementById('editor').textContent")
         XCTAssertEqual(result as? String, sample)
         let edits = try await web.evaluateJavaScript("window.edits")
         XCTAssertEqual(edits as? Int, singleInsert ? 1 : sample.count)
+    }
+
+    func testSpeedSliderMarksAndBetween() {
+        XCTAssertEqual(TypingSpeedSlider.marks.map(\.name), ["Slow", "Normal", "Fast", "Faster"])
+        for (index, mark) in TypingSpeedSlider.marks.enumerated() {
+            XCTAssertEqual(TypingSpeedSlider.position(mark.multiplier), Double(index), accuracy: 0.0001)
+            XCTAssertEqual(TypingSpeedSlider.multiplier(Double(index)), mark.multiplier)
+        }
+        XCTAssertEqual(TypingSpeedSlider.multiplier(1.5), 1.41, "between Normal and Fast")
+        XCTAssertEqual(TypingSpeedSlider.multiplier(2.97), 4, "close to a mark is the mark")
+        XCTAssertEqual(TypingSpeedSlider.position(20), 3, "a speed saved past the ends sits at an end")
+    }
+
+    func testAnInterruptionPausesAndResumeGoesOnWhereItStopped() async throws {
+        let window = KeyWindow(contentRect: NSRect(x: -5000, y: 0, width: 320, height: 200),
+                               styleMask: .titled, backing: .buffered, defer: false)
+        let web = WKWebView(frame: window.contentView!.bounds)
+        window.contentView = web
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        web.loadHTMLString("""
+            <input id="field"><button id="other">x</button>
+            <script>document.getElementById('field').focus();</script>
+            """, baseURL: URL(string: "https://typing.example.invalid/"))
+        for _ in 0..<200 {
+            if (try? await web.evaluateJavaScript("document.activeElement.id")) as? String == "field" { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(window.makeFirstResponder(web))
+        let typing = ClipboardTyping()
+        defer { typing.stop() }
+        let sample = "The quick brown fox jumps over the lazy dog"
+        typing.start(text: sample, in: window, speedMultiplier: 1)
+        for _ in 0..<300 where typing.progress.typed < 5 { try await Task.sleep(nanoseconds: 10_000_000) }
+
+        // Focus taken elsewhere, as a click on the page would: paused, not ended.
+        _ = try await web.evaluateJavaScript("document.getElementById('other').focus(); true")
+        for _ in 0..<300 where !typing.isPaused { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(typing.isPaused, "paused")
+        XCTAssertTrue(typing.isTyping, "still under way")
+        let typed = typing.progress.typed
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(typing.progress.typed, typed, "nothing typed while paused")
+        let partial = try await web.evaluateJavaScript("document.getElementById('field').value") as? String
+        XCTAssertEqual(partial, String(sample.prefix(typed)))
+
+        // Resumed: the field focused again, and the rest typed after what was.
+        typing.resume()
+        XCTAssertFalse(typing.isPaused)
+        for _ in 0..<1500 where typing.isTyping { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertFalse(typing.isTyping, "finished")
+        let whole = try await web.evaluateJavaScript("document.getElementById('field').value") as? String
+        XCTAssertEqual(whole, sample)
+    }
+
+    func testStopEndsAPausedRun() {
+        let typing = ClipboardTyping()
+        typing.stop()
+        XCTAssertEqual(typing.state, .idle)
+        typing.resume()
+        XCTAssertEqual(typing.state, .idle, "nothing to resume")
     }
 }

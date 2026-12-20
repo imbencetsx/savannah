@@ -20,6 +20,7 @@ struct SideBar: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject private var agents = AgentControl.shared
     @ObservedObject private var updater = Updater.shared
+    @ObservedObject private var typing = ClipboardTyping.shared // [savannah] Type Clipboard's row
     @Environment(\.colorScheme) private var colourScheme
     /// On the window's ground, beside the page's card (see CardEdge): the
     /// ground's colour and no edge of its own, the card's edge being the line.
@@ -470,7 +471,8 @@ struct SideBar: View {
             }
             .padding(.bottom, CGFloat(browser.players.count) * (rowHeight + SideBar.playerGap)
                      + (!icons ? agentCards : 0)
-                     + (updateHere ? rowHeight + SideBar.playerGap : 0))
+                     + (updateHere ? rowHeight + SideBar.playerGap : 0)
+                     + (typingHere ? rowHeight + SideBar.playerGap : 0)) // [savannah]
 
             VStack(spacing: 0) {
                 Spacer()
@@ -497,6 +499,14 @@ struct SideBar: View {
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
+                // [savannah] begin: Type Clipboard's run, over the space buttons
+                if typingHere {
+                    ClipboardTypingRow(prefs: prefs)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, SideBar.playerGap)
+                        .transition(.opacity)
+                }
+                // [savannah] end
                 // Up from under the column's edge as the top goes, with the
                 // rows' end: moved, not resized, as the edge held resizes it
                 // every frame; by Rise, as a plain offset only jumped there.
@@ -2384,6 +2394,7 @@ struct SideBar: View {
     /// "Update ready" is showing at the foot (UpdateNotice); not in the
     /// column of icons, where there is no room for its words.
     private var updateHere: Bool { !icons && UpdateNotice.shown(updater, prefs) != nil }
+    private var typingHere: Bool { !icons && typing.isTyping && ClipboardTypingRow.shown(in: browser) } // [savannah]
     /// An agent's card is showing in this window (AgentControl).
     private var agentHere: Bool { !agents.shown(in: browser).isEmpty }
 

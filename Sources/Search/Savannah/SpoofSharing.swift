@@ -268,8 +268,9 @@ final class SpoofSharing: NSObject {
             }
             surface = choice.surface
             // The fullscreen lock, while the share lasts: the page laid out
-            // at the display's size, and a moment for it to be drawn so.
-            lockedDisplay = SpoofLock.display(for: window)
+            // at the display's size, and a moment for it to be drawn so. The
+            // display the tab's lock already holds, so the page doesn't move.
+            lockedDisplay = owner?.held ?? SpoofLock.display(for: window)
             owner?.shareChanged()
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard enabled, generation == requestGeneration else {

@@ -2,9 +2,10 @@ import AppKit
 import WebKit
 
 // [savannah] Spoof Mode's fullscreen lock on a page (SpoofLock in
-// Spoof.swift): while the tab shares its screen, the page is laid out at the
-// display's full-screen size and drawn scaled down to fit what it is given,
-// centred, with bars on the sides left over — as oasis did on Chromium.
+// Spoof.swift): while it is on for the page, as in oasis, and whenever the
+// tab shares its screen, the page is laid out at the display's full-screen
+// size and drawn scaled down to fit what it is given, centred, with bars on
+// the sides left over — as oasis did on Chromium.
 // Whoever sizes the page keeps asking for the space it has; the page fits
 // itself in it. The stored state and the two overrides are in PageView
 // (Tab.swift); `sharingPage` keeps a shared page drawing in its window,
@@ -27,7 +28,7 @@ extension PageView {
         if !spoofLocked { super.pageZoom = newValue }
     }
 
-    /// The share's display was fixed or released.
+    /// The lock's display was fixed or released.
     func relock() {
         let space = lockSpace ?? super.frame
         if let spoofDisplay {

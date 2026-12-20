@@ -52,10 +52,15 @@ final class SpoofStore: ObservableObject {
     }
     private var cached: (settings: SpoofSettings, display: SpoofLock.Display?, nudgeEvery: Int, source: String)?
 
-    /// The fixed layout to use while this tab shares, when the lock is on.
-    func lockedDisplay(for tab: Tab) -> SpoofLock.Display? {
-        guard settings.fullscreen, applies(to: tab.built?.url ?? tab.pageAddress) else { return nil }
-        return tab.spoof.sharing.lockedDisplay
+    /// The fixed layout of this tab's page under the fullscreen lock: a
+    /// share's own display while one is on; otherwise, with Resolution lock
+    /// on as well, the one the tab holds all the time, as in oasis
+    /// (SpoofTab.heldDisplay). `url`: the page on its way, when a navigation
+    /// has just been decided.
+    func lockedDisplay(for tab: Tab, url: URL? = nil) -> SpoofLock.Display? {
+        guard settings.fullscreen, applies(to: url ?? tab.built?.url ?? tab.pageAddress) else { return nil }
+        if let shared = tab.spoof.sharing.lockedDisplay { return shared }
+        return settings.resolutionLock ? tab.spoof.heldDisplay() : nil
     }
 
     /// The rule of a parent domain that is all that puts this website in
@@ -121,6 +126,8 @@ final class SpoofStore: ObservableObject {
             let host = SpoofSite.host(of: url) ?? ""
             let was = before.contains { $0.matches(host: host) }
             guard was != applies(to: url) else { continue }
+            // Turned on, the lock takes the display the page is on now.
+            tab.spoof.releaseHeld()
             tab.rearm()
             // Spoof Mode works in WebKit: a Chromium page turned on moves.
             if tab.chromium != nil, applies(to: url) {
@@ -135,7 +142,7 @@ final class SpoofStore: ObservableObject {
             if let web = tab.built {
                 if !applies(to: url) { tab.spoof.restore() }
                 tab.spoof.refreshScheduling()
-                web.spoofDisplay = nil
+                web.spoofDisplay = lockedDisplay(for: tab)
                 tab.reload()
             }
         }
@@ -145,6 +152,8 @@ final class SpoofStore: ObservableObject {
     /// documents already up in every frame.
     private func refreshOpenPages() {
         for tab in Self.openTabs() where applies(to: tab.pageAddress) {
+            // As oasis reconfigured a page: the lock's display taken anew.
+            tab.spoof.releaseHeld()
             tab.rearm()
             tab.built?.spoofDisplay = lockedDisplay(for: tab)
             tab.spoof.apply(settings)
@@ -168,9 +177,13 @@ final class SpoofStore: ObservableObject {
 /// is used instead.
 enum SpoofAgent {
     @MainActor static func apply(to preferences: WKWebpagePreferences, in webView: WKWebView, for url: URL) {
-        // A page about to load is never locked: a share ends as its page
-        // goes (SpoofSharing), and the lock only lasts while one is on.
-        (webView as? PageView)?.spoofDisplay = nil
+        // A page about to load is locked if Spoof Mode's fullscreen lock is
+        // on for where it goes, at the display its tab holds; otherwise not.
+        // A share ends as its page goes (SpoofSharing).
+        if let page = webView as? PageView {
+            let tab = SpoofStore.openTabs().first { $0.built === webView }
+            page.spoofDisplay = tab.flatMap { SpoofStore.shared.lockedDisplay(for: $0, url: url) }
+        }
         let spoofed = SpoofStore.shared.applies(to: url)
             || carries(from: webView.url, carried: carrying.contains(webView), to: url, isSpoofed: SpoofStore.shared.applies(to:))
         if spoofed && !SpoofStore.shared.applies(to: url) { carrying.add(webView) } else { carrying.remove(webView) }
@@ -238,6 +251,12 @@ final class SpoofTab: NSObject {
     private var frames: [String: WKFrameInfo] = [:]
     private var scheduling: InactiveSchedulingActivity?
     let sharing = SpoofSharing()
+    /// The display the fullscreen lock holds this tab's page at, oasis's
+    /// lockedResolution: taken once the lock is first wanted, and kept as the
+    /// window is resized or goes in and out of full screen, so the page's
+    /// layout, size and shape never change. Taken anew when the site or the
+    /// settings change.
+    private(set) var held: SpoofLock.Display?
 
     static let framesName = "oasisFrames"
     static let world = WKContentWorld.world(name: "Oasis frame coverage")
@@ -277,6 +296,21 @@ final class SpoofTab: NSObject {
     private var lockedDisplay: SpoofLock.Display? {
         tab.flatMap { SpoofStore.shared.lockedDisplay(for: $0) }
     }
+
+    /// The held display, taken now from the screen of the tab's window if
+    /// there is none yet.
+    func heldDisplay() -> SpoofLock.Display {
+        if let held { return held }
+        let window = tab?.built?.window ?? tab.flatMap { tab in
+            Browsers.all.first { $0.tabs.contains { $0 === tab } || $0.parkedTabs.contains { $0 === tab } }?.window
+        }
+        let display = SpoofLock.display(for: window)
+        held = display
+        return display
+    }
+
+    /// Forget the held display; the next lock takes it again.
+    func releaseHeld() { held = nil }
 
     /// The lock on or off as a share starts or ends: the page's script
     /// first, in every frame, then the page laid out anew, and the next
@@ -427,9 +461,9 @@ extension Browser {
         show(InternalPage(.settings, SettingsPanel.Page.spoof.rawValue))
     }
 
-    /// Edit › Type Clipboard: only on a page Spoof Mode is on for.
+    /// Edit › Type Clipboard: on any page, Spoof Mode on for it or not.
     func typeClipboard() {
-        ClipboardTyping.shared.toggle(spoofModeEnabled: spoofed)
+        ClipboardTyping.shared.toggle()
     }
 }
 
@@ -478,7 +512,8 @@ extension SpoofTab {
     /// list (Tab.arm) rather than added beside it, or the next navigation's
     /// re-arming took it away.
     func scripts(for url: URL?) -> [(String, WKContentWorld)] {
-        guard let spoofed = SpoofStore.shared.script(for: url, sharedDisplay: sharing.lockedDisplay) else { return [] }
+        let display = tab.flatMap { SpoofStore.shared.lockedDisplay(for: $0, url: url) }
+        guard let spoofed = SpoofStore.shared.script(for: url, sharedDisplay: display) else { return [] }
         return [(spoofed, .page), (SpoofTab.tracker, SpoofTab.world)]
     }
 }

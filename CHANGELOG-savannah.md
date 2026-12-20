@@ -319,6 +319,14 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Type Clipboard (⌘9, ⌃⌘V) works on any website, not only with Spoof Mode,
+  in Chromium tabs as in WebKit's.
+  A key, a click or the field losing focus pauses it rather than ending it,
+  and a row above the space buttons in the sidebar shows its progress, with
+  Pause or Resume and an X to end it. Its speed is a slider, Slow, Normal,
+  Fast and Faster marked and anything between, and applies while typing.
+- Spoof Mode's Resolution lock is always listed, set in under Fullscreen
+  lock, and greyed out while Fullscreen lock is off.
 - Search 1.0.29 merged in, with savannah's patches kept: Search's shared
   sign-ins across spaces, verification codes from Messages, Markdown
   pages, the corner speaker that grows under the pointer, Show only the
@@ -468,6 +476,21 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- Spoof Mode's Resolution lock (Settings › Spoof Mode, under Fullscreen
+  lock; off by default) works as in oasis: the page is held at the
+  display's full-screen resolution and shape all the time it is on, not
+  only while sharing, and stays so going in and out of full screen. A
+  share under it has the display's shape and shows the whole page at any
+  window size, with the sidebar or without, and keeps its last frame while
+  the page is refitted, so no jump, crop or empty corner is seen.
+  `python3 Tests/savannah/spoof_lock_share.py`
+- savannah builds with the macOS 26 SDK and Swift 6.3 (Xcode for Tahoe),
+  on Intel Macs too: its menu icons ask for their pictures through Search's
+  `showImageAlways()`, which leaves out the macOS 27 API where the SDK
+  hasn't it, and the window's long modifier chain is in two
+  (WindowLooks.swift, now with the lit tab, hover accent and popup glass
+  too), short enough for Swift 6.3 to type-check. The lit tab's colours
+  call `Self.lit` where a local of the same name hid it from Swift 6.3.
 - Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
 - Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
 - Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.

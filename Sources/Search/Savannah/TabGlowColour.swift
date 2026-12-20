@@ -370,7 +370,7 @@ extension TabGlow {
         let look = themeLook(behind.look, space: behind.space)
         let key = Worked(look: look, appDark: behind.appDark, surface: behind.surface)
         if let kept = worked.first(where: { $0.0 == key }) { return kept.1 }
-        let lit = look.map { lit($0, appDark: behind.appDark, surface: behind.surface) }
+        let lit = look.map { Self.lit($0, appDark: behind.appDark, surface: behind.surface) }
             ?? plainLit(appDark: behind.appDark, surface: behind.surface)
         worked.insert((key, lit), at: 0)
         if worked.count > 8 { worked.removeLast() }
