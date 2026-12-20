@@ -491,6 +491,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
   (WindowLooks.swift, now with the lit tab, hover accent and popup glass
   too), short enough for Swift 6.3 to type-check. The lit tab's colours
   call `Self.lit` where a local of the same name hid it from Swift 6.3.
+- An Intel app built on a Mac with Apple silicon is whole: CefSwift built
+  Chromium's five helpers and their startup library for the chip the build
+  ran on, so Chromium couldn't start on Intel. They're built again for Intel
+  with CefSwift's own link flags (scripts/savannah-chromium.sh).
+  `./savannah.sh test-intel` builds the Intel app, checks every program in
+  it is Intel, and runs savannah's unit tests for Intel under Rosetta.
 - Savannah checks cookies before switching engines and verifies transfers before propagating sign-outs. A renewed sign-in can survive a shorter expiry, and Sign out of everything clears the paired Chromium cookies even if Chromium is off at the time.
 - Spoof Mode keeps a consistent browser identity through Microsoft sign-in.
 - Tab selection updates on press across the sidebar, pinned tiles and top strip. Switching back to the previous live Chromium tab reuses its hidden view.

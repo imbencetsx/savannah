@@ -15,6 +15,9 @@
 #   ./savannah.sh test [flt]  build SearchTests (skipping DevTools) and run
 #                             Savannah's unit tests (or <flt>) in parallel
 #   ./savannah.sh test-all    run the full SearchTests suite in parallel
+#   ./savannah.sh test-intel  build the Intel app, check every program in it
+#                             is Intel, and run the unit tests for Intel
+#                             under Rosetta (on Apple silicon)
 #
 # Search's files are everything outside what savannah adds: the Savannah/
 # and savannah/ folders, PATCHES.md, SAVANNAH.md, CHANGELOG-savannah.md,
@@ -182,11 +185,36 @@ test_all() {
   fi
 }
 
+# Every program in an app not built for this chip: its own, Chromium's
+# framework and helpers. Empty when the app is whole.
+other_chips() {
+  local app="$1" arch="$2" file
+  while IFS= read -r -d '' file; do
+    lipo -archs "$file" >/dev/null 2>&1 || continue
+    [ "$(lipo -archs "$file")" = "$arch" ] || echo "$file: $(lipo -archs "$file")"
+  done < <(find "$app" -type f \( -perm +111 -o -name '*.dylib' \) -print0)
+}
+
+# Intel, on a Mac with Apple silicon: the app (whole, for Intel) and
+# savannah's unit tests, built for Intel and run under Rosetta.
+test_intel() {
+  arch -x86_64 /usr/bin/true 2>/dev/null || { echo "test-intel needs Rosetta: softwareupdate --install-rosetta" >&2; exit 1; }
+  SEARCH_ARCH=x86_64 ./build.sh
+  local wrong; wrong="$(other_chips build/intel/Search.app x86_64)"
+  [ -z "$wrong" ] || { echo "not built for Intel:" >&2; echo "$wrong" >&2; exit 1; }
+  local filter
+  filter="$(grep -hE '^(final class|struct) [A-Za-z0-9_]+Tests' Tests/SearchTests/Savannah/*.swift \
+    | sed -E 's/^(final class|struct) ([A-Za-z0-9_]+).*/SearchTests.\2/' | paste -sd ',' -)"
+  swift build --arch x86_64 --target SearchTests
+  arch -x86_64 xcrun xctest -XCTest "$filter" .build/out/Products/Debug/SearchTests.xctest
+}
+
 case "${1:-}" in
   footprint) footprint ;;
   untagged) untagged ;;
   merge) merge ;;
   test) shift; test_savannah "${1:-}" ;;
   test-all) shift; test_all "$@" ;;
+  test-intel) test_intel ;;
   *) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
