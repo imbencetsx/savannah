@@ -17,9 +17,11 @@
 #   ./savannah.sh test-all    run the full SearchTests suite in parallel
 #   ./savannah.sh release-key make the release key once (kept in this Mac's
 #                             Keychain) and put its public half in the app
+#   ./savannah.sh test-intel  build the Intel app and the unit tests for Intel
+#                             and run the tests under Rosetta (Apple silicon)
 #   ./savannah.sh release ["notes"]
-#                             build the DMG (Apple silicon; with Intel too:
-#                             SAVANNAH_RELEASE_ARCHS="arm64 x86_64"), sign
+#                             build the DMGs, Apple silicon and Intel (one:
+#                             SAVANNAH_RELEASE_ARCHS=arm64), sign
 #                             savannah-update.json for them and publish all
 #                             as the latest GitHub release: every savannah
 #                             out there updates itself to it
@@ -224,9 +226,33 @@ release_key() {
   echo "public key: $public"
 }
 
+# Every program in an app not built for this chip: its own, Chromium's
+# framework and helpers. Empty when the app is whole.
+other_chips() {
+  local app="$1" arch="$2" file
+  while IFS= read -r -d '' file; do
+    lipo -archs "$file" >/dev/null 2>&1 || continue
+    [ "$(lipo -archs "$file")" = "$arch" ] || echo "$file: $(lipo -archs "$file")"
+  done < <(find "$app" -type f \( -perm +111 -o -name '*.dylib' \) -print0)
+}
+
+# Intel, on a Mac with Apple silicon: the app (whole, for Intel) and
+# savannah's unit tests, built for Intel and run under Rosetta.
+test_intel() {
+  arch -x86_64 /usr/bin/true 2>/dev/null || { echo "test-intel needs Rosetta: softwareupdate --install-rosetta" >&2; exit 1; }
+  SEARCH_ARCH=x86_64 ./build.sh
+  local wrong; wrong="$(other_chips build/intel/Search.app x86_64)"
+  [ -z "$wrong" ] || { echo "not built for Intel:" >&2; echo "$wrong" >&2; exit 1; }
+  local filter
+  filter="$(grep -hE '^(final class|struct) [A-Za-z0-9_]+Tests' Tests/SearchTests/Savannah/*.swift \
+    | sed -E 's/^(final class|struct) ([A-Za-z0-9_]+).*/SearchTests.\2/' | paste -sd ',' -)"
+  swift build --arch x86_64 --target SearchTests
+  arch -x86_64 xcrun xctest -XCTest "$filter" .build/out/Products/Debug/SearchTests.xctest
+}
+
 release() {
   local notes="${1:-}" key public version build tag remote head arch out dmg mount inside ok json sig
-  local archs="${SAVANNAH_RELEASE_ARCHS:-arm64}" dmgs=() files=()
+  local archs="${SAVANNAH_RELEASE_ARCHS:-arm64 x86_64}" dmgs=() files=()
   command -v gh >/dev/null || { echo "release needs the GitHub CLI (gh), signed in" >&2; exit 1; }
   git diff --quiet && git diff --cached --quiet || { echo "commit first: a release is made from what is committed" >&2; exit 1; }
   head="$(git rev-parse HEAD)"
@@ -265,7 +291,7 @@ release() {
     { [ -n "$inside" ] \
       && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$inside/Contents/Info.plist")" = "$build" ] \
       && [ "$(/usr/libexec/PlistBuddy -c 'Print SavannahReleaseBuild' "$inside/Contents/Info.plist")" = true ] \
-      && [ "$(lipo -archs "$inside/Contents/MacOS/Search")" = "$arch" ] \
+      && [ -z "$(other_chips "$inside" "$arch")" ] \
       && codesign --verify --deep --strict "$inside"; } || ok=0
     hdiutil detach "$mount" -force >/dev/null; rmdir "$mount" 2>/dev/null || true
     [ "$ok" = 1 ] || { echo "$dmg doesn't hold build $build for $arch, whole" >&2; exit 1; }
@@ -296,7 +322,7 @@ PY
     --title "savannah $version ($build)" \
     --notes "${notes:+$notes
 
-}Open the disk image and drag savannah to Applications. savannah updates itself from here on.
+}Savannah-…-arm64.dmg is for Macs with Apple silicon, Savannah-…-x86_64.dmg for Intel Macs. Open the disk image and drag savannah to Applications. savannah updates itself from here on.
 The first time only, macOS asks: Control-click savannah in Applications and choose Open." \
     "${dmgs[@]}" "$json" "$sig"
   # Read back as the apps will.
@@ -345,6 +371,7 @@ case "${1:-}" in
   merge) merge ;;
   test) shift; test_savannah "${1:-}" ;;
   test-all) shift; test_all "$@" ;;
+  test-intel) test_intel ;;
   release-key) release_key ;;
   release) shift; release "${1:-}" ;;
   copy) shift; copy "${1:-}" ;;

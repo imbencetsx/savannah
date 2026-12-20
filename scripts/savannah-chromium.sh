@@ -26,7 +26,11 @@ if [ "$url" != "-" ]; then
         [ "$got" = "$sha1" ] || { rm -f "$archive"; echo "SHA-1 of $name is $got, not $sha1" >&2; exit 1; }
     fi
 fi
-export CEFSWIFT_SCRATCH_DIR="$PWD/.build/cef-tools"
+# CefSwift builds its helper apps for the chip `swift build` runs on, with no
+# way to ask for another: for an Intel app on Apple silicon the embed runs
+# under Rosetta (embed, below), in a scratch folder of its own so the two
+# chips' helpers never mix.
+export CEFSWIFT_SCRATCH_DIR="$PWD/.build/cef-tools$([ "$arch" = "$(uname -m)" ] || echo "-$arch")"
 export TARGET_TEMP_DIR="$CEFSWIFT_SCRATCH_DIR/$arch-temp"
 export EXPANDED_CODE_SIGN_IDENTITY="$signer"
 mkdir -p "$TARGET_TEMP_DIR"
@@ -39,7 +43,40 @@ while IFS= read -r path; do
             install_name_tool -delete_rpath "$path" "$exe" ;;
     esac
 done < <(otool -l "$exe" | awk '/cmd LC_RPATH/{r=1; next} r && / path /{sub(/^ *path /,""); sub(/ \(offset [0-9]+\)$/,""); print; r=0}')
-"$package/Scripts/xcode-embed.sh"
+embed() { "$package/Scripts/xcode-embed.sh"; }
+if [ "$arch" = "$(uname -m)" ]; then
+    embed
+elif [ "$arch" = x86_64 ]; then
+    # An Intel app on Apple silicon. The first pass builds CefSwift's tool,
+    # writes down how it links the helper (cefswift-helper.flags) and stops
+    # at helpers built for this Mac's chip. Those two products are built
+    # again for Intel, with the same flags, where the tool looks for them;
+    # newer than their sources and linked the same way, the second pass
+    # takes them as they are.
+    log="$TARGET_TEMP_DIR/first-pass.log"
+    embed >"$log" 2>&1 || true
+    stamp="$CEFSWIFT_SCRATCH_DIR/cefswift-helper.flags"
+    tools="$(cat "$CEFSWIFT_SCRATCH_DIR/cefswift-bin-path" 2>/dev/null || true)"
+    [ -f "$stamp" ] && [ -d "$tools" ] || { cat "$log" >&2; echo "CefSwift's first pass made no helper flags" >&2; exit 1; }
+    intel() {
+        env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR="${TMPDIR:-/tmp}" \
+            DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}" \
+            /usr/bin/xcrun swift build --package-path "$package" --scratch-path "$CEFSWIFT_SCRATCH_DIR/intel" \
+            --configuration release --arch x86_64 "$@"
+    }
+    echo "[savannah] Building CefSwift's helpers for Intel"
+    intel --quiet --product cefswift_helper_startup -Xlinker -headerpad_max_install_names
+    xbin="$(intel --show-bin-path)"
+    cp "$xbin/libcefswift_helper_startup.dylib" "$tools/"
+    flags=()
+    while IFS= read -r flag; do flags+=(-Xlinker "$flag"); done < "$stamp"
+    intel --quiet --product cefswift-helper "${flags[@]}"
+    cp "$xbin/cefswift-helper" "$tools/"
+    embed
+else
+    echo "An app for $arch is built on a Mac of that chip, or for Intel on Apple silicon" >&2
+    exit 1
+fi
 ditto "$bin/CefSwift_CefKit.bundle" "$app/Contents/Resources/CefSwift_CefKit.bundle"
 cp "$package/LICENSE" "$app/Contents/Resources/CefSwift-LICENSE.txt"
 cp "$package/Sources/CCef/LICENSE.CEF.txt" "$app/Contents/Resources/CEF-LICENSE.txt"

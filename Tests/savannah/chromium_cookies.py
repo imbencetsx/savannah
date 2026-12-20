@@ -52,7 +52,14 @@ def wait(what, check, limit=15):
 
 
 def page(js):
-    return engine("js", script=js)["result"]
+    # A page reloading (clearing sites reloads it) answers no script: asked
+    # again once it has. A slower Mac (Intel, or Rosetta) is still reloading.
+    for _ in range(50):
+        result = engine("js", script=js)["result"]
+        if not str(result).startswith("error: The page navigated"):
+            return result
+        time.sleep(0.2)
+    return result
 
 
 def opened(base):

@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Intel Macs: every release has a disk image for Intel beside Apple
+  silicon's, and Intel Macs update themselves from it. The Intel app's
+  Chromium helpers were built for Apple silicon, so its Chromium engine
+  couldn't start; they're Intel now, and the release checks every program
+  in each app is for its chip. `./savannah.sh test-intel` builds the Intel
+  app and runs savannah's tests for Intel under Rosetta.
+
 - `./savannah.sh copy Play` makes a second savannah, "[savannah] Play", to
   try settings in beside the one you use: its own settings (yours to start
   with), sign-ins, tabs and data folder, and it never updates itself.
