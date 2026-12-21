@@ -47,7 +47,7 @@ OURS=(
   ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
   ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!Package.resolved' ':!scripts/savannah-cef.json' ':!scripts/savannah-chromium.sh'
-  ':!savannah.sh' ':!scripts/savannah-sign.swift' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts'
+  ':!savannah.sh' ':!scripts/savannah-sign.swift' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts' ':!Showcases' ':!scripts/showcases'
 )
 
 UPSTREAM_URL="https://github.com/driceroland/Search.git"

@@ -381,6 +381,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Settings shows the browser itself. General, Appearance, Glass, Tabs,
+  Browsing, Spaces & Pins, Passwords, Privacy and Keyboard open with a large
+  picture of the app that blurs and fades away at the top, under the
+  toolbar. The choices of how the window looks (light and dark, glass, the
+  tab you're on, where the tabs go, the page as a card, the space around it)
+  are made on photographs of each, two or three to a line, in light and in
+  dark. They are taken by `scripts/showcases/take.py`, over a wallpaper and
+  sites of savannah's own.
+- Settings uses the Mac's own controls throughout, in its window and in a
+  tab: switches, segmented controls, buttons and steppers, on grouped cards
+  with no outline, the page scrolling up under a clear toolbar.
 - The pill at the foot of the screen that says a site is sharing your
   screen (or an extension is recording) is on Liquid Glass in the front
   window's colour, as savannah's other popups are, not a flat dark card.

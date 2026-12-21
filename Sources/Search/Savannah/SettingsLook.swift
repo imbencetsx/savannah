@@ -114,7 +114,7 @@ enum GlassChoice: String, CaseIterable, Hashable {
     @MainActor static func picker(_ prefs: Preferences, space: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PicturesCaption(text: "What's behind the window, through the sidebar")
-            Pictures(options: offered.map { ($0, $0.title, AnyView(GlassPicture(choice: $0))) },
+            Pictures(options: offered.map { choice in (choice, choice.title, AnyView(ChoicePicture(shot: "glass-\(choice.rawValue)") { GlassPicture(choice: choice) })) },
                      selection: Binding(get: { current(prefs, space: space) }, set: { $0.choose(prefs, space: space) }))
         }
     }
@@ -282,7 +282,7 @@ enum TabHighlight: String, CaseIterable, Hashable {
     @MainActor static func picker(_ prefs: Preferences) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             PicturesCaption(text: "The tab you're on")
-            Pictures(options: offered.map { ($0, $0.title, AnyView(TabHighlightPicture(highlight: $0))) },
+            Pictures(options: offered.map { lit in (lit, lit.title, AnyView(ChoicePicture(shot: "lit-\(lit.rawValue)") { TabHighlightPicture(highlight: lit) })) },
                      selection: Binding(get: { current(prefs) }, set: { $0.choose(prefs) }))
         }
     }
@@ -343,7 +343,7 @@ struct CardGapPictures: View {
 
     var body: some View {
         Pictures(options: CardGap.choices.map { choice in
-            (Double(choice.points), choice.name, AnyView(CardGapPicture(points: choice.points)))
+            (Double(choice.points), choice.name, AnyView(ChoicePicture(shot: "gap-\(Int(choice.points))") { CardGapPicture(points: choice.points) }))
         }, selection: Binding(get: { Double(CardGap.points) }, set: { points in
             withAnimation(Motion.quick) { _ = SavannahSettings.apply(CardGap.key, points, to: prefs) }
         }))
@@ -455,6 +455,6 @@ struct NativeSwitch: View {
         Toggle(label ?? "", isOn: $on)
             .toggleStyle(.switch)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(.small) // as System Settings' rows
     }
 }
