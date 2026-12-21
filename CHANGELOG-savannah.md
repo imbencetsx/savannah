@@ -381,6 +381,12 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The sidebar's text follows what really shows through the glass. A light
+  space colour (white, say) on Liquid Glass turned up to Transparency, over
+  a light desktop picture, gave a light grey sidebar under white text;
+  the text now goes black there, and the now-playing row takes the
+  sidebar's readable text colour instead of a faint grey.
+
 - One look, Roomy: the Classic, Card and Roomy pictures are gone from
   Settings › Appearance and the welcome, and so are the Page on a card and
   Roomy sidebar switches. Roomy is the default and stays on.
