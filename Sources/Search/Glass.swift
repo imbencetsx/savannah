@@ -412,6 +412,13 @@ final class GlassPanes: NSView {
     }
         // [savannah] end
     private var settleTicket = 0
+    // [savannah] begin: the page watched for a move (GlassFollows.swift)
+    let follower = GlassFollower()
+    private(set) static weak var stageShown: StageView?
+    func pageHole() -> CGRect? {
+        Self.opaquePage(in: window, under: self).map { $0.insetBy(dx: Self.inset, dy: Self.inset).intersection(bounds) }
+    }
+    // [savannah] end
     /// The hole, in this view's coordinates; nil while the blur is whole.
     private(set) var hole: CGRect?
     private static let all = NSHashTable<GlassPanes>.weakObjects()
@@ -495,6 +502,7 @@ final class GlassPanes: NSView {
         panes[1].frame = CGRect(x: 0, y: rect.maxY, width: bounds.width, height: bounds.height - rect.maxY)
         panes[2].frame = CGRect(x: 0, y: rect.minY, width: rect.minX, height: rect.height)
         panes[3].frame = CGRect(x: rect.maxX, y: rect.minY, width: bounds.width - rect.maxX, height: rect.height)
+        followPage() // [savannah]
     }
 
     /// The page on show in the window's one stage, in `view`'s coordinates
@@ -532,6 +540,7 @@ final class GlassPanes: NSView {
             layer = at.superlayer
         }
         why = ""
+        stageShown = stage // [savannah]
         return mine.convert(stageLayer.bounds, from: stageLayer)
     }
 }

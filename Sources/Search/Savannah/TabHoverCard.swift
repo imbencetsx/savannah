@@ -273,7 +273,7 @@ enum TabHoverCard {
         let bookmarks: Bookmarks
         @ObservedObject var prefs: Preferences
         @Environment(\.hoverAccent) private var accent
-        private static let corner: CGFloat = 12
+        private static let corner: CGFloat = 18
         private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Self.corner, style: .continuous) }
         private var pinned: Bool { tab.pin != nil }
         private var kept: Bookmark? { tab.address.flatMap { bookmarks.bookmark(for: $0) } }
@@ -301,7 +301,7 @@ enum TabHoverCard {
                 if let host {
                     Text(host)
                         .font(.system(size: 11))
-                        .foregroundStyle(Palette.ink.opacity(0.6))
+                        .foregroundStyle(Palette.ink.opacity(0.75))
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .padding(.top, 4)
@@ -310,9 +310,12 @@ enum TabHoverCard {
             }
             .padding(TabHoverCard.padding)
             .frame(width: TabHoverCard.width, alignment: .leading)
-            .paneGlass(in: shape, tintEmphasis: 2)
+            .modifier(Ground(shape: shape))
             .environment(\.popupTint, accent)
-            .environment(\.popupLiquid, prefs.glass && prefs.glassStyle.usesLiquidGlass && !TabGlow.on(prefs)) // with the glowing highlight, the sidebar's own frosted ground, as Ardia's card
+            // The Mac's own Liquid Glass, card and buttons, whatever the
+            // window's glass and the tab highlight are; with the window's
+            // glass off, the plain pane.
+            .environment(\.popupLiquid, prefs.glass && GlassStyle.liquidAvailable)
         }
 
         @ViewBuilder
@@ -325,7 +328,7 @@ enum TabHoverCard {
         }
 
         private var actions: some View {
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 CardButton(symbol: pinned ? "pin.slash" : "pin", title: pinned ? "Unpin" : "Pin") {
                     if pinned { browser.unpin(tab) } else { browser.pin(tab) }
                 }
@@ -339,6 +342,29 @@ enum TabHoverCard {
                 if splits {
                     CardButton(symbol: "rectangle.split.2x1", title: "Split") { browser.openInSplit(tab) }
                 }
+            }
+        }
+    }
+
+    /// The card's glass: clearer than the other popups', so the page shows
+    /// through it (thick enough in the dark to read over a white one), and its buttons stand off it as glass of their own.
+    private struct Ground: ViewModifier {
+        let shape: RoundedRectangle
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.popupTint) private var tint
+        @Environment(\.popupAmount) private var amount
+        @Environment(\.popupLiquid) private var liquid
+        @Environment(\.accessibilityReduceTransparency) private var solid
+
+        func body(content: Content) -> some View {
+            if #available(macOS 26, *), liquid, !solid {
+                let dark = scheme == .dark
+                let smoke = PaneGlass<RoundedRectangle>.liquidTint(tint, amount: min(1, amount * 2), dark: dark)
+                content
+                    .glassEffect(Glass.regular.tint(smoke.opacity(dark ? 0.85 : 0.5)), in: shape)
+                    .shadow(color: .black.opacity(dark ? 0.28 : 0.1), radius: 22, y: 8)
+            } else {
+                content.paneGlass(in: shape, tintEmphasis: 2)
             }
         }
     }
@@ -369,12 +395,20 @@ enum TabHoverCard {
             let strength = 0.6 + 0.4 * min(max(amount, 0), 1)
             return tint?.opacity(strength * (lit || over ? 0.32 : (dark ? 0.16 : 0.23)))
         }
+        private var glassTint: Color {
+            let light = Color.white.opacity(dark ? (lit || over ? 0.2 : 0.1) : (lit || over ? 0.5 : 0.3))
+            guard let tint else { return light }
+            let mixed = NSColor(tint).usingColorSpace(.sRGB)?.blended(withFraction: dark ? 0.35 : 0.55, of: .white)
+            return (mixed.map { Color(nsColor: $0) } ?? .white).opacity(lit || over ? 0.34 : 0.2)
+        }
         private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
 
         @ViewBuilder
         private func surface(_ label: some View) -> some View {
             if #available(macOS 26, *), liquid, !reduceTransparency {
-                let glass = Glass.clear.tint(buttonTint)
+                // A pane of its own on the card's: light in dark mode as
+                // in light, so its rim and its shine show.
+                let glass = Glass.regular.tint(glassTint)
                 label.glassEffect(enabled ? glass.interactive() : glass, in: shape)
             } else {
                 label.background {

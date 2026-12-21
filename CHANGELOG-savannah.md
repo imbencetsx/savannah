@@ -381,6 +381,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The tab hover card and its buttons are the Mac's own Liquid Glass with the
+  glowing tab highlight too, clear enough for the page to show through.
 - Large headings are in the welcome's inflated Instrument Serif: each
   section of Settings, What's New, History and the other panels, and the
   name in About.
@@ -592,6 +594,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Fixed
 
+- The sidebar moved to the window's other side (or back) keeps its glass:
+  the opening Search cuts in the glass under the page stayed where the page
+  had been, and the bare desktop showed through the sidebar.
 - Spoof Mode's Resolution lock (Settings › Spoof Mode, under Fullscreen
   lock; off by default) works as in oasis: the page is held at the
   display's full-screen resolution and shape all the time it is on, not
