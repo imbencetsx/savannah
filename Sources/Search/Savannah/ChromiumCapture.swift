@@ -53,6 +53,7 @@ enum ChromiumCapture {
     /// a tab behind waits until you go to it, as a WebKit page's question.
     static func decide(_ request: CefPermissionRequest, in tab: Tab) async -> CefPermissionDecision {
         guard let browser = tab.delegate as? Browser, !tab.agent else { return .deny }
+        if allowedOutright(request.kinds) { return .allow }
         if let sound = screen(of: request.kinds) { return await shareScreen(request, sound: sound, in: tab, browser) }
         guard let type = type(of: request.kinds), let site = site(of: request.origin) else { return .deny }
         let shy = tab.shy
@@ -67,6 +68,13 @@ enum ChromiumCapture {
             browser.settleCapture(for: tab)
         }
         return granted ? .allow : .deny
+    }
+
+    /// What a WebKit page does without asking: several downloads from one
+    /// page. Chromium asks before a page's second download, and with nothing
+    /// answering it every file after the first was dropped.
+    nonisolated static func allowedOutright(_ kinds: CefPermissionRequest.Kinds) -> Bool {
+        kinds == .multipleDownloads
     }
 
     /// Whether a request is for the screen (getDisplayMedia), and with the
