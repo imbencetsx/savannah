@@ -36,4 +36,10 @@ final class ChromiumCaptureTests: XCTestCase {
         XCTAssertNil(ChromiumCapture.screen(of: .systemAudioCapture))
         XCTAssertNil(ChromiumCapture.screen(of: [.screenCapture, .camera]))
     }
+
+    func testSeveralDownloadsAreAllowedAsInWebKit() {
+        XCTAssertTrue(ChromiumCapture.allowedOutright(.multipleDownloads))
+        XCTAssertFalse(ChromiumCapture.allowedOutright([.multipleDownloads, .camera]))
+        XCTAssertFalse(ChromiumCapture.allowedOutright(.geolocation))
+    }
 }

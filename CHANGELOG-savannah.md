@@ -17,6 +17,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
   Chromium used to refuse all of these without asking, so Instagram said
   the microphone wasn't allowed and screen sharing failed.
 
+- Several downloads from one page in Chromium tabs, as in WebKit: every
+  file after the first used to be dropped without a word.
+
 - Intel Macs: every release has a disk image for Intel beside Apple
   silicon's, and Intel Macs update themselves from it. The Intel app's
   Chromium helpers were built for Apple silicon, so its Chromium engine
