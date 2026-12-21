@@ -142,14 +142,11 @@ Search's own README is on [Search's page](https://github.com/driceroland/Search#
 
 ## What it doesn't do
 
-- **It sends nothing of its own.** savannah adds no network requests to
-  Search's. The only things that leave your Mac are the pages you ask for,
-  their icons, and what you turn on yourself: Sync, Handoff, and the AI
-  add-on's provider. Search's privacy table is in
+- **It sends nothing about you.** savannah adds one network request to
+  Search's: the check for a newer release on GitHub. The only things that
+  leave your Mac are the pages you ask for, their icons, and what you turn
+  on yourself: Handoff, and the AI add-on's provider. Search's privacy table is in
   [Search's README](https://github.com/driceroland/Search#privacy-concretely).
-- **It doesn't update itself.** savannah turns off Search's updater,
-  because Search's feed would replace savannah with Search. Pull and build
-  again to update.
 - **It doesn't ask about the iPhone beta.** That waitlist is Search's.
 
 ## Keyboard

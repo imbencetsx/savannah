@@ -607,7 +607,7 @@ struct SettingsPanel: View {
         if let release = news ?? WhatsNew.latest {
             let items = WhatsNew.items(release)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Search \(release.version)")
+                Text(verbatim: SavannahNews.heading(release)) // [savannah]
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text((release.changes == nil ? "" : WhatsNew.summary(release) + ". ")
@@ -645,7 +645,7 @@ struct SettingsPanel: View {
                 }
             }
             let worthRows = (worth ?? []).compactMap(SettingsIndex.item)
-            if !worthRows.isEmpty {
+            if !worthRows.isEmpty, news != nil { // [savannah] Search's suggestions
                 GroupBlock(title: "Worth a look", icon: "hand.thumbsup") {
                     Card { rows(worthRows, searched: true) }
                 }

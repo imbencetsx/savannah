@@ -500,11 +500,11 @@ enum WhatsNew {
     }
 
     /// This version's card, when it has one.
-    static var current: Release? { releases.first { $0.version == Updater.version } }
+    static var current: Release? { SavannahNews.releases.first } // [savannah] its own releases
 
     /// What Settings › What's New shows: this version's release, or the
     /// newest one before it (a build between releases).
-    static var latest: Release? { latest(for: Updater.version) }
+    static var latest: Release? { SavannahNews.releases.first } // [savannah]
 
     static func latest(for version: String) -> Release? {
         releases.first { !older(version, than: $0.version) } ?? releases.first
@@ -1424,10 +1424,10 @@ struct WhatsNewCard: View {
     private var showsOptIn: Bool { IPhoneAsk.on && (optInForced ?? offering ?? OptIn.cardOffers()) && (optInForced != nil || reach.online) } // [savannah] no iPhone beta block
 
     var body: some View {
-        Plate(Self.title, width: 420, close: close) {
+        Plate(SavannahNews.cardTitle, width: 420, close: close) { // [savannah]
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Self.lines, id: \.self) { line in
+                    ForEach(SavannahNews.cardLines, id: \.self) { line in // [savannah]
                         Text(line)
                             .font(.system(size: 13))
                             .foregroundStyle(Palette.muted)
@@ -1516,7 +1516,7 @@ struct ReleaseNotesPanel: View {
         Plate("What's New", width: 560, close: close) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    ForEach(WhatsNew.notes, id: \.version) { note in
+                    ForEach(SavannahNews.notes, id: \.version) { note in // [savannah]
                         version(note)
                     }
                 }
@@ -1530,7 +1530,7 @@ struct ReleaseNotesPanel: View {
     private func version(_ note: WhatsNew.Notes) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Search \(note.version)")
+                Text(verbatim: BrowserBrand.name) // [savannah] the day is beside it
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 if !note.date.isEmpty {
