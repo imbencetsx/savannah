@@ -111,6 +111,7 @@ struct Card<Content: View>: View {
     /// of (Settings › Sign-Ins, whose rows never touch the corners).
     var clips = true
     @ViewBuilder let content: () -> Content
+    @Environment(\.settingsNative) private var native // [savannah]
 
     init(clips: Bool = true, @ViewBuilder content: @escaping () -> Content) {
         self.clips = clips
@@ -118,6 +119,7 @@ struct Card<Content: View>: View {
     }
 
     var body: some View {
+        if native { VStack(spacing: 0) { content() }.modifier(NativeCard(clips: clips)) } else { // [savannah] a group as the Mac's settings have it
         let edge = RoundedRectangle(cornerRadius: 11, style: .continuous)
         let card = VStack(spacing: 0) { content() }
             .background(Palette.ground, in: edge)
@@ -130,6 +132,7 @@ struct Card<Content: View>: View {
             // between them, where the card's own rounded edge would cut it.
             card.overlay(edge.strokeBorder(Palette.hairline, lineWidth: 1))
         }
+        } // [savannah]
     }
 }
 

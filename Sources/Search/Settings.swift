@@ -159,6 +159,7 @@ struct SettingsPanel: View {
         Group {
             if asTab { tabbed } else { card }
         }
+        .environment(\.settingsNative, SettingsLook.native(inWindow: inWindow)) // [savannah] the Mac's own controls
         .onChange(of: browser.settingsFind) { _, _ in
             if let tabID, browser.settingsQueries[tabID] == nil, found == nil { query = "" }
             finding = true
@@ -216,7 +217,7 @@ struct SettingsPanel: View {
             Rectangle().fill(Palette.hairline).frame(width: 1)
             } // [savannah]
             AnyView(content) // [savannah] erased: with savannah's rows, body's type was inferred in terms of itself (Swift 6.2)
-                .padding(.top, inWindow ? 4 : 26) // [savannah] in a window, its title is the toolbar's
+                .padding(.top, inWindow ? 0 : 26) // [savannah] in a window, its title is the toolbar's, and the section scrolls under it
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background { SettingsPaneGround(inWindow: inWindow) } // [savannah] the cards stand off it
                 .environment(\.settingsCompact, SettingsFit.compactRows(tabWidth)) // [savannah]
@@ -539,7 +540,7 @@ struct SettingsPanel: View {
                     VStack(alignment: .leading, spacing: 22) {
                         if searching { results } else { section(page) }
                     }
-                    .environment(\.ruleInset, 0)
+                    .modifier(SettingsHeroTop(page: page, searching: searching, inWindow: inWindow)) // [savannah] the section's picture over its rows
                     .padding(.bottom, 24)
                     // Keep the rows narrow, not the scroll view: the empty
                     // space beside them must receive scrolling too.
@@ -552,12 +553,13 @@ struct SettingsPanel: View {
                     .modifier(SettingsScrollKept(browser: browser, key: scrollKey, goingTo: lit != nil))
                 }
                 .onAppear { if let lit { reader.scrollTo(lit, anchor: .center) } }
+                .modifier(SettingsSoftEdge(on: inWindow)) // [savannah]
             }
             // A page of its own opens at its top. One scroll view kept for
             // them all opened Tabs as far down as General had been read.
             .id(searching ? "found" : page.rawValue)
         }
-        .padding(.top, 18)
+        .padding(.top, inWindow ? 0 : 18) // [savannah]
         .padding(.bottom, 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -1073,13 +1075,13 @@ struct SettingsPanel: View {
         switch id {
         case "look":
             Pictures(options: Look.allCases.map { look in
-                (look, look == .system ? "Auto" : look.title, AnyView(LookPicture(look: look)))
+                (look, look == .system ? "Auto" : look.title, LookShot.there ? AnyView(LookShot(look: look)) : AnyView(LookPicture(look: look))) // [savannah] photographed
             }, selection: $prefs.look)
         case "pages.dusk": Switch(on: $prefs.darkensPages)
         case "inspector.chrome": Switch(on: $prefs.inspectorChrome)
         case "inspector.dark": Switch(on: $prefs.inspectorDark)
         case "tabs.layout":
-            Pictures(options: TabsLayout.allCases.map { ($0, $0.title, AnyView(LayoutPicture(layout: $0))) },
+            Pictures(options: TabsLayout.allCases.map { layout in (layout, layout.title, AnyView(ChoicePicture(shot: "layout-\(layout.rawValue)") { LayoutPicture(layout: layout) })) }, // [savannah] photographed
                      selection: Binding(
                         get: { prefs.tabsLayout },
                         set: { layout in withAnimation(Motion.glide) { prefs.tabsLayout = layout } }
@@ -1091,8 +1093,8 @@ struct SettingsPanel: View {
         case "sidebar.foldStays": Switch(on: $prefs.foldStaysPut)
         case "fold.saysOpenedBehind": Switch(on: $prefs.saysOpenedBehind)
         case "layout.cards":
-            Pictures(options: [(true, "As a card", AnyView(CardPicture(card: true))),
-                               (false, "Edge to edge", AnyView(CardPicture(card: false)))],
+            Pictures(options: [(true, "As a card", AnyView(ChoicePicture(shot: "card-on") { CardPicture(card: true) })), // [savannah] photographed
+                               (false, "Edge to edge", AnyView(ChoicePicture(shot: "card-off") { CardPicture(card: false) }))], // [savannah]
                      selection: Binding(
                         get: { prefs.cards },
                         set: { on in withAnimation(Motion.glide) { prefs.cards = on } }
@@ -2051,13 +2053,14 @@ struct SettingRow<Control: View>: View {
 /// For a feature that is simply there: no switch, a quiet word.
 struct Always: View {
     var text = "Always on"
+    @Environment(\.settingsNative) private var native // [savannah]
     var body: some View {
         Text(text)
-            .font(.system(size: 11))
+            .font(.system(size: native ? 13 : 11)) // [savannah] a value, as the Mac's rows have them
             .foregroundStyle(Palette.muted)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, native ? 0 : 8) // [savannah]
             .padding(.vertical, 3)
-            .background(Palette.wash, in: Capsule())
+            .background(native ? .clear : Palette.wash, in: Capsule()) // [savannah]
     }
 }
 
@@ -2066,8 +2069,10 @@ struct Always: View {
 struct Pictures<Option: Hashable>: View {
     let options: [(Option, String, AnyView)]
     @Binding var selection: Option
+    @Environment(\.settingsNative) private var native // [savannah]
 
     var body: some View {
+        if native { BigPictures(options: options, selection: $selection) } else { // [savannah] large enough to see
         WrapLayout(spacing: 14) { // [savannah] onto a second line where they don't fit
             ForEach(options, id: \.0) { option, title, picture in
                 let on = option == selection
@@ -2105,6 +2110,7 @@ struct Pictures<Option: Hashable>: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        } // [savannah]
     }
 }
 
@@ -2268,8 +2274,10 @@ struct Segmented<Option: Hashable>: View {
     var wide = false
 
     @Namespace private var slide
+    @Environment(\.settingsNative) private var native // [savannah]
 
     var body: some View {
+        if native { NativeSegmented(options: options, selection: $selection, wide: wide) } else { // [savannah] the Mac's own
         HStack(spacing: 2) {
             ForEach(options, id: \.0) { option, title in
                 Text(title)
@@ -2297,6 +2305,7 @@ struct Segmented<Option: Hashable>: View {
         .padding(2)
         .background(Palette.wash, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .animation(Motion.settle, value: selection)
+        } // [savannah]
     }
 }
 
@@ -2320,10 +2329,10 @@ struct Ticks: View {
 struct Switch: View {
     @Binding var on: Bool
     @Environment(\.switchLabel) private var label // [savannah]
-    @Environment(\.settingsInWindow) private var inWindow // [savannah]
+    @Environment(\.settingsNative) private var native // [savannah]
 
     var body: some View {
-        if inWindow { NativeSwitch(on: $on, label: label) } else { // [savannah] the Mac's own, in its own window
+        if native { NativeSwitch(on: $on, label: label) } else { // [savannah] the Mac's own
         Capsule()
             .fill(on ? SettingsLook.accent : Palette.faint) // [savannah] Ardia's: in the accent colour
             .frame(width: 30, height: 18)
@@ -2362,8 +2371,15 @@ struct Steps: View {
     /// there were stops, still moves to a round one.
     private var below: Double? { stops.last { $0 < value - 0.001 } }
     private var above: Double? { stops.first { $0 > value + 0.001 } }
+    @Environment(\.settingsNative) private var native // [savannah]
 
     var body: some View {
+        // [savannah] begin: the Mac's own
+        if native {
+            NativeSteps(text: label(value), homeText: label(home), down: below.map { stop in { value = stop } },
+                        up: above.map { stop in { value = stop } }, home: { value = home })
+        } else {
+        // [savannah] end
         HStack(spacing: 0) {
             Step(icon: "minus", to: below) { value = $0 }
             Button { value = home } label: {
@@ -2382,6 +2398,7 @@ struct Steps: View {
         .frame(height: 24)
         .background(Palette.ground, in: Capsule())
         .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        } // [savannah]
     }
 
     private struct Step: View {
@@ -2418,6 +2435,7 @@ struct Pill: View {
     let action: () -> Void
 
     @State private var hovering = false
+    @Environment(\.settingsNative) private var native // [savannah]
 
     init(_ title: String, filled: Bool = false, tint: Color = Palette.ink, glass: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -2428,6 +2446,7 @@ struct Pill: View {
     }
 
     var body: some View {
+        if native, !glass { NativePill(title: title, filled: filled, tint: tint == Palette.ink ? nil : tint, action: action) } else { // [savannah] the Mac's own
         Button(action: action) {
             if glass {
                 label
@@ -2442,6 +2461,7 @@ struct Pill: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(Motion.quick, value: hovering)
+        } // [savannah]
     }
 
     private var label: some View {

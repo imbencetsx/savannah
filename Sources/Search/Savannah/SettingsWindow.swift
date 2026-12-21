@@ -61,6 +61,8 @@ enum SettingsWindow {
             backing: .buffered, defer: false)
         window.title = "Settings"
         window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 720, height: 460)
         window.tabbingMode = .disallowed
@@ -121,6 +123,7 @@ private struct SettingsWindowRoot: View {
                 .environment(\.asTab, true)
                 .environment(\.settingsInWindow, true)
                 .navigationTitle(model.query.isEmpty ? model.page.title : "Settings")
+                .toolbarBackground(.hidden, for: .windowToolbar)
         }
         .frame(minWidth: 720, minHeight: 460)
         .onChange(of: model.page) { _, page in browser.settingsPage = page }
