@@ -391,9 +391,10 @@ extension TabGlow {
         switch surface {
         case .smoky:
             return lit(look, appDark: appDark)
-        case .glass(let colour), .solid(let colour):
+        case .glass(let colour, _, _), .solid(let colour):
             // savannah's own glass, or no glass: the colour as much as it
-            // lies there, over the glass's grey or the window's ground.
+            // lies there, over the glass's grey (with the desktop through
+            // it, DesktopBehind) or the window's ground.
             let grey = surface.grey(dark: appDark)
             let tint = [look.area(0, 0), look.area(1, 1)].map { c in
                 RGBA(unit: c.map { colour * ArdiaColour.clamp01($0) + (1 - colour) * grey })
@@ -422,8 +423,10 @@ extension TabGlow {
     enum Surface: Equatable {
         /// Ardia's own glass (ArdiaGlass).
         case smoky
-        /// savannah's other glass, the colour on it at this much.
-        case glass(colour: Double)
+        /// savannah's other glass, the colour on it at this much; the
+        /// desktop picture's grey, and the glass's Transparency, for how
+        /// much of it shows through (DesktopBehind).
+        case glass(colour: Double, desktop: Double? = nil, clear: Double = 0)
         /// No glass: the colour on the window's ground at this much.
         case solid(colour: Double)
 
@@ -432,7 +435,8 @@ extension TabGlow {
         func grey(dark: Bool, plain: Bool = false) -> Double {
             switch self {
             case .smoky: TabGlow.ThemeLook.underGrey(ArdiaGlass.plainBase(dark: dark), dark: dark)
-            case .glass: dark ? 0.16 : 0.92
+            case .glass(_, let desktop, let clear):
+                DesktopBehind.under(base: dark ? 0.16 : 0.92, desktop: desktop, clear: clear)
             case .solid: dark ? 0.11 : 1 // Palette.ground
             }
         }
@@ -441,7 +445,9 @@ extension TabGlow {
             let prefs = browser.prefs
             if browser.glassy {
                 if ArdiaGlass.on(prefs, space: space) { return .smoky }
-                return .glass(colour: ExactColour.tint(clear: SpaceGlass.shared.clear(space, prefs)))
+                let clear = SpaceGlass.shared.clear(space, prefs)
+                return .glass(colour: ExactColour.tint(clear: clear),
+                              desktop: DesktopBehind.grey(on: browser.window?.screen), clear: clear)
             }
             return .solid(colour: ExactColour.washAmount(browser))
         }

@@ -9,6 +9,17 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- Calls in Chromium tabs: a page asking for the microphone or the camera
+  (Instagram's calls, Meet, Discord) is asked on the same card as in
+  WebKit, and the answer is kept for the site in both engines. Sharing
+  your screen is asked on the screen card, every time; Chromium shares
+  the whole screen, so the card offers Share Your Screen and no window.
+  Chromium used to refuse all of these without asking, so Instagram said
+  the microphone wasn't allowed and screen sharing failed.
+
+- Several downloads from one page in Chromium tabs, as in WebKit: every
+  file after the first used to be dropped without a word.
+
 - Intel Macs: every release has a disk image for Intel beside Apple
   silicon's, and Intel Macs update themselves from it. The Intel app's
   Chromium helpers were built for Apple silicon, so its Chromium engine
@@ -381,6 +392,15 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - Settings uses the Mac's own controls throughout, in its window and in a
   tab: switches, segmented controls, buttons and steppers, on grouped cards
   with no outline, the page scrolling up under a clear toolbar.
+- The pill at the foot of the screen that says a site is sharing your
+  screen (or an extension is recording) is on Liquid Glass in the front
+  window's colour, as savannah's other popups are, not a flat dark card.
+- The sidebar's text follows what really shows through the glass. A light
+  space colour (white, say) on Liquid Glass turned up to Transparency, over
+  a light desktop picture, gave a light grey sidebar under white text;
+  the text now goes black there, and the now-playing row takes the
+  sidebar's readable text colour instead of a faint grey.
+
 - One look, Roomy: the Classic, Card and Roomy pictures are gone from
   Settings › Appearance and the welcome, and so are the Page on a card and
   Roomy sidebar switches. Roomy is the default and stays on.
