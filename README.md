@@ -1,5 +1,5 @@
 <!-- [savannah] begin: savannah's own README, in place of Search's (which is at github.com/driceroland/Search); at a merge, keep this one. -->
-# savannah
+# [savannah]
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/hello-dark.jpg">
