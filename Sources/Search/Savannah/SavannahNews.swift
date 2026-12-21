@@ -55,6 +55,7 @@ enum SavannahNews {
               better: [
                   "Settings uses the Mac's own switches, menus and buttons.",
                   "Sidebar text follows what really shows through the glass.",
+                  "Large headings in a soft, inflated serif, as in the welcome.",
               ],
               fixed: []),
     ]

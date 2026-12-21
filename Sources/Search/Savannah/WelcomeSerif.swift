@@ -2,7 +2,8 @@ import AppKit
 import CoreText
 import SwiftUI
 
-// [savannah] The welcome's headings in Instrument Serif, inflated: drawn
+// [savannah] The welcome's headings, and the app's other large ones (a
+// Settings section's, a panel's, About's), in Instrument Serif, inflated: drawn
 // from the font's own outlines with a round-joined stroke in the same
 // colour under the fill, which fattens and rounds the letters, and set a
 // little tight. Instrument Serif (SIL Open Font License, Fonts/OFL.txt) is
@@ -15,6 +16,9 @@ enum WelcomeSerif {
     static let inflate: CGFloat = 0.059
     /// Between letters, a share of the size.
     static let tracking: CGFloat = -0.049
+    /// The same for the app's own headings, smaller than the welcome's:
+    /// as tight, their words ran together.
+    static let looser: CGFloat = -0.006
 
     /// The size of the welcome's title, and of each page's heading.
     static let titleSize: CGFloat = 60
@@ -53,7 +57,7 @@ enum WelcomeSerif {
         var path: Path { glyphs.reduce(into: Path()) { $0.addPath($1) } }
     }
 
-    static func line(_ text: String, size: CGFloat) -> Line {
+    static func line(_ text: String, size: CGFloat, tracking: CGFloat = tracking) -> Line {
         let font = font(size)
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
@@ -120,10 +124,11 @@ struct SerifHeading: View {
     /// Where it grows from: a heading from its start, the title, centred,
     /// from its middle.
     var from: UnitPoint = .leading
+    var tracking: CGFloat = WelcomeSerif.tracking
     @State private var puffed = false
 
     var body: some View {
-        let line = WelcomeSerif.line(text, size: size)
+        let line = WelcomeSerif.line(text, size: size, tracking: tracking)
         InflatedOutline(path: line.path, size: size, puff: puffed ? 1 : 0)
             .foregroundStyle(Palette.ink)
             .frame(width: line.size.width, height: line.size.height, alignment: .topLeading)
@@ -136,5 +141,23 @@ struct SerifHeading: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A large heading in the app: the inflated serif where the line has the
+/// room, else the Mac's own type, which can be cut short.
+struct SerifTitle: View {
+    let text: String
+    var size: CGFloat = 32
+    var from: UnitPoint = .leading
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            SerifHeading(text: text, size: size, from: from, tracking: WelcomeSerif.looser)
+            Text(text)
+                .font(.system(size: size * 0.6, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+        }
     }
 }

@@ -160,10 +160,17 @@ struct SettingsHeroTop: ViewModifier {
                     .padding(.top, inWindow ? -SettingsLook.toolbar : 0)
                     .padding(.bottom, -SettingsHero.tuck)
             }
+            // In the window, the section's name over its rows; a tab has it
+            // above them all.
+            if inWindow, !searching {
+                SerifTitle(text: page.title, size: 40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 10)
+            }
             content
                 // Clear of the toolbar's soft edge, which the picture is
                 // meant to go under and a first row isn't.
-                .padding(.top, inWindow ? (name == nil ? 24 : 16) : name == nil ? 0 : 8)
+                .padding(.top, inWindow ? (searching ? 24 : 14) : name == nil ? 0 : 8)
                 // The Mac's hairlines start with the words.
                 .environment(\.ruleInset, SettingsLook.native(inWindow: inWindow) ? 14 : 0)
         }

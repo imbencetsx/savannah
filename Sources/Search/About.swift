@@ -53,9 +53,7 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 72, height: 72)
                 .padding(.bottom, 10)
-            Text(verbatim: BrowserBrand.name) // [savannah]
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.ink)
+            SerifTitle(text: BrowserBrand.name, size: 30, from: .center) // [savannah] its name, in the inflated serif; Search: Text at 15, semibold, ink
             Text(verbatim: AboutView.versionLine)
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.muted)

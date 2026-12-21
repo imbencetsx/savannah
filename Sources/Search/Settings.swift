@@ -519,11 +519,16 @@ struct SettingsPanel: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                // [savannah] no icon before the title, as Ardia's
-                Text(searching ? "Settings matching “\(query.trimmingCharacters(in: .whitespaces))”" : page.title)
-                    .font(.system(size: 22, weight: .bold)) // [savannah] Ardia's bold title, no icon
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
+                // [savannah] begin: no icon before the title, as Ardia's, and a section's name in the inflated serif
+                if searching {
+                    Text("Settings matching “\(query.trimmingCharacters(in: .whitespaces))”")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                } else {
+                    SerifTitle(text: page.title, size: 34).id(page)
+                }
+                // [savannah] end
                 Spacer()
                 if !asTab {
                     Door(icon: "xmark", help: "Done   esc") { browser.tuning = false }
