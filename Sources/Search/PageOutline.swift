@@ -89,7 +89,7 @@ extension PageScripts {
         var t = el.getAttribute('aria-label');
         var by = el.getAttribute('aria-labelledby');
         if (!t && by) t = by.split(/\s+/).map(function (i) { var e = document.getElementById(i); return e ? e.innerText : ''; }).join(' ');
-        if (!t && el.labels && el.labels.length) t = textOf(el.labels[0]);
+        if (!t && el.labels && el.labels.length) t = fieldLabel(el.labels[0], el, textOf(el.labels[0])); // [savannah]
         if (!t && el.tagName === 'INPUT' && /^(submit|button|reset)$/i.test(el.type)) t = el.value;
         if (!t && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) t = textOf(el);
         var img = !flat(t) && el.querySelector && el.querySelector('img[alt]');

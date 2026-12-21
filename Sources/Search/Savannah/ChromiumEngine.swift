@@ -59,7 +59,8 @@ enum SavannahEngine {
 
     static func accepts(_ url: URL, in tab: Tab) -> Bool {
         running && !tab.webKitOnly && !tab.shy && !tab.bench && tab.store.isPersistent
-            && BrowserProxy.shared.value.mode == .system && supports(url) && !needsWebKit(url)
+            && BrowserProxy.shared.value.mode == .system
+            && (supports(url) || (SavannahDeveloper.openingBlank && SavannahDeveloper.blank(url))) && !needsWebKit(url)
             // Spoof Mode's identity and page fakes are WebKit's.
             && !SpoofStore.shared.applies(to: url)
     }
@@ -504,6 +505,8 @@ private final class ChromiumProfilePolicy: CefProfileDelegate {
     static let shared = ChromiumProfilePolicy()
 
     func profile(_ profile: CefProfile, decideDestinationFor download: CefDownload) async -> CefDownloadDecision {
+        if let tab = (download.page?.delegate as? ChromiumPage)?.tab,
+           let file = SavannahDeveloper.destination(for: download, in: tab) { return .save(to: file) }
         guard let page = download.page, let host = page.delegate as? ChromiumPage,
               let browser = host.tab?.delegate as? Browser, !browser.prefs.asksWhereToSave else { return .ask }
         return .saveInFolder(browser.downloadsFolder)

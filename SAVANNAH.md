@@ -21,6 +21,15 @@ Embedded Framework archive for the target architecture. The archive and
 helper build stay under `.build/`. Run `python3 Tests/savannah/chromium.py`
 after building to test both engines in a disposable profile.
 
+## CLI and MCP
+
+Search Settings for MCP to turn on agent access and install the `savannah`
+command. See the [CLI guide](CLI/README.md). Building needs
+[bun](https://bun.sh) for its engine. After building,
+`python3 Tests/savannah/agent_developer.py` checks the Chromium commands
+and `python3 Tests/savannah/agent_cli.py` the WebKit ones, each in a
+disposable browser profile.
+
 ## Releasing and updates
 
 savannah updates itself from this repository's GitHub releases

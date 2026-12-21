@@ -465,6 +465,7 @@ final class AgentSession: ObservableObject, Identifiable {
     /// That space, if it is there: gone to only once it is let in.
     fileprivate var wanted: Space?
     @Published fileprivate(set) var consent = AgentConsent()
+    var developer: SavannahDeveloper? // [savannah]
     /// The window it asked in, and works in.
     weak var browser: Browser?
     /// When the question went up: a click in its first half second is taken
@@ -508,6 +509,7 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// Why "Always allow" isn't offered, or nil when it is.
     var noAlways: String? {
+        if developer != nil { return "developer access requires a fresh approval" } // [savannah]
         guard AgentTrust.shared.usable else { return "this copy of Search has nowhere safe to keep it" }
         guard let launcher else { return "Search couldn't tell which program started it" }
         return launcher.unrememberable
@@ -849,6 +851,17 @@ final class AgentControl: ObservableObject {
             break
         }
         session.inbox.removeFirst()
+        // [savannah] begin: DevTools replies can be interleaved with events and other commands.
+        if let developer = session.developer, verb == "devtools" || verb == "control" {
+            session.stirred = Date()
+            developer.receive(request, session: session) { [weak self, weak session] frame in
+                guard let self, let session, session.consent.state == .allowed else { return }
+                self.say(frame, to: session)
+            }
+            pump(session)
+            return
+        }
+        // [savannah] end
         session.working = true
         if verb != "hello" {
             session.stirred = Date()
@@ -917,6 +930,13 @@ final class AgentControl: ObservableObject {
         }
         session.hello?(AgentRefusal(code: "stopped", message: "Stopped in Search").said)
         session.hello = nil
+        // [savannah] begin: Stop takes back the answer its client's other connections share
+        session.developer?.stop()
+        if why.hasPrefix("stopped"), let grant = session.developer?.grant {
+            grant.revoke()
+            for other in sessions where other !== session && other.developer?.grant === grant { end(other, why) }
+        }
+        // [savannah] end
         session.consent.end()
         // What was said last goes if the socket takes it now; nothing waits.
         flush(session)
@@ -1078,8 +1098,9 @@ final class AgentControl: ObservableObject {
         let hello = session.hello
         session.hello = nil
         if allow { // [savannah] arrived above
+            let granted = session.developer?.began(session) ?? [:] // [savannah]
             hello?(["allowed": true, "seesTabs": session.consent.seesTabs, "profile": Self.profileName(session),
-                    "space": Self.spaceName(session)])
+                    "space": Self.spaceName(session)].merging(granted) { a, _ in a }) // [savannah]
             began(session)
             pump(session)
             askNext()
@@ -1187,7 +1208,24 @@ final class AgentControl: ObservableObject {
         // about, before anything is allowed or remembered, and answered as
         // Don't Allow is (answer), so names can't be tried.
         let there = Self.reachable(session)
-        guard sameProfile, there, let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed,
+        // The same client again, on the answer you gave it (SavannahGrant).
+        if let developer = session.developer, there,
+           let grant = SavannahGrant.find(developer.offered, client: session.client, space: session.wanted?.id) {
+            if grant.browser !== session.browser {
+                session.browser = grant.browser
+                watchClosing(session)
+            }
+            question(session)
+            session.consent.answer(allow: true, seesTabs: grant.seesTabs)
+            let hello = session.hello
+            session.hello = nil
+            hello?(["allowed": true, "seesTabs": grant.seesTabs, "remembered": true, "profile": Self.profileName(session),
+                    "space": Self.spaceName(session)].merging(developer.began(session, with: grant)) { a, _ in a })
+            began(session)
+            pump(session)
+            return
+        }
+        guard session.developer == nil, sameProfile, there, let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed, // [savannah]
                                            among: trust.remembered) else {
             if !trust.requirements(for: session.client).isEmpty {
                 let why = !there ? "the space it asked for isn't there" : sameProfile ? "what started it didn't pass" : "it asked for a space of another profile"
@@ -1345,6 +1383,7 @@ final class AgentControl: ObservableObject {
         if verb == "hello" {
             session.greeted = true
             session.client = AgentRules.clientName(request["client"])
+            if request["developer"] as? Bool == true { session.developer = SavannahDeveloper(offered: request["grant"] as? String) } // [savannah]
             // A space it asked for: named in the question, asked where you
             // are, and gone to only once it is let in (arrive).
             let named = AgentRules.asked(request["space"]), owner = AgentRules.asked(request["profile"])

@@ -1,0 +1,364 @@
+#!/usr/bin/env -S python3 -I -B
+"""Savannah browser CLI and local MCP server."""
+import argparse
+import base64
+import json
+import os
+from pathlib import Path
+import shlex
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import agent
+import ardia
+import developer
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError(f"{message}. See {self.prog} --help")
+
+
+# Ardia's own commands, run by its engine (developer.py).
+CORE = {
+    "browse": "drive the browser and its DevTools (savannah browse --help-all)",
+    "repl": "persistent JavaScript with Playwright-style page operations",
+    "tabs": "list, open, move, group, pin, mute, sleep, rename and close tabs",
+    "groups": "list, make, change and close tab groups",
+    "apply": "several tab and group operations in one JSON list",
+    "windows": "the approved window and its tabs",
+    "pinned": "pinned tabs",
+    "history": "pages visited, or sites with --domains",
+    "commands": "the menu commands that run can run",
+    "events": "print tab, pin and settings events as they happen",
+    "on": "run a program for each event",
+    "hooks": "run hooks.json: events and schedules",
+    "methods": "the browser's methods, for call",
+    "notes": "per-site notes for your agents",
+    "computer": "operate native Mac apps through cua-driver",
+    "guide": "print a guide, e.g. guide script",
+    "skills": "print or install the agent skill",
+}
+
+
+def for_core(words):
+    """Whether the engine has this command, given the words from it on."""
+    if not words:
+        return False
+    if words[0] == "run":
+        return len(words) > 1 and words[1] != "-" and not words[1].lstrip().startswith(("[", "-"))
+    if words[0] == "call":
+        name = next((w for w in words[1:] if not w.startswith("-")), None)
+        return name is not None and (name not in agent.CATALOG or name == "run" and "steps" not in " ".join(words))
+    if words[0] == "mcp":
+        return words[1:2] in (["install"], ["uninstall"], ["status"])
+    return words[0] in CORE
+
+
+def config(a):
+    def ask(method, params):
+        out = developer.output("call", method, "--json", "--params", json.dumps(params))
+        return json.loads(out)
+
+    if a.action == "list":
+        found = ask("settings", {})
+        return found if a.json else {s["key"]: f"{json.dumps(s['value'])}  ({', '.join(s['values'])})" for s in found}
+    if not a.key or (a.value is None) == (a.action == "set"):
+        raise ValueError("Use config list, get KEY, set KEY VALUE or unset KEY")
+    if a.action == "get":
+        found = ask("settings", {"key": a.key})
+    else:
+        value = None
+        if a.action == "set":
+            try:
+                value = json.loads(a.value)
+            except ValueError:
+                value = a.value
+        found = ask("set", {"key": a.key, "value": value})
+    return found if a.json else {found["key"]: found["value"]}
+
+
+def parser():
+    root = Parser(prog="savannah", allow_abbrev=False,
+                  usage="savannah [options] COMMAND ...",
+                  description="Drive the Savannah browser you have open. Savannah asks you before anything connects.",
+                  epilog="""Examples:
+  savannah doctor
+  savannah browse open https://example.org
+  savannah browse click "text=Learn more"
+  savannah browse script --close -e "return await withTab('https://example.org', p => p.title())"
+  savannah tabs open https://example.org --group Work
+  savannah config set look dark
+  savannah mcp install
+
+Developer commands (browse to skills above) share one answer of yours until
+you press Stop or an hour passes unused. The rest is the restricted mode:
+tabs of its own, no page scripts, secrets kept back, a new question for
+each connection. Use shell, batch or run there for several steps at once.""",
+                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    root.add_argument("--version", action="version", version="savannah " + agent.VERSION)
+    root.add_argument("--session", help="named Chromium session")
+    root.add_argument("--profile", help="request a browser profile")
+    root.add_argument("--space", help="request a space in the profile")
+    root.add_argument("--world", help=argparse.SUPPRESS)
+    root.add_argument("--json", action="store_true", help="machine-readable output")
+    commands = root.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    def add(name, help_text, *fields, page=False):
+        sub = commands.add_parser(name, help=help_text, description=help_text, allow_abbrev=False)
+        sub.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+        if page:
+            sub.add_argument("--page", help="e.g. p2 (default is the current session page)")
+        for field in fields:
+            sub.add_argument(field.rstrip("?"), **({"nargs": "?"} if field.endswith("?") else {}))
+        return sub
+
+    for name, description in CORE.items():
+        add(name, description)
+    config = add("config", "list, get, set or unset the look and layout settings")
+    config.add_argument("action", choices=["list", "get", "set", "unset"])
+    config.add_argument("key", nargs="?")
+    config.add_argument("value", nargs="?")
+    add("doctor", "check setup without requesting access")
+    add("mcp", "serve MCP on stdio; mcp config prints client JSON, mcp install, uninstall and status "
+        "set up Claude Code, Codex and Cursor").add_argument("action", choices=["config"], nargs="?")
+    add("shell", "interactive commands sharing one approval and current page")
+    add("batch", "one JSON array of CLI words per line on stdin, stop on error")
+    add("tools", "list the MCP tools or print one's schema", "name?")
+    call = add("call", "invoke an MCP tool (savannah tools) or a browser method (savannah methods)", "name")
+    call.add_argument("--params", help="JSON object or - for stdin")
+    call.add_argument("-p", "--param", action="append", default=[], help="key=value or key:=JSON, repeatable")
+    add("run", "run a menu command (savannah commands), or up to 40 JSON steps, or - for stdin (see tools run)", "steps", page=True)
+    add("status", "request access and show granted permissions")
+    add("use", "select a page in shell or batch without focusing its window", "page")
+    add("open", "open a new agent tab and show its outline", "url")
+    add("read", "read a URL in a temporary tab, optionally css:selector", "url", "what?")
+    add("go", "navigate the selected agent tab", "url", page=True)
+    add("snapshot", "outline the page, optionally one section", "section?", page=True)
+    add("text", "extract text or css:selector from the current page", "what?", page=True)
+    add("find", "find controls or text", "words", page=True)
+    add("click", "click a label, css:selector or handle", "element", page=True)
+    typing = add("type", "replace the text in a field", "element", "text", page=True)
+    typing.add_argument("--submit", action="store_true")
+    typing.add_argument("--append", action="store_true")
+    add("fill", "fill fields from a JSON object", "fields", page=True).add_argument("--submit", action="store_true")
+    add("press", "press a key such as Enter", "key", page=True)
+    wait = add("wait", "wait for text or page load", "text?", page=True)
+    wait.add_argument("--timeout", type=int, choices=range(1, 31), metavar="SECONDS")
+    add("scroll", "scroll top, bottom or a signed number of pixels", "amount", page=True)
+    add("screenshot", "save a redacted PNG to a new file", "file", page=True)
+    for name in ("url", "title", "back", "forward", "close"):
+        add(name, {"url": "show the page URL", "title": "show the title", "back": "go back",
+                   "forward": "go forward", "close": "close your tab"}[name], page=True)
+    return root
+
+
+def parse(words):
+    # Strip the optional Ardia namespace only in command position.
+    i = 0
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i] in ("--space", "--profile", "--world") else 1
+    if words[i:i+1] == ["browse"]:
+        words = words[:i] + (words[i+1:] or ["shell"])
+    return PARSER.parse_args(words)
+
+
+def doctor():
+    ready = agent.bridge.yours(agent.bridge.SOCKET)
+    return {"version": agent.VERSION, "command": str(HERE / "savannah"), "python": sys.version.split()[0],
+            "socket": "present" if ready else "missing or unsafe",
+            "next": "Run savannah status to request access." if ready else
+                    "Open Savannah and enable coding agents in Settings › About › Developer."}
+
+
+def read_json(raw, session):
+    if raw == "-":
+        if session:
+            raise ValueError("Pass inline JSON inside a session")
+        raw = ardia.read_params_stdin()
+    return ardia.strict_json(raw, "input")
+
+
+def execute(a, current=None, session=False):
+    cmd = a.command
+    if cmd == "config" or cmd in CORE and cmd != "tabs":
+        raise ValueError(f"Run savannah {cmd} on its own, outside shell and batch")
+    if cmd == "doctor":
+        return doctor()
+    if cmd == "tools":
+        if not a.name:
+            return list(agent.CATALOG.values()) if a.json else {
+                k: v["description"].split(". ")[0] for k, v in agent.CATALOG.items()
+            }
+        if a.name not in agent.CATALOG:
+            raise ValueError("Unknown tool. Run savannah tools")
+        return agent.CATALOG[a.name]
+    if cmd == "call":
+        if session and a.params == "-":
+            raise ValueError("Pass inline JSON inside a session")
+        return agent.invoke(a.name, ardia.build_params(a.params, a.param) or {})
+    if cmd == "read":
+        return agent.invoke("read_url", {"url": a.url, "what": a.what or "page"})
+    if cmd in ("status", "tabs"):
+        return agent.invoke("agent_status" if cmd == "status" else "list_tabs", {})
+    if cmd == "use":
+        if not session:
+            raise ValueError("Use this command inside savannah shell or batch")
+        out = agent.invoke("list_tabs", {})
+        if "error" in out:
+            return out
+        for tab in out["tabs"]:
+            if tab["page"] == a.page:
+                return tab
+        raise ValueError("No such page in this connection. Run tabs to list pages")
+    if cmd == "open":
+        return agent.invoke("open_tab", {"url": a.url})
+    page = a.page or current
+    if cmd == "run":
+        steps = read_json(a.steps, session)
+        return agent.invoke("run", {"steps": steps, **({"page": page} if page else {})})
+    if not page:
+        raise ValueError("Choose --page or open a page in savannah shell. Handles last one connection.")
+    if cmd in ("url", "title", "text"):
+        what = (a.what or "page") if cmd == "text" else cmd
+        out = agent.invoke("run", {"page": page, "steps": [{"read": what}]})
+        return out if "error" in out else {cmd: out["out"][0]}
+    if cmd == "screenshot":
+        data = agent.invoke("screenshot", {"page": page})
+        if isinstance(data, dict):
+            return data
+        png = base64.b64decode(data[0]["data"], validate=True)
+        with os.fdopen(os.open(a.file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as file:
+            file.write(png)
+        return {"file": a.file, "bytes": len(png)}
+    name = {"go": "navigate", "snapshot": "outline_page", "find": "find_in_page",
+            "close": "close_tab", "wait": "wait_for"}.get(cmd, cmd)
+    args = {"page": page}
+    for key in agent.CATALOG[name]["inputSchema"]["properties"]:
+        if key != "page" and getattr(a, key, None) is not None:
+            args[key] = getattr(a, key)
+    if cmd == "type":
+        args["replace"] = not a.append
+    elif cmd == "fill":
+        args["fields"] = read_json(a.fields, session)
+    elif cmd == "scroll":
+        if a.amount in ("top", "bottom"):
+            args["to"] = a.amount
+        else:
+            args["dy"] = int(a.amount)
+    return agent.invoke(name, args)
+
+
+def emit(result, machine):
+    error = result.get("error") if isinstance(result, dict) else None
+    if machine:
+        print(json.dumps(result, separators=(",", ":")), flush=True)
+    else:
+        lines = []
+        if isinstance(result, dict):
+            result = result.copy()
+            for field in ("outline", "text", "found"):
+                if isinstance(result.get(field), str):
+                    lines.append(ardia.inert(result.pop(field)))
+        print("\n".join((ardia.readable(result) if result else []) + lines),
+              file=sys.stderr if error else sys.stdout, flush=True)
+    if error:
+        return 2 if error.get("code") in ("usage", "not_listening", "not_search") else 1
+    return 0
+
+
+def failure(error):
+    return {"error": {"code": "usage", "message": str(error)}}
+
+
+def session(a):
+    current = None
+    batch = a.command == "batch"
+    interactive = sys.stdin.isatty() and not batch
+    while True:
+        if interactive:
+            print(f"savannah{(' ' + current) if current else ''}> ", file=sys.stderr, end="", flush=True)
+        line = sys.stdin.readline()
+        if not line:
+            return 0
+        if not line.strip():
+            continue
+        words = []
+        try:
+            words = ardia.strict_json(line, "batch") if batch else shlex.split(line)
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) for w in words):
+                raise ValueError('Expected an array like ["open","https://example.org"]')
+            if words in (["exit"], ["quit"]):
+                return 0
+            if (batch or a.json) and any(w in ("--help", "-h", "--version") for w in words):
+                raise ValueError("Help and version are unavailable in batch")
+            sub = parse(words)
+            if sub.command in ("shell", "batch", "mcp") or sub.world or sub.space or sub.profile:
+                raise ValueError("Choose the mode, profile and space when starting a session")
+            sub.json = sub.json or a.json or batch
+            result = execute(sub, current, session=True)
+            if isinstance(result, dict) and "error" not in result:
+                if result.get("disconnected") or ("closed" in result and result["closed"] == current):
+                    current = None
+                elif result.get("page"):
+                    current = result["page"]
+        except SystemExit as error:
+            if error.code == 0:
+                continue
+            raise
+        except (ValueError, OSError, OverflowError) as error:
+            result = failure(error)
+        code = emit(result, batch or a.json or "--json" in words)
+        if code and (not interactive or result["error"]["code"] in ("stopped", "not_allowed")):
+            return code
+
+
+def main():
+    words = sys.argv[1:]
+    i = 0
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i] in ("--session", "--space", "--world", "--profile") else 1
+    core = for_core(words[i:])
+    a = PARSER.parse_args(words[:i] + ["guide"] if core else words)
+    if a.world:
+        agent.bridge.SOCKET = agent.bridge.folder(a.world) + "/Agent/agent.sock"
+    scope = {k: getattr(a, k) for k in ("profile", "space") if getattr(a, k)}
+    agent.bridge.PLACE.update(scope)
+    developer.configure(a.world, scope, a.session)
+    if core:
+        words = words[i:]
+        if words[:2] == ["mcp", "install"] and "--command" not in words:
+            words += ["--command", developer.command()]
+        if a.json and words[0] in ("browse", "repl", "notes"):
+            words.insert(1, "--json")
+        elif a.json:
+            words.append("--json")
+        developer.run(words)
+    if a.command == "config":
+        return emit(config(a), a.json)
+    if a.command == "mcp":
+        if a.action == "config":
+            args = [word for key, value in scope.items() for word in ("--" + key, value)] + ["mcp"]
+            print(json.dumps({"mcpServers": {"savannah": {"command": developer.command(), "args": args}}}, indent=2))
+        else:
+            agent.serve()
+        return 0
+    agent.search.client = "Savannah CLI"
+    if a.command in ("shell", "batch"):
+        return session(a)
+    return emit(execute(a), a.json)
+
+
+PARSER = parser()
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except BrokenPipeError:
+        sys.exit(1)
+    except (ValueError, OverflowError, OSError) as exc:
+        sys.exit(emit(failure(exc), "--json" in sys.argv or "batch" in sys.argv))
+    finally:
+        agent.search.drop()

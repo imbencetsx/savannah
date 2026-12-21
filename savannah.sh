@@ -44,7 +44,7 @@ UPSTREAM_BRANCH="$UPSTREAM_REMOTE/main"
 
 # Savannah's own files: never counted as changes to Search.
 OURS=(
-  ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
+  ':!CLI' ':!Sources/Search/Savannah' ':!Tests/SearchTests/Savannah' ':!Tests/savannah'
   ':!PATCHES.md' ':!SAVANNAH.md' ':!CHANGELOG-savannah.md' ':!AGENTS.md' ':!CLAUDE.md'
   ':!Package.resolved' ':!scripts/savannah-cef.json' ':!scripts/savannah-chromium.sh'
   ':!savannah.sh' ':!scripts/savannah-sign.swift' ':!Icon/AppIcon.icon' ':!Icon/AppIcon.icns' ':!Fonts' ':!Showcases' ':!scripts/showcases' ':!docs'

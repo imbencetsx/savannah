@@ -229,6 +229,11 @@ mv "$APP/Contents/MacOS/$NAME.sdk" "$APP/Contents/MacOS/$NAME"
 # The AppleScript dictionary (Scripting.swift): read-only, tabs' addresses
 # and titles. The plist below points to it.
 cp Search.sdef "$APP/Contents/Resources/"
+# [savannah] begin: ship the CLI, stdio MCP server and Ardia attribution with the app
+mkdir -p "$APP/Contents/Resources/CLI"
+install -m 755 CLI/savannah search-mcp "$APP/Contents/Resources/CLI/"
+cp CLI/agent.py CLI/ardia.py CLI/developer.py CLI/browser-tools.json CLI/LICENSE-Ardia CLI/README.md "$APP/Contents/Resources/CLI/"
+# [savannah] end
 mkdir -p "$APP/Contents/Resources/Fonts" && cp Fonts/InstrumentSerif-Regular.ttf Fonts/OFL.txt "$APP/Contents/Resources/Fonts/" # [savannah] the welcome's serif (WelcomeSerif.swift)
 [ -d Showcases ] && ditto Showcases "$APP/Contents/Resources/Showcases" # [savannah] the pictures in Settings (Showcases.swift)
 
@@ -455,6 +460,7 @@ if [ -f "Search.provisionprofile" ]; then
 fi
 # [savannah] begin: CefSwift signs the sandbox helpers with their own entitlements
 bash scripts/savannah-chromium.sh "$APP" "$ARCH" "$IDENTITY" "$BINARY"
+bash CLI/build-core.sh "$ARCH" "$APP" "$IDENTITY" # [savannah]
 if [ -n "$IDENTITY" ]; then
   codesign --force --timestamp --options runtime \
     --entitlements "$ENTITLEMENTS" \

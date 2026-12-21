@@ -9,6 +9,16 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- The `savannah` command and MCP server, for a terminal or a coding agent
+  (Settings → About → Developer → Install CLI, then `savannah mcp install`).
+  `savannah browse` drives Chromium pages: clicks, forms, uploads,
+  downloads, screenshots, video, PDF, requests, cookies, performance and any
+  DevTools command, with a JavaScript REPL. `tabs`, `groups`, `history`,
+  `config`, `run`, `events` and `hooks` work the browser itself. One answer in the
+  window covers an agent until Stop or an idle hour, and only “Control my
+  tabs, look and history” lets it past the tabs it opened. Built on Ardia's
+  open source CLI. See [CLI/README.md](CLI/README.md).
+
 - Calls in Chromium tabs: a page asking for the microphone or the camera
   (Instagram's calls, Meet, Discord) is asked on the same card as in
   WebKit, and the answer is kept for the site in both engines. Sharing

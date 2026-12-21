@@ -1,0 +1,74 @@
+[
+  {
+    "name": "browser_repl",
+    "title": "Browser JS REPL",
+    "description": "Requires separate developer approval and Chromium. Primary: persistent JS REPL on Savannah (const/let persist; last expr returned; >8KB->$outN). page.{here,snapshot,read,form,query,goto,click,fill,fillForm,select,press,hover,mouse,locator,getByRole,fetch,evaluate,screenshot}; display(shot), openTab, attachActiveTab, listTabs, closeTab. DevTools: page.{cdp,cdpEvents,waitForCdpEvent,console,errors,network,styles,issues,perf,a11y,cookies,storage,trace,profiler,logpoint}; cdp(m,p,{target:'browser'}). Batch in ONE call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000,
+          "description": "Default 90000"
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "Fresh state"
+        },
+        "full": {
+          "type": "boolean",
+          "description": "No truncation"
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "annotations": {
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "browser_act",
+    "title": "Single Browse Command",
+    "description": "Requires separate developer approval and Chromium. Run one `savannah browse` command (here, snapshot -i --fold --cached, screenshot --scale 0.5 --marks, read, form, batch). DevTools: cdp <Domain.method>|events|wait|session|reset,console,errors,network,styles,issues,perf,a11y,trace,profiler,logpoint,cookies,storage.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 256
+        },
+        "stdin": {
+          "type": "string"
+        },
+        "full": {
+          "type": "boolean"
+        },
+        "maxOutput": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Chars; 0=no cap"
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
+    "annotations": {
+      "openWorldHint": true
+    }
+  }
+]
