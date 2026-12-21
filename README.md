@@ -1,6 +1,11 @@
 <!-- [savannah] begin: savannah's own README, in place of Search's (which is at github.com/driceroland/Search); at a merge, keep this one. -->
 # savannah
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/hello-dark.jpg">
+  <img alt="savannah's window over a landscape: a page on a card, the tabs down the right on orange glass" src="docs/hello-light.jpg">
+</picture>
+
 A quiet Mac browser on Liquid Glass, with its tabs down the side. savannah
 is [Search](https://github.com/driceroland/Search), the small WebKit browser
 by [Office Commun](https://officecommun.com), with the oasis work laid on

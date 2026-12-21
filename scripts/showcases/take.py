@@ -238,6 +238,7 @@ SHOTS = {
     "appearance": (visiting("What to cook"), ALL), 
     "passwords": (new_page("orchard.example"), ALL), "privacy": (new_page("cabins.example", private=True), ALL),
     "keyboard": (field("four"), ALL),
+    "hello": (tinted(["#F7B267", "#E4572E"]), ALL),
 }
 
 

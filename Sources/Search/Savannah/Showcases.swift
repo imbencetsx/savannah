@@ -22,6 +22,7 @@ enum Showcases {
         case .passwords: return "passwords"
         case .privacy: return "privacy"
         case .keyboard: return "keyboard"
+        case .whatsNew: return SavannahNews.releases.first?.version == SavannahNews.first ? "hello" : nil
         default: return nil
         }
     }
@@ -163,7 +164,7 @@ struct SettingsHeroTop: ViewModifier {
             // In the window, the section's name over its rows; a tab has it
             // above them all.
             if inWindow, !searching {
-                SerifTitle(text: page.title, size: 40)
+                SerifTitle(text: SavannahNews.title(page), size: 40)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 10)
             }

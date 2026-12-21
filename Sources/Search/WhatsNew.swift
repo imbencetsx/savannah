@@ -1426,6 +1426,7 @@ struct WhatsNewCard: View {
     var body: some View {
         Plate(SavannahNews.cardTitle, width: 420, close: close) { // [savannah]
             VStack(alignment: .leading, spacing: 16) {
+                SavannahNewsPicture(release: release) // [savannah]
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(SavannahNews.cardLines, id: \.self) { line in // [savannah]
                         Text(line)
@@ -1441,7 +1442,7 @@ struct WhatsNewCard: View {
         } foot: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Button("See what changed", action: settings)
+                    Button(SavannahNews.isFirst(release) ? "Look around" : "See what changed", action: settings) // [savannah]
                         .buttonStyle(.plain)
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.muted)
