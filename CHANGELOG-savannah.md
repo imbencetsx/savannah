@@ -381,6 +381,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The pill at the foot of the screen that says a site is sharing your
+  screen (or an extension is recording) is on Liquid Glass in the front
+  window's colour, as savannah's other popups are, not a flat dark card.
 - The sidebar's text follows what really shows through the glass. A light
   space colour (white, say) on Liquid Glass turned up to Transparency, over
   a light desktop picture, gave a light grey sidebar under white text;
