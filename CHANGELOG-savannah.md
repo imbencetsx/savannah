@@ -387,7 +387,8 @@ a patch listed in [PATCHES.md](PATCHES.md).
 - What's New tells of savannah's own releases, not Search's: the card after
   an update, Settings › What's New and every version's notes
   (SavannahNews.swift). Its card comes once for each savannah release,
-  though the version number stays Search's.
+  though the version number stays Search's. The first release says hello,
+  over a picture of its own.
 - Settings shows the browser itself. General, Appearance, Glass, Tabs,
   Browsing, Spaces & Pins, Passwords, Privacy and Keyboard open with a large
   picture of the app that blurs and fades away at the top, under the

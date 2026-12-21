@@ -32,6 +32,7 @@ final class SavannahNewsTests: XCTestCase {
                 XCTAssertNotNil(NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil), item.symbol)
             }
             XCTAssertNotEqual(SavannahNews.heading(release), BrowserBrand.name, "\(release.version) has its day")
+            XCTAssertTrue(SavannahNews.heading(release).contains(", "), release.version)
         }
     }
 

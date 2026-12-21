@@ -526,7 +526,7 @@ struct SettingsPanel: View {
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
                 } else {
-                    SerifTitle(text: page.title, size: 34).id(page)
+                    SerifTitle(text: SavannahNews.title(page), size: 34).id(page)
                 }
                 // [savannah] end
                 Spacer()
@@ -616,7 +616,7 @@ struct SettingsPanel: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Text((release.changes == nil ? "" : WhatsNew.summary(release) + ". ")
-                     + (release.highlights.isEmpty ? "Everything is already set as it should be: try what you like, at your own pace." : "What changed, and nothing to decide."))
+                     + (release.highlights.isEmpty ? "Everything is already set as it should be: try what you like, at your own pace." : SavannahNews.intro(release))) // [savannah]
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -626,12 +626,12 @@ struct SettingsPanel: View {
                 Card { HighlightList(highlights: release.highlights).padding(14) }
             }
             if !items.isEmpty {
-                GroupBlock(title: "New and changed settings", icon: "slider.horizontal.3") {
+                GroupBlock(title: SavannahNews.isFirst(release) ? "Try these first" : "New and changed settings", icon: "slider.horizontal.3") { // [savannah]
                     Card { rows(items, searched: true) }
                 }
             }
             if !release.lines.isEmpty {
-                GroupBlock(title: "Also new", icon: "sparkle") {
+                GroupBlock(title: SavannahNews.isFirst(release) ? "And there's more" : "Also new", icon: "sparkle") { // [savannah]
                     Card {
                         ForEach(Array(release.lines.enumerated()), id: \.offset) { index, line in
                             if index > 0 { Rule() }

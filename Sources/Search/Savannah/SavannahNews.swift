@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 // [savannah] What's New, savannah's own: the card after an update, Settings ›
 // What's New and every version's notes tell of savannah's releases, not
@@ -18,32 +18,32 @@ enum SavannahNews {
         .init(version: "2026.12.21",
               settings: ["general.engine", "window.glass", "look.arc", "sidebar.sizing"],
               lines: [
-                  "Intel Macs have a download of their own, with Chromium in it.",
-                  "savannah updates itself: Restart to Update is all there is to do.",
-                  "Sidebar text turns dark on a light space, so it always reads.",
-                  "The note that a site is sharing your screen is on Liquid Glass.",
-                  "⌘Q asks for a second press, so a slip doesn't close every window.",
+                  "Chromium when a site needs it, with your extensions.",
+                  "Intel Macs have a download of their own.",
+                  "Arc mode: the page on a card, the tabs beside it.",
+                  "Select words on a page to look them up.",
+                  "It keeps itself up to date from here on.",
               ],
               highlights: [
-                  .init(symbol: "photo.on.rectangle", title: "Settings you can see",
-                        text: "Large photographs of the browser, in light and dark, and the Mac's own controls."),
-                  .init(symbol: "video", title: "Calls in Chromium tabs",
-                        text: "Sites can ask for your microphone, your camera and your screen."),
-                  .init(symbol: "drop", title: "Liquid Glass throughout",
-                        text: "The sidebar, the address field and everything that pops up, tuned for each space."),
+                  .init(symbol: "drop", title: "Made of Liquid Glass",
+                        text: "The sidebar, the address field and everything that pops up. Each space has its own colour and glass."),
+                  .init(symbol: "magnifyingglass", title: "One field to go anywhere",
+                        text: "⌘T and ⌘L bring it up over the page. No tab is made until you go somewhere."),
                   .init(symbol: "theatermasks", title: "Spoof Mode",
                         text: "Turned on for a site, it keeps the site from telling when you look away."),
-                  .init(symbol: "magnifyingglass", title: "A floating address field",
-                        text: "⌘T and ⌘L bring it up over the page, and no tab is made until you go somewhere."),
+                  .init(symbol: "video", title: "Calls, in Chromium too",
+                        text: "Sites can ask for your microphone, your camera and your screen."),
+                  .init(symbol: "photo.on.rectangle", title: "Settings you can see",
+                        text: "Each choice is a real picture of the browser, in light and dark."),
               ]),
     ]
 
     /// Every release's notes, newest first.
     static let notes: [WhatsNew.Notes] = [
         .init(version: "2026.12.21", date: "21 December 2026",
-              headline: "savannah's first release: a quiet Mac browser on Liquid Glass.",
+              headline: "The very first release: a quiet Mac browser on Liquid Glass.",
               new: [
-                  "Settings in a window of its own, opening each section on a large picture of the browser.",
+                  "Settings in a window of its own, with the Mac's own controls and large pictures of the browser.",
                   "Chromium or WebKit, chosen in Settings › General, with your extensions in both.",
                   "Microphone, camera and screen sharing in Chromium tabs.",
                   "Spoof Mode, website by website, and typing the clipboard where pasting is blocked.",
@@ -52,21 +52,48 @@ enum SavannahNews {
                   "Arc mode, tab groups, a glowing tab highlight and hover cards in the sidebar.",
                   "Updates from savannah's own releases, for Apple silicon and Intel.",
               ],
-              better: [
-                  "Settings uses the Mac's own switches, menus and buttons.",
-                  "Sidebar text follows what really shows through the glass.",
-                  "Large headings in a soft, inflated serif, as in the welcome.",
-              ],
+              better: [],
               fixed: []),
     ]
 
-    /// The card's words: short, the details are a click away.
-    static let cardTitle = "\(BrowserBrand.name) is up to date"
-    static let cardLines = ["New pictures and controls in Settings.", "Calls and screen sharing in Chromium tabs."]
+    /// The very first release, which introduces the browser rather than
+    /// listing changes: its card and page say hello, over a picture.
+    static let first = "2026.12.21"
+    static func isFirst(_ release: WhatsNew.Release) -> Bool { release.version == first }
 
-    /// Settings › What's New's heading: the name and the day.
+    /// The card's words: short, the details are a click away.
+    static let cardTitle = "Say hello to \(BrowserBrand.name)"
+    static let cardLines = ["A quiet Mac browser on Liquid Glass.", "This is its very first release."]
+
+    /// A Settings section's name; What's New greets with the first release.
+    static func title(_ page: SettingsPanel.Page) -> String {
+        guard page == .whatsNew, let release = releases.first, isFirst(release) else { return page.title }
+        return "Say hello to \(BrowserBrand.name)"
+    }
+
+    /// Settings › What's New's heading, the release and its day, and the
+    /// line under it.
     static func heading(_ release: WhatsNew.Release) -> String {
-        guard let date = notes.first(where: { $0.version == release.version })?.date else { return BrowserBrand.name }
-        return "\(BrowserBrand.name), \(date)"
+        let name = isFirst(release) ? "The first release" : BrowserBrand.name
+        guard let date = notes.first(where: { $0.version == release.version })?.date else { return name }
+        return "\(name), \(date)"
+    }
+
+    static func intro(_ release: WhatsNew.Release) -> String {
+        isFirst(release) ? "A quiet Mac browser on Liquid Glass, and a few things to meet it by." : "What changed, and nothing to decide."
+    }
+}
+
+/// The first release's picture, on its card.
+struct SavannahNewsPicture: View {
+    let release: WhatsNew.Release
+
+    var body: some View {
+        if SavannahNews.isFirst(release), Showcases.url("hello", dark: false) != nil {
+            Showcase(name: "hello")
+                .aspectRatio(SettingsHero.shape, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+        }
     }
 }
