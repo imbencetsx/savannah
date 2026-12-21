@@ -381,6 +381,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- Large headings are in the welcome's inflated Instrument Serif: each
+  section of Settings, What's New, History and the other panels, and the
+  name in About.
 - What's New tells of savannah's own releases, not Search's: the card after
   an update, Settings › What's New and every version's notes
   (SavannahNews.swift). Its card comes once for each savannah release,

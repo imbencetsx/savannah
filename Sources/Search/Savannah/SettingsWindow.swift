@@ -3,7 +3,7 @@ import SwiftUI
 
 // [savannah] Settings in a native window of its own, as the Mac's System
 // Settings: the sections in the Mac's own sidebar (Liquid Glass from macOS
-// 26) with Find a setting in it, the section's name in the toolbar, and
+// 26) with Find a setting in it, and
 // the section itself as Search draws it, laid out as in a tab with no rail
 // of its own and the Mac's switches. Browser's `tuning` hands over here
 // from tagged lines; a page typed in the address bar, search://settings,
@@ -61,6 +61,8 @@ enum SettingsWindow {
             backing: .buffered, defer: false)
         window.title = "Settings"
         window.toolbarStyle = .unified
+        // The section's name is in the page, large (SettingsHeroTop).
+        window.titleVisibility = .hidden
         window.titlebarSeparatorStyle = .none
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false

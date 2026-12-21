@@ -40,9 +40,7 @@ struct Plate<Content: View, Foot: View>: View {
     /// card, no shadow, no cross — the tab is what closes.
     private var page: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Palette.ink)
+            SerifTitle(text: title) // [savannah] the inflated serif; Search: Text at 22, semibold, ink
                 .padding(.top, 44)
                 .padding(.bottom, 20)
 
@@ -64,9 +62,7 @@ struct Plate<Content: View, Foot: View>: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
+                SerifTitle(text: title, size: 27) // [savannah] the inflated serif; Search: Text at 17, semibold, ink
                 Spacer(minLength: 0)
                 Door(icon: "xmark", help: "Done   esc", act: close)
             }
