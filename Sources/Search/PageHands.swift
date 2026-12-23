@@ -52,6 +52,13 @@ enum PageScripts {
       if (el.isContentEditable) return 'textbox';
       return 'generic';
     }
+    // [savannah] begin: WebKit includes the entire option list in a wrapping label.
+    function fieldLabel(label, el, words) {
+      if (el.tagName !== 'SELECT' || !label.contains(el)) return words;
+      var choices = el.innerText;
+      return choices ? words.replace(choices, '').trim() : words;
+    }
+    // [savannah] end
     function name(el) {
       var by = el.getAttribute('aria-labelledby'), t = el.tagName.toLowerCase(), s;
       if (by) {
@@ -62,7 +69,7 @@ enum PageScripts {
       }
       if ((s = squash(el.getAttribute('aria-label')))) return s;
       if (/^(input|textarea|select)$/.test(t) && el.labels && el.labels.length &&
-          (s = squash(Array.prototype.map.call(el.labels, function (l) { return l.innerText; }).join(' ')))) return s;
+          (s = squash(Array.prototype.map.call(el.labels, function (l) { return fieldLabel(l, el, l.innerText); }).join(' ')))) return s; // [savannah]
       if (t === 'input' && /^(submit|button|reset)$/i.test(el.type)) return squash(el.value || el.type);
       if (t === 'input' && /^image$/i.test(el.type)) return squash(el.alt || el.value);
       if (t === 'area') return squash(el.alt);

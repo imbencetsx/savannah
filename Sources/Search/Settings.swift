@@ -1577,6 +1577,7 @@ struct SettingsPanel: View {
                 .under()
             }
         case "agents":
+            SavannahAgentTools().under() // [savannah] bundled client and MCP setup
             if !searched, prefs.agents { RememberedAgents() }
         case "devtools":
             DevToolsPackageList().under()

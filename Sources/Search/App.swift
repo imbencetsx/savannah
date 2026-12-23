@@ -1387,6 +1387,7 @@ struct ContentView: View {
                     .ignoresSafeArea()
             }
             .overlay { TabHoverCard.Layer(browser: browser) } // [savannah] keep hover glass in the active window
+            .overlay { RecentDownloads.Layer(browser: browser) } // [savannah]
             .overlay { field }
             // The card for a new space with the column as icons: too narrow
             // for its name and field, it comes over the page, beside the

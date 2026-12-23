@@ -286,7 +286,7 @@ struct AgentQuestion: View {
                 }
             }
             // Ticked only by a fresh click on it, as Allow is pressed.
-            Toggle("Let it see my open tabs", isOn: Binding(
+            Toggle(session.developer == nil ? "Let it see my open tabs" : "Control my tabs, look and history", isOn: Binding( // [savannah]
                 get: { session.wantsTabs },
                 set: { _ in AgentControl.shared.toggleTabs(event: NSApp.currentEvent) }))
                 .toggleStyle(.checkbox)
@@ -360,7 +360,14 @@ struct AgentQuestion: View {
     }
 
     /// The name is the program's own word for itself; this is macOS's.
-    private var detail: String { AgentQuestion.detail(program: session.program, askedFor: session.askedFor) }
+    // [savannah] begin
+    private var detail: String {
+        if session.developer != nil {
+            return "Developer access from \(session.program) in \(session.askedFor ?? "this space"). Can run code on pages, use signed-in accounts, read or change cookies, and upload or download files. Only allow a program you trust. Lasts until you press Stop, or an hour unused."
+        }
+        return AgentQuestion.detail(program: session.program, askedFor: session.askedFor)
+    }
+    // [savannah] end
 
     /// Where it will work, said either way: an agent that named no space or
     /// profile works in the window in front, and the question says so

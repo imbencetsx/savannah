@@ -21,6 +21,26 @@ Embedded Framework archive for the target architecture. The archive and
 helper build stay under `.build/`. Run `python3 Tests/savannah/chromium.py`
 after building to test both engines in a disposable profile.
 
+## CLI and MCP
+
+Search Settings for MCP to turn on agent access and install the `savannah`
+command. See the [CLI guide](CLI/README.md). Building needs
+[bun](https://bun.sh) for its engine. After building,
+`python3 Tests/savannah/agent_developer.py` checks the Chromium commands
+and `python3 Tests/savannah/agent_cli.py` the WebKit ones, each in a
+disposable browser profile.
+
+## Homepage
+
+`site/` is savannah's homepage: a static page whose Rust, compiled to
+WebAssembly, draws the landscape and the working window's glass (WebGL 2).
+The page is light, the window savannah in its dark look, and the headings are
+the app's own (`letters.swift` draws them with WelcomeSerif.swift's numbers,
+read as it builds). `./site/build.sh ADDRESS` builds it into
+`site/dist`, with the newest release's links; the page asks GitHub for the newest
+release and changelog lines again as it opens. `cd site && bunx wrangler
+deploy` puts it on Cloudflare.
+
 ## Releasing and updates
 
 savannah updates itself from this repository's GitHub releases

@@ -217,7 +217,7 @@ enum SettingsIndex {
               advanced: true, within: "downloads.extras"),
         .init(id: "downloads.open", group: "downloads", icon: "tray.and.arrow.down",
               title: "Open Downloads", detail: "From its button, ⇧⌘J and History › Downloads",
-              more: "In a tab, as the side panel's card floating by the downloads button, or in the side panel beside the page.",
+              more: "The newest few in a small card by the downloads button (⇧⌘J shows them all), in a tab, as the side panel's card floating by the button, or in the side panel beside the page.", // [savannah] the small card
               keys: ["downloads.open"], words: ["downloads window", "popover", "side panel"], advanced: true),
 
         // Themes
@@ -1138,9 +1138,9 @@ enum SettingsIndex {
               keys: ["bench"], words: ["automation", "script", "developer", "socket"], advanced: true),
         .init(id: "agents", group: "developer", icon: "cursorarrow.rays",
               title: "Let coding agents use Search", detail: "Claude Code or Codex can ask to browse in tabs of its own, while you watch",
-              more: "Each time one connects, the window asks you first, unless you ticked “Always allow” for it — offered only for Claude Code's own `claude`, signed by Anthropic; kept 30 days at most and 7 after its last use, never with your tabs, and asked again after you press Stop; forget it here. Nothing is drawn over the page: the tab it works in wears a small dot, and Stop is on the column's foot (or the tab strip) and in File › Stop Agent (⌃⌥⌘.) until it goes. It works in tabs of its own; your tabs it can read only if you tick “Let it see my open tabs”, and never uses. It never sees passwords, card numbers, one-time codes, private tabs, cookies or Settings, and can't download or choose files. It connects through a file on this Mac only, never the network: claude mcp add search -- /path/to/Search/search-mcp.",
+              more: "Each time one connects, the window asks you first, unless you ticked “Always allow” for it — offered only for Claude Code's own `claude`, signed by Anthropic; kept 30 days at most and 7 after its last use, never with your tabs, and asked again after you press Stop; forget it here. Nothing is drawn over the page: the tab it works in wears a small dot, and Stop is on the column's foot (or the tab strip) and in File › Stop Agent (⌃⌥⌘.) until it goes. It works in tabs of its own; your tabs it can read only if you tick “Let it see my open tabs”, and never uses. It never sees passwords, card numbers, one-time codes, private tabs, cookies or Settings, and can't download or choose files. It connects through a file on this Mac only, never the network. The savannah command and its MCP server can also ask to control Chromium: scripts, DevTools and downloads in tabs it opens, and in yours only if you tick “Control my tabs, look and history”. That answer lasts until Stop or an hour unused.", // [savannah]
               keys: ["agents"],
-              words: ["agent", "ai", "claude", "claude code", "codex", "mcp", "automation", "computer use", "developer"]),
+              words: ["agent", "ai", "claude", "claude code", "codex", "mcp", "automation", "computer use", "developer", "cli", "command line", "terminal"]), // [savannah]
 
         // Moved to a menu, or always on: only the find field says so.
         .init(id: "autocorrect", group: "pages", icon: "textformat.abc.dottedunderline",
