@@ -9,6 +9,13 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Added
 
+- A downloads button always at the foot of the sidebar, by the page's
+  corner. Its circle fills as files come in. It opens a small Liquid Glass
+  card pointing at it: what is downloading, with Pause and Cancel, and the
+  newest files with their size, time and site. Click one to open it, drag it
+  out, or show it in the Finder; View all downloads (or ⇧⌘J) lists the rest.
+  Settings → Downloads → Open Downloads still has the other places.
+
 - The `savannah` command and MCP server, for a terminal or a coding agent
   (Settings → About → Developer → Install CLI, then `savannah mcp install`).
   `savannah browse` drives Chromium pages: clicks, forms, uploads,
@@ -18,6 +25,9 @@ a patch listed in [PATCHES.md](PATCHES.md).
   window covers an agent until Stop or an idle hour, and only “Control my
   tabs, look and history” lets it past the tabs it opened. Built on Ardia's
   open source CLI. See [CLI/README.md](CLI/README.md).
+
+- savannah has a homepage (site/): a working window on real websites, its
+  glass drawn in Rust and WebAssembly.
 
 - Calls in Chromium tabs: a page asking for the microphone or the camera
   (Instagram's calls, Meet, Discord) is asked on the same card as in
@@ -391,6 +401,7 @@ a patch listed in [PATCHES.md](PATCHES.md).
 
 ### Changed
 
+- The speaker on a pinned square playing sound is a third larger.
 - The tab hover card and its buttons are the Mac's own Liquid Glass with the
   glowing tab highlight too, clear enough for the page to show through.
 - Large headings are in the welcome's inflated Instrument Serif: each

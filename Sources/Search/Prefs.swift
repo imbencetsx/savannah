@@ -101,6 +101,7 @@ enum NewTabPlace: String {
 /// beside the page.
 enum DownloadsOpening: String, CaseIterable, Identifiable {
     case tab, popover, panel
+    case recent // [savannah] the newest few, by the button (RecentDownloads)
 
     var id: String { rawValue }
 
@@ -109,6 +110,7 @@ enum DownloadsOpening: String, CaseIterable, Identifiable {
         case .tab: return "In a tab"
         case .popover: return "Floating by the button"
         case .panel: return "In the side panel"
+        case .recent: return "Recent ones by the button" // [savannah]
         }
     }
 }

@@ -836,6 +836,7 @@ struct FetchDoor: View {
     private var checking: Bool { gauge.done && wantsCheck && !checkGone }
 
     private func float(_ on: Bool) {
+        if prefs.downloadsOpening == .recent { return RecentDownloads.float(on, for: browser, from: spot.view, live: live) } // [savannah]
         guard on else { return DownloadsFloat.hide(for: browser, animated: true) }
         guard live, let view = spot.view, view.window != nil else { return }
         DownloadsFloat.show(browser, from: view, edge: arrowEdge)
@@ -846,8 +847,14 @@ struct FetchDoor: View {
         // button: an arrow at rest, the circle while a file comes in.
         if Self.shows(gauge, prefs, hanging: browser.downloadsHanging) {
             Button { browser.showDownloads(toggles: true) } label: {
+                Group { // [savannah] begin: savannah's circle for its own card
+                if RecentDownloads.atCorner(prefs) {
+                    RecentDownloads.Glyph(gauge: gauge, rest: hovering || browser.downloadsHanging ? Palette.ink : greys.muted, check: checking)
+                } else {
+                // [savannah] end
                 FetchGlyph(gauge: gauge, rest: hovering ? Palette.ink.opacity(0.7) : Palette.muted,
                            check: checking)
+                } } // [savannah]
                 // A quick file's ring is gone before anyone looks, and people
                 // click again. A timeline rather than a state set and set back:
                 // it rests at 1 however it ends, a second download only takes
@@ -867,7 +874,7 @@ struct FetchDoor: View {
                     // A door's hover (Door), on any ground: an opaque grey
                     // stood darker than its neighbours' on glass (idea 1034).
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(hovering ? greys.hover : .clear)
+                        .fill(browser.downloadsHanging && RecentDownloads.atCorner(prefs) ? greys.wash : hovering ? greys.hover : .clear) // [savannah] pressed while its card is up
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
@@ -899,6 +906,7 @@ struct FetchDoor: View {
             }
             .onDisappear {
                 DownloadsFloat.hide(for: browser)
+                RecentDownloads.hide(for: browser) // [savannah]
                 if browser.doorSpot.view === spot.view { browser.doorSpot.view = nil }
             }
             .transition(.scale(scale: 0.6).combined(with: .opacity))

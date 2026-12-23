@@ -162,6 +162,22 @@ enum SavannahBench {
             browser.announce(request["text"] as? String ?? "Image copied")
             answer([:])
 
+        case "recentdownloads":
+            // The downloads button pressed, and where its card stands
+            // (RecentDownloads); "keep": files listed as if downloaded.
+            // Test runs only.
+            guard Store.testing else { answer(["error": "recentdownloads is for test runs"]); return true }
+            for path in (request["keep"] as? [String] ?? []).reversed() {
+                browser.loot.add(Keep(name: (path as NSString).lastPathComponent, from: request["from"] as? String ?? "", path: path, date: Date()))
+            }
+            if request["press"] as? Bool == true { browser.showDownloads(toggles: true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                let card = RecentDownloads.frame, button = RecentDownloads.button
+                answer(["up": RecentDownloads.isUp(in: browser), "hanging": browser.downloadsHanging,
+                        "card": [card.minX, card.minY, card.width, card.height],
+                        "button": [button.minX, button.minY, button.width, button.height]])
+            }
+
         case "hovercard":
             // Ardia's tab hover card up for a tab at once (test runs only).
             guard Store.testing else { answer(["error": "hovercard is for test runs"]); return true }

@@ -1,0 +1,19 @@
+savannah's homepage
+
+The site's own code is savannah's, under the MIT License:
+https://github.com/imbencetsx/savannah/blob/main/LICENSE
+
+Instrument Serif, Copyright 2022 The Instrument Serif Project Authors
+(https://github.com/Instrument/instrument-serif), under the SIL Open Font
+License 1.1: https://openfontlicense.org (its outlines, in the headings)
+
+DM Sans, Copyright 2014 The DM Sans Project Authors
+(https://github.com/googlefonts/dm-fonts), under the SIL Open Font License 1.1.
+
+Pages shown in the window, as captured on 21 December 2026:
+  Savanna, Wikipedia: text CC BY-SA 4.0, https://en.wikipedia.org/wiki/Savanna
+  backdrop-filter, MDN: CC BY-SA 2.5, Mozilla contributors
+  Earth, NASA Science: NASA. No endorsement is implied.
+  Bridge over a Pond of Water Lilies, Claude Monet, 1899: public domain,
+    The Metropolitan Museum of Art
+  rust-lang.org: the Rust project

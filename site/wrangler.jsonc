@@ -1,0 +1,6 @@
+{
+  // The homepage as a static site on Cloudflare: ./build.sh && bunx wrangler deploy
+  "name": "savannah-browser",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist" }
+}

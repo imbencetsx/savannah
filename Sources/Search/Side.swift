@@ -2514,6 +2514,7 @@ private struct SideFoot: View {
             HStack(spacing: 2) {
                 // Every space side by side: pinned to the foot's first
                 // corner, before the rest and whether they are centred or not.
+                if prefs.sidePosition == .right { corner } else { RecentDownloads.Balance(on: balanced) } // [savannah]
                 SpreadDoor(browser: browser)
                 HStack(spacing: 2) {
                 if prefs.showsProfileDoor { ProfileBadge(browser: browser) }
@@ -2522,13 +2523,16 @@ private struct SideFoot: View {
                 if !prefs.hidesBookmarksDoor { BookmarkDoor(browser: browser, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing) }
                 if buttonsShown { SpaceButtons(browser: browser, squeezes: true) }
                 // Only while a download is running, and a moment after.
+                if !RecentDownloads.atCorner(prefs) { // [savannah]
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
+                } // [savannah]
                 // With a button per space the row is centred under the
                 // column: at one side, a row of spaces read as a toolbar
                 // that had slid off. Otherwise at the side, as it always was.
                 if !buttonsShown { Spacer(minLength: 0) }
                 }
                 .frame(maxWidth: .infinity)
+                if prefs.sidePosition == .right { RecentDownloads.Balance(on: balanced) } else { corner } // [savannah]
             }
             // The column's width and never more: wider, with a button per
             // space, the column took the row's width, and centred slid its
@@ -2538,6 +2542,22 @@ private struct SideFoot: View {
             .padding(.bottom, 10)
         }
     }
+
+    // [savannah] begin: the downloads button at the foot's end by the page
+    @ViewBuilder private var corner: some View {
+        if RecentDownloads.atCorner(prefs) {
+            FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
+        }
+    }
+
+    /// The spaces' buttons in the column's middle, and room for them to be.
+    private var balanced: Bool {
+        guard RecentDownloads.atCorner(prefs), buttonsShown, !(browser.showsSpaces && prefs.showsSpreadDoor),
+              FetchDoor.shows(gauge, prefs, hanging: browser.downloadsHanging) else { return false }
+        let doors = 2 + (puzzleDrawn ? 1 : 0) + (prefs.hidesBookmarksDoor ? 0 : 1) + (prefs.showsProfileDoor ? 1 : 0)
+        return CGFloat(doors + SpaceButtons.count(for: browser)) * (26 + 2) - 2 <= width - 2 * 10
+    }
+    // [savannah] end
 
     /// How many doors the foot has, stacked: what the rows stop short of.
     /// `dot`: the window shows its spaces (Browser.showsSpaces).
@@ -2829,7 +2849,7 @@ private struct PinSquare: View, Equatable {
         prefs.showsPinCounts && peek == nil && !lettering && shortcutNumbers[tab.id] == nil ? tab.unread : nil
     }
     private var showsSpeaker: Bool { !lettering && CornerSpeaker.shows(for: tab) }
-    private var speakerSize: CGFloat { min(18, max(12, scale * 0.48)) }
+    private var speakerSize: CGFloat { min(21, max(14, scale * 0.56)) }
     private var speakerInset: CGFloat { max(2, scale * 0.06) }
     // [savannah] end
 

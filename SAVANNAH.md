@@ -30,6 +30,17 @@ command. See the [CLI guide](CLI/README.md). Building needs
 and `python3 Tests/savannah/agent_cli.py` the WebKit ones, each in a
 disposable browser profile.
 
+## Homepage
+
+`site/` is savannah's homepage: a static page whose Rust, compiled to
+WebAssembly, draws the landscape and the working window's glass (WebGL 2).
+The page is light, the window savannah in its dark look, and the headings are
+the app's own (`letters.swift` draws them with WelcomeSerif.swift's numbers,
+read as it builds). `./site/build.sh ADDRESS` builds it into
+`site/dist`, with the newest release's links; the page asks GitHub for the newest
+release and changelog lines again as it opens. `cd site && bunx wrangler
+deploy` puts it on Cloudflare.
+
 ## Releasing and updates
 
 savannah updates itself from this repository's GitHub releases

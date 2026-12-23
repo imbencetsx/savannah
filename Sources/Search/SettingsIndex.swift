@@ -217,7 +217,7 @@ enum SettingsIndex {
               advanced: true, within: "downloads.extras"),
         .init(id: "downloads.open", group: "downloads", icon: "tray.and.arrow.down",
               title: "Open Downloads", detail: "From its button, ⇧⌘J and History › Downloads",
-              more: "In a tab, as the side panel's card floating by the downloads button, or in the side panel beside the page.",
+              more: "The newest few in a small card by the downloads button (⇧⌘J shows them all), in a tab, as the side panel's card floating by the button, or in the side panel beside the page.", // [savannah] the small card
               keys: ["downloads.open"], words: ["downloads window", "popover", "side panel"], advanced: true),
 
         // Themes

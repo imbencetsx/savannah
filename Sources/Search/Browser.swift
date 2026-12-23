@@ -2466,6 +2466,8 @@ final class Browser: NSObject, ObservableObject {
             downloadsHanging = toggles ? !downloadsHanging : true
         case .panel:
             toggleDownloadsPanel(closes: toggles)
+        case .recent: // [savannah] the button's card; ⇧⌘J and the menu, all of them in a tab
+            if toggles { downloadsHanging.toggle() } else { hoarding = true } // [savannah]
         }
     }
     @Published var recallHunt = ""

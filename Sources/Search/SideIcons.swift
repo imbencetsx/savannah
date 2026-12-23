@@ -457,7 +457,7 @@ struct CornerSpeaker: View {
     var body: some View {
         Button(action: tab.toggleMute) {
             Image(systemName: symbol) // [savannah] thin speaker on pin tiles
-                .font(.system(size: tileCorner ? size * 0.44 : (iconBadgeSize.map { $0 * 0.6 } ?? size / 2))) // [savannah]
+                .font(.system(size: tileCorner ? size * 0.51 : (iconBadgeSize.map { $0 * 0.6 } ?? size / 2))) // [savannah]
                 .frame(width: side, height: side) // [savannah]
                 .contentShape(Circle())
         }

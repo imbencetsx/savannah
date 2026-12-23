@@ -26,7 +26,10 @@ enum SavannahDefaults {
     /// On until turned off: the address bar in the column, with its panel
     /// (SiteHub), ⌘T's field floating over the page (OasisOmnibox), and the
     /// bar's field opened over the bar, as Zen's (FloatingAddress).
-    static let always: [String: Any] = ["address.shown": true, "newtab.floating": true, FloatingAddress.key: true]
+    /// The downloads button always at the column's foot, by the page, with
+    /// the newest files on its card (RecentDownloads).
+    static let always: [String: Any] = ["address.shown": true, "newtab.floating": true, FloatingAddress.key: true,
+                                        "downloads.button": true, "downloads.open": DownloadsOpening.recent.rawValue]
 
     /// savannah's look and ways: the setup savannah's maker uses (20 Dec
     /// 2026), set as everyone's starting point. Nothing of one Mac's in it:
